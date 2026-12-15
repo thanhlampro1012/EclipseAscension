@@ -37,6 +37,7 @@ func _ready():
 	for obj in [stage,hero,knight,fx,cam,sound,hud]: add_child(obj)
 	cam.current = true
 	hud.host = self
+	hud.pad_hints = not Input.get_connected_joypads().is_empty()
 	hud.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	settings()
@@ -109,12 +110,14 @@ func handle(key:int):
 		elif KEYS.has(key): press = KEYS[key]
 
 func select_pad(device:int):
+	hud.pad_hints = device>=0
 	if pad_id==device: return
 	pad_id = device
 	held_guard = false
 	wait_neutral.clear()
 
 func joy_changed(device:int,connected:bool):
+	if mode=="title": hud.pad_hints = not Input.get_connected_joypads().is_empty()
 	if connected or device!=pad_id: return
 	select_pad(-1)
 	if mode=="play": change("pause")
@@ -124,10 +127,13 @@ func _input(event):
 	if event is InputEventKey and not event.echo:
 		if mode=="play" and event.keycode in [KEY_W,KEY_A,KEY_S,KEY_D,KEY_F]:
 			held_keys[event.keycode] = event.pressed
-		if event.pressed: handle(event.keycode)
+		if event.pressed:
+			hud.pad_hints = false
+			handle(event.keycode)
 	elif event is InputEventMouseMotion and mode=="play":
 		cam.rotate_view(Vector2(0 if duel.locked else event.relative.x,event.relative.y)*0.003)
 	elif event is InputEventMouseButton and event.pressed and mode=="play":
+		if event.button_index in [MOUSE_BUTTON_LEFT,MOUSE_BUTTON_RIGHT]: hud.pad_hints = false
 		if event.button_index==MOUSE_BUTTON_LEFT: press = "light"
 		if event.button_index==MOUSE_BUTTON_RIGHT: press = "heavy"
 	elif event is InputEventJoypadMotion:
@@ -185,13 +191,17 @@ func drive():
 	cam.rotate_view(view)
 	duel.step(cam.relative(axes.x,axes.y),press,held_keys.get(KEY_F,false) or held_guard)
 	press = ""
+	var healing := ""
 	for e in duel.events:
 		fx.burst(e,duel)
 		sound.play(e.id)
 		if e.id in ["hit","hurt","parry","totality","finish"]: cam.shake = 0.059 if e.id=="hit" else 0.127
-		if e.text!="" and e.id not in ["warn","hit"]:
+		if e.id=="heal": healing = e.text
+		elif e.text!="" and e.id not in ["warn","hit"]:
 			hud.note = e.text
 			hud.timer = 0.81
+	# Healing always accompanies an echo. Keep it visible beside the final cue of the tick.
+	if healing!="": hud.note += "  •  "+healing+" HP"
 	if duel.outcome!="":
 		if duel.outcome=="won" and not duel.training:
 			var k := "guide" if duel.assist else "normal"

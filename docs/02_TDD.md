@@ -15,13 +15,15 @@ Godot Standard 4.7.2, GDScript, Forward+, Windows x86_64. Một đơn vị thế
 | art/orbit.gd | Chuyển trục input camera sang hướng thế giới, lock, pitch, yaw, hồi tâm và camera Q |
 | art/omens.gd, sound/chime.gd, ui/hud.gd | Hiệu ứng pool, âm tổng hợp, HUD đọc state. Không tính sát thương |
 
-Một tick lấy lệnh cuối, xử lý hit stop, giảm cooldown, thử tiêu lệnh, cập nhật nhân vật, xét contact, boss ra đòn rồi phát events. Cấu trúc sự kiện gồm id, pos Vector3, text và dir Vector3. Consumer đọc ngay trong tick, danh sách bị xóa ở tick kế. Không nối hàm trả sát thương vào animation, SFX, camera hay renderer. Lệnh phòng thủ xử lý trước đòn boss cùng tick. Nếu đòn người chơi kết liễu, phá thế hoặc đổi pha, đòn đang chờ của boss bị hủy. Không hứa deterministic xuyên bản engine.
+Một tick lấy lệnh cuối, xử lý hit stop, giảm cooldown, thử tiêu lệnh, cập nhật nhân vật rồi boss. Mỗi sự kiện lưu `id`, `pos` Vector3, `text`, `dir` Vector3 và `action` của người chơi ngay lúc phát. Consumer đọc ngay trong tick, danh sách bị xóa ở tick kế. Không nối hàm trả sát thương vào animation, SFX, camera hay renderer. Lệnh phòng thủ xử lý trước đòn boss cùng tick. Nếu đòn người chơi kết liễu, phá thế hoặc đổi pha, đòn đang chờ của boss bị hủy. Không hứa deterministic xuyên bản engine.
+
+`tools/playtest.gd` ghi `action` theo từng sự kiện. Các cột `boss`, `phase`, `seals`, `hp` và `bhp` phản ánh cuối tick. `hit` ghi HP thực trừ của boss, `hurt` ghi HP thực trừ của người chơi và `heal` ghi phần máu hồi được. `perfect` chỉ dùng cho né chuẩn hoặc vượt sóng. Mỗi trận kết thúc có một dòng `P01 result` tổng hợp. Xem [ADR 002](adr/002_SIMULATION.md).
 
 ## Camera và chuyển động
 
-Ở tự do, chuột/cần phải quay yaw trọn vòng và pitch có giới hạn, WASD tương đối với yaw, nhân vật quay theo hướng đi. Khi khóa một boss, yaw nội suy theo cung ngắn, chỉnh pitch theo khoảng cách, nhắm giữa người và mục tiêu, dời máy sang vai để thấy đòn. Tự ẩn đá trang trí sát đoạn camera tới người. Q thay đổi FOV và cung máy, không thay input yaw hay nhịp simulation. Giảm FX tắt cung máy này.
+Ở tự do, chuột/cần phải quay yaw trọn vòng và pitch có giới hạn, WASD tương đối với yaw, nhân vật quay theo hướng đi. Khi khóa, camera bám boss với tốc độ xoay có giới hạn, giữ yaw lúc dash qua tâm và chỉnh pitch theo khoảng cách. Máy dịch sang vai phải khi nhảy gần để thấy boss. Với F1, độ lệch vai chỉ phụ thuộc khoảng cách trên sàn. Xem [ADR 003](adr/003_CAMERA.md). Tự ẩn đá trang trí sát đoạn camera tới người. Q thay đổi FOV và cung máy, không thay input yaw hay nhịp simulation. Giảm FX tắt cung máy này.
 
-Để đưa vào S, thêm shape cast từ pivot tới camera, bán kính theo near plane, mask chỉ gồm cảnh che, co nhanh và hồi chậm. Không để boss đẩy camera vào ngực nhân vật. Tạo vùng chết khi dash xuyên tâm, giữ hướng cũ trong 4–6 tick rồi quay có giới hạn gia tốc. Kiểm tra đổi khóa ở sát biên và tăng cao lúc nhảy. Tắt rung độc lập. Đo đầu và chân nhân vật bằng hình chiếu theo khung hình. Chuyển động 60 Hz hiện chưa có nội suy render tần số cao.
+Để đưa vào S, thêm shape cast từ pivot tới camera, bán kính theo near plane, mask chỉ gồm cảnh che, co nhanh và hồi chậm. Không để boss đẩy camera vào ngực nhân vật. Kiểm tra đổi khóa ở sát biên và tăng cao lúc nhảy. Đo đầu và chân nhân vật bằng hình chiếu theo khung hình. Chuyển động 60 Hz hiện chưa có nội suy render tần số cao.
 
 ## Hướng phát triển không làm vỡ prototype
 

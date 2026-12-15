@@ -4,9 +4,10 @@ Trạng thái hợp lệ gồm NOT RUN, FAIL, PASS, HOLD. Thiếu bằng chứng
 
 ## P · HOLD
 
-- [x] [Tự kiểm Q01](reports/Q01-0.1.1.md) đạt 110/110 trên `e1252f88ab82`. [Kiểm lại P01](reports/P01-0.1.1.md) đạt 115/115 ngày 15/12/2026 trên `4b5d10b4b4b0`. Gồm thắng và thua bằng kịch bản, hai pha, các chiêu, file backup, giới hạn và đổi tay cầm giả lập.
+- [x] [Tự kiểm Q01](reports/Q01-0.1.1.md) ngày 15/12/2026 đạt 140/140 trên `e3eebcc9f821`. Gồm thắng và thua bằng kịch bản, hai pha, các chiêu, file backup, gợi ý Dư Ảnh, sát thương thực, giữ mạng và đổi tay cầm giả lập. So 60.000 tick với [A01](reports/A01-0.1.1.md) `317138e69eec` cho cùng chuỗi trạng thái đã ghi.
 - [x] [Editor Windows](reports/P01-0.1.1.md) mở bản sao sạch và main scene chạy có hình trên một máy Windows 11 x64 với RTX 4050 Laptop.
-- [ ] Người điều khiển hoàn thành T01–T06 bằng bàn phím/chuột và thử tay cầm. Không softlock hoặc camera mất mục tiêu kéo dài sau dash.
+- [x] [Tự kiểm camera P02](reports/P02-0.1.1.md) trên `bb2edf5309e3` đạt 142/142, 960 ca camera mở rộng và 560 mẫu khi nhảy sát biên. Còn chờ đánh giá góc vai trong T06 trực tiếp.
+- [ ] Người điều khiển hoàn thành T01–T06 bằng bàn phím/chuột và thử tay cầm. Không softlock hoặc camera mất mục tiêu kéo dài sau dash. [P01](reports/P01-0.1.1.md) đã có trận tập phím và chuột trên A01. Còn thiếu đánh giá theo từng ca và tay cầm thật.
 - [ ] Ba người chơi thử có thể dùng cả né và phản. Ít nhất hai người tự thực hiện được một lần đoạt rồi trả ấn. Ghi rõ thời lượng, phím và bối rối. Chốt prototype sau phản hồi trực tiếp.
 
 ## S · HOLD, bắt buộc trước mở rộng

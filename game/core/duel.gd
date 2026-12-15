@@ -52,6 +52,9 @@ var freeze := 0
 var parries := 0
 var dodges := 0
 var hits := 0
+var landed := 0
+var rescue_tick := 0
+var rescue_move := ""
 var outcome := ""
 var training := false
 var assist := false
@@ -70,7 +73,7 @@ func toward() -> Vector3:
 	return delta.normalized() if delta.length_squared() > 0.0001 else Vector3.FORWARD
 
 func effect(id:String, pos:Vector3, text := "", dir := Vector3.FORWARD):
-	events.append({"id":id,"pos":pos,"text":text,"dir":dir})
+	events.append({"id":id,"pos":pos,"text":text,"dir":dir,"action":action})
 
 func begin(s:String, time:int):
 	state = s
@@ -132,6 +135,11 @@ func strike():
 		return
 	var blocked:bool = guard and data.kind != "circle"
 	var damage:int = ceili(data.power * (0.25 if blocked else 1.0) * (0.65 if assist else 1.0))
+	var before := hp
+	var rescued := training and damage>=before
+	if rescued and rescue_move=="":
+		rescue_tick = ticks
+		rescue_move = move
 	hp = maxi(1 if training else 0,hp-damage)
 	last_hit = move
 	hits += 1
@@ -140,7 +148,10 @@ func strike():
 	var push := (ground(hero) - boss).normalized()
 	hero += push*(0.25 if blocked else 0.85)
 	constrain()
-	effect("hurt",hero,("Đỡ  " if blocked else "")+"−"+str(damage))
+	var notice := "Đỡ  " if blocked else ""
+	if before>hp: notice += "−"+str(before-hp)
+	if rescued: notice += ("  •  " if before>hp else "")+"Luyện tập giữ 1 HP"
+	effect("hurt",hero,notice)
 	if not blocked:
 		start("hurt")
 		chain = 0
@@ -152,9 +163,11 @@ func damage_boss(amount:int, poise:int):
 		amount = roundi(amount*1.4)
 	else:
 		stagger += poise
-	bhp = maxi(0,bhp-amount)
+	var dealt := mini(bhp,amount)
+	bhp -= dealt
+	landed += 1
 	energy = mini(100,energy+ (0 if action == "totality" else 6))
-	effect("hit",boss,str(amount),facing)
+	effect("hit",boss,str(dealt),facing)
 	freeze = 5 if amount >= 30 else 2
 	if bhp == 0:
 		outcome = "won"
@@ -232,8 +245,10 @@ func resolve_attack():
 			poise = 100
 			power = 30
 		elif kind == "seal":
-			hp = mini(MAX_HP,hp+14)
-			effect("perfect",hero,"+14")
+			var healed := mini(MAX_HP-hp,14)
+			if healed>0:
+				hp += healed
+				effect("heal",hero,"+"+str(healed))
 		elif state == "wind":
 			power = 80
 		effect("echo",boss,Knight.MOVES[held_echo].title,facing)

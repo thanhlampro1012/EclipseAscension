@@ -11,7 +11,12 @@ var reduced := false
 
 func _ready():
 	for i in 3: rings.append(hoop(self,Vector3.ZERO,1,0.017,HOT))
-	for i in 2: rails.append(block(self,Vector3.ZERO,Vector3.ONE,HOT))
+	var stripe := ShaderMaterial.new()
+	stripe.shader = preload("res://game/art/rail.gdshader")
+	for i in 2:
+		var rail := block(self,Vector3.ZERO,Vector3.ONE,HOT)
+		rail.material_override = stripe
+		rails.append(rail)
 	for i in 20:
 		var root := joint(self,Vector3.ZERO)
 		var ring := hoop(root,Vector3.ZERO,1,0.026,ICE)
@@ -48,7 +53,7 @@ func warn(d):
 		if bar.visible:
 			bar.position = (d.origin+d.end)*0.5+rise+v.normalized().cross(Vector3.UP)*radius*(1 if i else -1)
 			bar.rotation.y = atan2(v.x,v.z)
-			bar.scale = Vector3(0.053,0.04,v.length())
+			bar.scale = Vector3(0.16,0.04,v.length())
 
 func burst(e,d):
 	if e.id=="warn": return
@@ -72,7 +77,7 @@ func burst(e,d):
 			slot.size = d.width+0.5
 			tint = HOT
 		"hurt","shift": tint = HOT
-		"parry","perfect","break","hit","finish": tint = SUN
+		"parry","perfect","heal","break","hit","finish": tint = SUN
 		"totality","echo": slot.size = 4.5 if e.id=="totality" else 2.2
 		"slash":
 			root.position += e.dir*1.24
@@ -94,7 +99,7 @@ func update_fx(dt:float):
 		ring.scale = Vector3(maxf(0.01,size),1.0-t,maxf(0.01,size))
 		ring.rotation = Vector3(0,0,0)
 		if slot.id in ["slash","strike","echo"]: ring.rotation.z = 0.45-t*0.91
-		if slot.id in ["parry","hit","hurt","perfect","dash"]: ring.rotation.x = PI/2
+		if slot.id in ["parry","hit","hurt","perfect","heal","dash"]: ring.rotation.x = PI/2
 		for i in 8:
 			var bit:Node3D = slot.bits[i]
 			var a := TAU*i/8 + 0.75*t

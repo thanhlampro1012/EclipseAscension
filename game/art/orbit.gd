@@ -6,6 +6,7 @@ const CROSSING_RADIUS = 0.65
 
 var yaw := 0.0
 var turn_rate := 0.0
+var shoulder_shift := 0.0
 var pitch := 0.26
 var shake := 0.0
 var calm := false
@@ -67,7 +68,13 @@ func follow(d, dt:float, title:bool, snap:=false):
 		tilt += 0.14*pulse
 	var offset := Vector3(0,sin(tilt),cos(tilt)).rotated(Vector3.UP,angle)
 	position = pivot + offset*length
-	position += Vector3.RIGHT.rotated(Vector3.UP,angle)*1.27
+	# Keep the boss visible over the near shoulder. Reduced FX avoids swaying with each jump.
+	var shift := 0.0
+	if d.locked:
+		var lift := 1.0 if reduced else smoothstep(0.0,1.5,d.hero.y)
+		shift = 1.95*lift*(1.0-smoothstep(2.4,5.0,gap))
+	shoulder_shift = shift if snap else move_toward(shoulder_shift,shift,7.5*dt)
+	position += Vector3.RIGHT.rotated(Vector3.UP,angle)*(1.27+shoulder_shift)
 	if not calm and not reduced and shake>0:
 		position += Vector3(sin(d.ticks*4.0),cos(d.ticks*2.72),0)*shake
 	shake = maxf(0,shake-dt*0.65)

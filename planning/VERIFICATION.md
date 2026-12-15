@@ -2,7 +2,13 @@
 
 ## Windows · 15/12/2026 · P HOLD
 
-Sau commit đầu `0638437`, [P01](reports/P01-0.1.1.md) đã sửa hai lỗi khi chuyển tay cầm. SHA-256 của `P01-pad.sha256` là `4b5d10b4b4b0f72d445a3e401d3df59cdfabbaf8defc816fcc8a8d244c3e1dc4`. Tự kiểm trên bản sao sạch đạt 115/115. Editor và game chạy có hình. Bàn phím và tay cầm giả lập trùng bốn tick trúng đòn. Còn chờ T01–T06 trực tiếp vì chưa có người chơi và Godot chưa thấy tay cầm.
+Ứng viên [P02](reports/P02-0.1.1.md) có mã game `de8578e3f95a` và hash danh sách nguồn `bb2edf5309e3`. Tự kiểm 142/142, stress 60.000 tick, bench smoke và playtest smoke đều đạt. Đã đối chiếu 560 mẫu khi nhảy, 960 ca camera thường và giảm FX, cùng 720 tick của hai clip có input giả lập. Chờ T01–T06 trực tiếp trên bản này, gồm tay cầm thật và cảm giác khi camera đổi góc vai.
+
+Ứng viên [Q01](reports/Q01-0.1.1.md) có mã game `c9b7995ba8f2` và hash danh sách nguồn `e3eebcc9f821`. Đã kiểm log [trận tập trực tiếp](reports/P01-0.1.1.md) trên A01 kéo dài 38,13 giây. Tự kiểm bản sửa số liệu đạt 140/140, stress 60.000 tick, bench smoke và playtest smoke. Đối chiếu thêm 60.000 tick với A01 cho cùng hash trạng thái. Hai lượt giả lập có hình cùng kết thúc ở tick 1.562 và đấu lại thành công. Chờ thử trực tiếp trên ứng viên mới.
+
+Ứng viên [A01](reports/A01-0.1.1.md) trên nền `05ddb5d` có mã game `3747c0380066`. Bản sao sạch với hash danh sách nguồn `317138e69eec` đạt 126/126, stress 60.000 tick và bench smoke. Kiểm HUD trên ba kích thước cửa sổ, vạch báo đòn qua 144 cặp ảnh và chuỗi phản rồi trả ấn qua clip 60 FPS bằng sự kiện giả lập. `python tools/playtest.py --smoke` đạt. Còn chờ nhận xét T01–T06 và tay cầm thật.
+
+Sau commit đầu `0638437`, [P01](reports/P01-0.1.1.md) đã sửa hai lỗi khi chuyển tay cầm. SHA-256 của `P01-pad.sha256` là `4b5d10b4b4b0f72d445a3e401d3df59cdfabbaf8defc816fcc8a8d244c3e1dc4`. Tự kiểm trên bản sao sạch đạt 115/115. Editor và game chạy có hình. Bàn phím và tay cầm giả lập trùng bốn tick trúng đòn. Log luyện tập trước A01 có phím, chuột và một lần đoạt ấn. Phiếu còn trống.
 
 ### Lịch sử trước khi tạo Git
 

@@ -32,7 +32,7 @@ func tone(hz:int) -> AudioStreamWAV:
 
 func play(id:String):
 	if not enabled: return
-	var freq:int = {"strike":98,"warn":220,"hit":147,"hurt":69,"parry":880,"perfect":659,"echo":440,"totality":69,"finish":659,"shift":98,"break":294,"quake":69,"jump":294,"dash":147,"slash":220}.get(id,0)
+	var freq:int = {"strike":98,"warn":220,"hit":147,"hurt":69,"parry":880,"perfect":659,"heal":659,"echo":440,"totality":69,"finish":659,"shift":98,"break":294,"quake":69,"jump":294,"dash":147,"slash":220}.get(id,0)
 	if freq:
 		var v:AudioStreamPlayer = voices[index]
 		v.stream = bank[freq]

@@ -2,9 +2,9 @@ id,gate,priority,owner,effort,status,depends_on,work,acceptance,evidence
 R01,R,P0,GPT-6.3 Astra,XHigh,baseline,,Chốt 3D Windows và engine,ADR 000-002 cùng nghiên cứu,docs/00_RESEARCH.md
 P00,P,P0,GPT-6.3 Astra,High,implemented,R01,Simulation và cảnh prototype,Chạy kiểm tra logic và cảnh,planning/HEADLESS.txt
 P01,P,P0,GPT-6.3 Astra,High,blocked,P00,Kiểm tra import Windows và điều khiển trực tiếp,T01 T03 và log editor Windows,planning/reports/P01-0.1.1.md
-P02,P,P0,GPT-6.3 Astra,XHigh,done,P00,Camera qua tâm và sát biên,T06 dash xuyên 20 lần và khóa lại 8 góc,planning/reports/P02-0.1.1.md
-A01,P,P0,GPT-6.3 Astra,High,done,P00,Kiểm dáng nhân vật và dấu báo đòn trước khi sửa,T02 T06 T09 theo 8 góc,planning/reports/A01-0.1.1.md
-Q01,P,P0,GPT-6.3 Astra,XHigh,done,P00,Tự rà soát logic và thêm test biên ngoài suite,T01-T08 có SHA cùng kết quả,planning/reports/Q01-0.1.1.md
+P02,P,P0,GPT-6.3 Astra,XHigh,done,P00,Camera qua tâm và sát biên,T06 dash xuyên 20 lần và khóa lại 8 góc cùng che khuất khi nhảy gần,planning/reports/P02-0.1.1.md
+A01,P,P0,GPT-6.3 Astra,High,done,P00,Kiểm dáng nhân vật và làm rõ vạch báo đòn cùng Dư Ảnh,T02 T05 T06 T09 theo 8 góc và gợi ý trả ấn,planning/reports/A01-0.1.1.md
+Q01,P,P0,GPT-6.3 Astra,XHigh,done,P00,Tự kiểm logic và đối chiếu sát thương cùng kết quả luyện tập,T01-T08 có SHA cùng kết quả,planning/reports/Q01-0.1.1.md
 P03,P,P0,GPT-6.3 Astra,XHigh,planned,P01+P02+Q01,Đo timing và sửa va chạm theo hướng,T02 T04 T05 so contact với vệt,Tick trace
 P04,P,P0,GPT-6.3 Astra,XHigh,planned,P03+A01,Giảm chiến thuật lặp và kiểm Dư Ảnh,3 người chơi thử P,planning/PLAYTEST.csv
 P05,P,P0,GPT-6.3 Astra,XHigh,planned,P04,Tổng hợp hồ sơ P và ghi quyết định của Lâm,Tất cả điều kiện P,Bằng chứng và xác nhận P đúng phiên bản

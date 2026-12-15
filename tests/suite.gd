@@ -143,6 +143,56 @@ func boundaries():
 		run_ticks(d,34,"echo")
 		check(d.held_echo==id and d.hp==(100 if id=="fall" else 99),"return newest seal and cap health "+id)
 
+func combat_feedback():
+	for air in [false,true]:
+		var frames := 4 if air else 5
+		var duel = setup("lance" if air else "cleave",frames)
+		if air: duel.hero.y=1.5
+		run_ticks(duel,frames,"light")
+		var source := ""
+		for e in duel.events:
+			if e.id=="hit": source=e.get("action","")
+		check(duel.action=="hurt" and source==("air1" if air else "light1") and duel.landed==1 and duel.hits==1,"trade keeps both hit counts and attack identity, air="+str(air))
+	var d = setup("ring",1)
+	d.hp=22
+	d.training=true
+	d.ticks=898
+	run_ticks(d,1)
+	check(d.hp==1 and d.rescue_tick==899 and d.rescue_move=="ring" and d.events.back().text.contains("−21"),"first training rescue records the wave and actual HP lost")
+	run_ticks(d,40)
+	d.telegraph("cleave")
+	d.left=1
+	run_ticks(d,1)
+	check(d.hp==1 and d.hits==2 and d.rescue_tick==899 and d.rescue_move=="ring" and d.last_hit=="cleave" and not d.events.back().text.contains("−"),"later training hits preserve first rescue without fake damage")
+	d = setup("ring",1)
+	d.hp=24
+	d.training=true
+	run_ticks(d,1)
+	check(d.hp==1 and d.rescue_move=="","landing exactly on 1 HP needs no rescue")
+	d = setup("cleave",1)
+	d.training=true
+	d.hp=6
+	run_ticks(d,1,"",true)
+	check(d.hp==1 and d.rescue_move=="" and d.events.back().text.contains("Đỡ"),"guard reduces damage before the rescue check")
+	d = setup("ring",1)
+	d.hp=23
+	run_ticks(d,1)
+	check(d.outcome=="lost" and d.rescue_move=="","lethal wave ends a regular match")
+	d = setup("twin",17)
+	d.phase=2
+	d.bhp=2
+	run_ticks(d,17,"heavy")
+	check(d.landed==1 and d.hits==0 and d.events[1].id=="hit" and d.events[1].text=="2" and d.freeze==5,"finisher reports remaining HP but keeps heavy hit stop")
+	for hp in [80,99,100]:
+		d = setup("fall",120)
+		d.hp=hp
+		d.echoes.append("fall")
+		run_ticks(d,6,"echo")
+		var healed := ""
+		for e in d.events:
+			if e.id in ["heal","perfect"]: healed+=e.id+e.text
+		check(healed=={80:"heal+14",99:"heal+1",100:""}[hp] and d.hp==mini(100,hp+14) and d.dodges==0 and d.landed==1,"meteor reports only restored HP at "+str(hp))
+
 func abilities():
 	var d = setup("fall",120)
 	run_ticks(d,1,"jump")
@@ -289,6 +339,42 @@ func camera_motion(a):
 					if shot=="edge" and a.stage.relics[i].visible: visible = false
 		print("camera ",shot," peak_deg=%.3f loss_ticks=%d error_deg=%.3f" % [peak,worst_loss,error])
 		check(visible and crossed and peak<=8.01 and worst_loss<=21 and error<1.0,"24 dynamic camera cases: "+shot)
+
+func jump_framing(a):
+	var separation := 1.0
+	var steady := true
+	var settles := true
+	for gap in [1.6,2.39,6.0]:
+		for shot in ["jump","plunge","unlock","reduced"]:
+			a.launch(true)
+			var d = a.duel
+			d.hero = Vector3.BACK*11.99
+			d.boss = Vector3.BACK*(11.99-gap)
+			d.telegraph("fall" if gap==6.0 else "lance")
+			a.cam.reduced = shot=="reduced"
+			a.cam.calm = true
+			a.refresh(0,true)
+			var start_x:float = a.cam.position.x
+			for tick in 66:
+				if tick==0: a.handle(KEY_SPACE)
+				if tick==21 and shot=="plunge": a.handle(KEY_K)
+				if tick==21 and shot=="unlock": a.handle(KEY_TAB)
+				var previous:float = a.cam.position.x
+				a._physics_process(1.0/60)
+				var shift:float = absf(a.cam.position.x-start_x)
+				if tick==21 and shot=="plunge": steady = steady and d.action=="plunge"
+				if tick==21 and shot=="unlock": steady = steady and not d.locked
+				steady = steady and absf(a.cam.position.x-previous)<=0.126
+				if gap==6.0 or shot=="reduced": steady = steady and shift<0.001
+				if tick==65: settles = settles and shift<0.001
+				if shot not in ["jump","reduced"] or gap==6.0 or tick<16 or tick>31: continue
+				var player:Vector2 = a.cam.unproject_position(d.hero+Vector3.UP)
+				var boss:Vector2 = a.cam.unproject_position(d.boss+Vector3.UP*2)
+				separation = minf(separation,(boss.x-player.x)/a.get_viewport().get_visible_rect().size.x)
+	a.settings()
+	print("jump min horizontal gap at 720p=%.2f px" % (separation*1280))
+	check(separation>=0.039,"locked jump separates player and boss at close range")
+	check(steady and settles,"close jump camera settles smoothly after plunge and unlock and respects reduced motion")
 
 func movement_key(down:bool):
 	var key := InputEventKey.new()
@@ -443,6 +529,58 @@ func interruptions(a):
 	stick_motion(JOY_AXIS_LEFT_Y,0)
 	stick_motion(JOY_AXIS_RIGHT_Y,0)
 
+func echo_hud(a):
+	a.launch(true)
+	movement_key(true)
+	movement_key(false)
+	var d = a.duel
+	var hud = a.hud
+	check(hud.echo_key(d)=="" and hud.echo_tip(d).contains("đoạt ấn"),"training starts with how to earn a seal")
+	d.telegraph("ring")
+	check(hud.echo_tip(d).contains("Nhảy"),"training explains the wave instead of a parry")
+	d.state="recover"
+	d.left=90
+	d.echoes.append_array(["twin","fall","ring"])
+	check(hud.echo_key(d)=="E" and hud.echo_tip(d).contains("phá giáp"),"keyboard hint describes the newest seal")
+	var pad := InputEventJoypadButton.new()
+	pad.device=2
+	pad.pressed=true
+	pad.button_index=JOY_BUTTON_RIGHT_SHOULDER
+	a._input(pad)
+	a.drive()
+	check(hud.echo_key(d)=="" and hud.echo_tip(d).contains("Vỡ vành nhật"),"spent wave shows casting status without another use prompt")
+	for i in 35: a.drive()
+	check(hud.echo_key(d)=="RB" and hud.echo_tip(d).contains("hồi"),"pad hints follow the next seal after recovery")
+	d.state="shift"
+	check(hud.echo_key(d)=="" and not hud.echo_tip(d).contains("hồi"),"phase shift blocks the use hint")
+	d.state="recover"
+	d.left=80
+	movement_key(true)
+	movement_key(false)
+	d.echoes.pop_back()
+	check(hud.echo_key(d)=="E" and hud.echo_tip(d).contains("lấy đà"),"keyboard restores line seal hints after switching devices")
+	d.counter=20
+	d.action="parry"
+	check(hud.echo_key(d)=="" and hud.echo_tip(d).contains("Phản kích"),"counter takes priority while a parry locks echo")
+	a.launch(true)
+	d = a.duel
+	d.hero=Vector3(0,1.1,2)
+	d.boss=Vector3.ZERO
+	d.telegraph("ring")
+	d.left=1
+	a.drive()
+	a._input(pad)
+	for i in 33: a.drive()
+	check(d.action=="idle" and d.echoes.is_empty() and hud.echo_key(d)=="" and hud.echo_tip(d).contains("Phản kích") and not hud.echo_tip(d).contains("giữ ấn"),"counter after spending the last seal promises no stored seal")
+	for i in 12: a.drive()
+	var last_tip:String = hud.echo_tip(d)
+	pad.button_index=JOY_BUTTON_X
+	a._input(pad)
+	a.drive()
+	check(not last_tip.contains("Phản kích") and d.action=="light1","counter prompt expires before the first regular light attack")
+	a.launch(false)
+	check(hud.echo_tip(a.duel)=="" and hud.echo_key(a.duel)=="","training hints clear on a normal rematch")
+
 func integration():
 	var a = load("res://game/arena.tscn").instantiate()
 	a.profile.path = "user://suite-"+str(Time.get_ticks_usec())+"/missing/profile.cfg"
@@ -487,8 +625,22 @@ func integration():
 	check(a.mode=="result" and a.duel.outcome=="lost","scene to results")
 	a.handle(KEY_M)
 	check(a.mode=="title","return to title")
+	echo_hud(a)
 	interruptions(a)
 	a.launch(true)
+	a.duel.hp=99
+	a.duel.stagger=90
+	a.duel.echoes.append("fall")
+	a.handle(KEY_E)
+	for tick in 6: a._physics_process(1.0/60)
+	check(a.duel.state=="break" and a.hud.note.contains("Vỡ giáp") and a.hud.note.contains("+1 HP"),"armor break and healing stay visible on the same tick")
+	a.duel.hp=1
+	a.duel.telegraph("fall")
+	a.duel.left=1
+	for tick in 8: a._physics_process(1.0/60)
+	check(a.duel.rescue_move=="fall" and a.duel.hits==1 and a.duel.landed==1,"training records both sides before retry")
+	a.handle(KEY_R)
+	check(a.duel.training and a.duel.landed==0 and a.duel.hits==0 and a.duel.rescue_move=="" and a.duel.rescue_tick==0 and a.hud.timer==0,"rematch starts with clear results")
 	a.duel.bhp=1
 	a.duel.energy=100
 	a.handle(KEY_Q)
@@ -501,6 +653,7 @@ func integration():
 	for tick in 80: a._physics_process(1.0/60)
 	check(a.mode=="result" and a.save_error and a.profile.fields.normal==18 and a.profile.fields.guide==0,"failed write keeps local result and warns")
 	camera_motion(a)
+	jump_framing(a)
 	a.queue_free()
 
 func _initialize():
@@ -509,6 +662,7 @@ func _initialize():
 func run():
 	windows()
 	boundaries()
+	combat_feedback()
 	abilities()
 	persistence()
 	stress()
