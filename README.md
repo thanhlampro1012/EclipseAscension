@@ -32,7 +32,7 @@ Một hiệp sĩ đã đóng đinh mặt trời giữa bầu trời. Bạn có m
 
 Khi khóa, chuột chỉ ngẩng/cúi. Tắt khóa để xoay tự do. Kiếm chém theo hướng nhân vật. Tận nhật cần 100 năng lượng. Mỗi lần bấm là một lệnh, không tự đánh khi giữ. Tập luyện giữ tối thiểu 1 HP, không tính kỷ lục. Bản lưu ở `user://eclipse-v1.cfg` và `.bak`. Trên Windows thường là `%APPDATA%\Godot\app_userdata\Eclipse Ascension`. Sao lưu cả hai trước khi thử dữ liệu hỏng.
 
-**Dư Ảnh** đánh dấu ấn mới nhất bằng hình thoi viền đôi. Sau khi đoạt ấn, dùng **J / X** để phản kích mà vẫn giữ ấn. Khi nút **E / RB** sáng, bạn có thể trả ấn. Trong luyện tập, góc dưới bên phải giải thích tác dụng của từng loại ấn.
+**Dư Ảnh** đánh dấu ấn mới nhất bằng hình thoi viền đôi. Sau khi đoạt ấn, dùng **J / X** để phản kích mà vẫn giữ ấn. Khi nút **E / RB** sáng, bạn có thể trả ấn. Nếu vừa phản đúng nhịp bằng **F / LB**, hãy trả ấn khi kỵ sĩ còn sơ hở để gây thêm 16 sát thương. Trong luyện tập, góc dưới bên phải giải thích tác dụng của từng loại ấn.
 
 **Kết quả luyện tập** tách số lần đánh trúng và số lần nhận đòn. Nếu một đòn đủ làm bạn hết máu, game giữ lại 1 HP. Cuối trận, bạn sẽ thấy tên chiêu đầu tiên khiến game phải giữ mạng, thời điểm và cách tránh. Với Vỡ vành nhật, thử nhấn **Space / A** khi thanh báo đầy một nửa để nhảy qua sóng và đoạt ấn.
 

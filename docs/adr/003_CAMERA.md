@@ -20,6 +20,14 @@ Khi khóa, dịch thêm tối đa 1,95 m sang bên phải camera. Mức dịch t
 
 Với F1, khoảng cách trên sàn quyết định mức dịch cả khi đứng và khi nhảy. Cách này giúp thấy boss mà không đảo máy qua lại theo độ cao. F2 chỉ điều khiển rung. F4 riêng lẻ vẫn dùng chuyển động như chế độ thường.
 
+## Nhảy chém ở 1,60 m · 15/12/2026
+
+Trên `a6ec626`, khi nối hai nhát chém trên không, khoảng cách ngang nhỏ nhất giữa chân và ngực boss trong `jump_framing` là 54,66 px ở 720p. Mẫu xấu nhất của [phép đo thân và vai](../../planning/reports/P02-0.1.1.md) chỉ còn 66,4% diện tích nhìn thấy. Đo riêng mũ khi nhảy tại chỗ chưa bao quát được tư thế này.
+
+Tăng mức dịch vai tối đa từ 1,95 lên 2,95 m. Khi vượt 1,95 m, máy tiến thêm bằng phần vượt, tối đa 1 m, để giữ kích thước nhân vật. Từng trục dịch tối đa 7,5 m/s. Khi đi chéo, tổng tốc độ phần bù có thể đạt 10,61 m/s. Giữ cùng mức tối đa trong 2,40 m để tránh dịch thêm 1 m với F1 khi Xuyên nhật khép khoảng cách từ 2,39 m. Từ 2,40 đến 5 m, giảm dần về 0 như trước. F1 tiếp tục bỏ qua độ cao khi tính độ lệch vai.
+
+Khoảng cách trong test tăng lên 69,83 px. Góc nhìn chéo hơn hướng di chuyển khi áp sát. Cần Lâm thử đi ngang, nối nhảy chém, tiếp đất và bỏ khóa ở T06. Để hoàn tác riêng thay đổi này, khôi phục phần dịch vai của `game/art/orbit.gd` từ `a6ec626`. Chạy lại `jump_framing`, `camera_motion` và hai phép đo hình ở 1,60 m. Ghi nhận test nhảy chém trượt nếu quay về góc cũ.
+
 ## Hoàn tác
 
 Để hoàn tác riêng góc vai, khôi phục `game/art/orbit.gd` từ ứng viên Q01 `c9b7995ba8f2`. Chạy lại `jump_framing`, `camera_motion` và đối chiếu các khung hình P02 cùng cự ly. Ghi lại sai lệch nhìn thấy ở cự ly gần.

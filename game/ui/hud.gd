@@ -43,41 +43,58 @@ func echo_key(d) -> String:
 
 func echo_tip(d) -> String:
 	if d.outcome!="": return ""
-	if d.state=="shift": return "Chờ kỵ sĩ chuyển pha xong để trả ấn." if d.training and not d.echoes.is_empty() else ""
+	if d.state=="shift": return "Chờ chuyển pha xong để trả ấn." if d.training and not d.echoes.is_empty() else ""
 	# The next simulation step decrements counter before consuming the input.
 	if d.counter>1 and d.action in ["idle","parry"]:
-		var prompt := ("X" if pad_hints else "J")+"    Phản kích ngay"
-		return prompt if d.echoes.is_empty() else prompt+"  •  Vẫn giữ ấn"
+		var prompt := ("X" if pad_hints else "J")+"   Phản kích ngay"
+		return prompt if d.echoes.is_empty() else prompt+", không tốn ấn."
 	if not d.training: return ""
 	if d.action=="echo": return "Đang trả ấn  •  "+d.Knight.MOVES[d.held_echo].title
 	if d.echoes.is_empty():
 		if d.state=="wind" and d.move=="ring": return "Nhảy qua sóng vàng để đoạt ấn."
-		return "Phản đúng lúc hoặc né hoàn hảo để đoạt ấn."
+		return "Phản hoặc né đúng lúc để đoạt ấn."
+	if d.parry_open and d.action=="idle" and d.left>=d.ATTACKS.echo[0]: return "Trả ấn ngay để gây thêm 16 sát thương."
 	match d.Knight.MOVES[d.echoes.back()].kind:
-		"circle": return "Giáp đã vỡ. Giữ ấn sóng để phá giáp lần sau." if d.state=="break" else "Trả ấn sóng để phá giáp kỵ sĩ."
-		"seal": return "Trả ấn Thiên thạch để hồi tối đa 14 HP."
-		_: return "Đòn trả ấn mạnh hơn nếu trúng lúc kỵ sĩ lấy đà."
+		"circle": return "Giáp đã vỡ. Để dành ấn sóng." if d.state=="break" else "Trả ấn sóng để phá giáp kỵ sĩ."
+		"seal": return "Trả ấn để hồi tối đa 14 HP."
+		_: return "Trả ấn mạnh hơn khi kỵ sĩ lấy đà."
 
 func echo_panel(d):
 	var key := echo_key(d)
-	label(382,608,"DƯ ẢNH",16,GOLD)
+	draw_rect(Rect2(876,604,384,96),INK)
+	label(894,629,"DƯ ẢNH",16,GOLD)
 	for i in d.ECHO_CAP:
-		var x:float = 498.0+float(i)*30.0
+		var x:float = 988.0+float(i)*27.0
 		if i==d.echoes.size()-1:
-			diamond(x,602,12,CYAN)
-			diamond(x,602,8,INK)
-			diamond(x,602,5,CYAN)
-		else: diamond(x,602,8,CYAN if i<d.echoes.size() else Color("56647a"))
+			diamond(x,623,11,CYAN)
+			diamond(x,623,8,INK)
+			diamond(x,623,5,CYAN)
+		else: diamond(x,623,7,CYAN if i<d.echoes.size() else Color("56647a"))
 	if d.echoes.is_empty():
-		label(382,646,"Chưa có ấn",17,WHITE)
+		label(894,657,"Chưa có ấn",17,WHITE)
 	else:
-		label(382,646,d.Knight.MOVES[d.echoes.back()].title,18,CYAN)
+		label(894,657,d.Knight.MOVES[d.echoes.back()].title,18,CYAN)
 		if key!="":
-			draw_rect(Rect2(382,660,38,26),CYAN)
-			draw_string(font,Vector2(382,679),key,HORIZONTAL_ALIGNMENT_CENTER,38,16,Color("091a27"))
-			label(431,679,"Trả ấn",17,WHITE)
+			draw_rect(Rect2(1135,613,36,24),CYAN)
+			draw_string(font,Vector2(1135,631),key,HORIZONTAL_ALIGNMENT_CENTER,36,16,Color("091a27"))
+			label(1180,631,"Trả ấn",17,WHITE)
 	var tip := echo_tip(d)
-	if tip!="": label(646,684,tip,17,CYAN)
+	if tip!="": label(894,684,tip,16,CYAN)
+
+func player_panel(d):
+	draw_rect(Rect2(20,604,294,96),INK)
+	var mode := "LUYỆN TẬP" if d.training else ("TRỢ LỰC" if d.assist else "KẺ ĐOẠT ẤN")
+	label(36,629,mode+"     "+str(d.hp)+" / 100",16)
+	label(260,629,"%.1f s" % (d.ticks/60.0),15,GOLD,true)
+	meter(37,640,260,8,d.hp/100.0,CYAN)
+	meter(37,656,260,4,d.energy/100.0,GOLD)
+	label(36,685,("D-pad ↑" if pad_hints else "Q")+"  Tận nhật  "+str(d.energy)+"%",15,GOLD if d.energy==100 else WHITE)
+	label(252,685,"Đang khóa" if d.locked else "Tự do",15,GOLD,true)
+	# Leave the middle of the floor clear while the boss marks the impact area.
+	if d.state=="wind": return
+	draw_rect(Rect2(326,630,538,70),INK)
+	label(595,657,"X   Chém      Y   Nặng      A   Nhảy      B   Né      LB   Phản" if pad_hints else "J   Chém      K   Nặng      Space   Nhảy      Shift   Né      F   Phản",16,WHITE,true)
+	label(595,684,"Nhấn cần phải   Đổi khóa      Start   Hướng dẫn" if pad_hints else "Tab   Đổi khóa      Esc   Hướng dẫn",16,GOLD,true)
 
 func results(d):
 	draw_rect(Rect2(0,0,1280,720),Color("080c19c4"))
@@ -162,15 +179,7 @@ func _draw():
 			var width := font.get_string_size(note,HORIZONTAL_ALIGNMENT_LEFT,-1,23).x+32
 			draw_rect(Rect2(640-width*0.5,523,width,42),INK)
 			label(640,552,note,23,CYAN,true)
-		draw_rect(Rect2(0,579,1280,141),Color("070d1ae3"))
-		label(43,608,("LUYỆN TẬP" if d.training else ("TRỢ LỰC" if d.assist else "KẺ ĐOẠT ẤN"))+"     "+str(d.hp)+" / 100",16)
-		meter(44,622,283,9,d.hp/100.0,CYAN)
-		meter(44,643,283,5,d.energy/100.0,GOLD)
-		label(44,677,("D-pad lên" if pad_hints else "Q")+"    Tận nhật   "+str(d.energy)+"%",16,GOLD if d.energy==100 else WHITE)
+		player_panel(d)
 		echo_panel(d)
-		label(646,616,"X   Chém      Y   Nặng      A   Nhảy      B   Né      LB   Phản" if pad_hints else "J   Chém      K   Nặng      Space   Nhảy      Shift   Né      F   Phản",17)
-		var lock_key := "Nhấn cần phải" if pad_hints else "Tab"
-		var pause_key := "Start" if pad_hints else "Esc"
-		label(646,651,lock_key+"   "+("Đang khóa" if d.locked else "Tự do")+"      "+pause_key+"   Hướng dẫn      %.1f s" % (d.ticks/60.0),16,GOLD)
 	if host.save_error: label(640,707,"Không lưu được dữ liệu. Vẫn chơi được trong phiên này.",14,RED,true)
 	if host.stats: label(20,30,"%d FPS   •   %d draws" % [Engine.get_frames_per_second(),Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)],15)

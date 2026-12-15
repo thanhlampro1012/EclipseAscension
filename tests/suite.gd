@@ -104,21 +104,21 @@ func boundaries():
 		d.boss = Vector3(0,0,10)
 		d.vy = -4.0
 		run_ticks(d,45,"heavy")
-		check(d.hero.y==0 and d.vy==0 and d.air_count==0 and d.bhp==d.MAX_BOSS-(41 if gap==0 else 42),"landing K hits once at %.3f m" % gap)
+		check(d.hero.y==0 and d.vy==0 and d.air_count==0 and d.landed==1 and d.bhp==d.MAX_BOSS-(7 if gap==0 else 8),"landing K hits once at %.3f m" % gap)
 	var d = setup("fall",120)
 	run_ticks(d,1,"jump")
 	var flight:float = d.vy
 	run_ticks(d,1,"jump")
 	check(d.vy<flight and d.hero.y>0,"second jump cannot reset velocity")
-	for hp in [13,588,589]:
+	for hp in [2,577,578]:
 		d = setup("twin",5)
 		d.hp = 1
 		d.bhp = hp
-		d.stagger = 91
+		d.stagger = 98
 		run_ticks(d,5,"light")
-		var expected:String = {13:"won",588:"shift",589:"break"}[hp]
-		check(d.hits==0 and d.hp==1 and d.bhp==hp-13 and (d.outcome=="won" if hp==13 else d.state==expected),"same-tick priority "+expected)
-		if hp==588:
+		var expected:String = {2:"won",577:"shift",578:"break"}[hp]
+		check(d.hits==0 and d.hp==1 and d.bhp==hp-2 and (d.outcome=="won" if hp==2 else d.state==expected),"same-tick priority "+expected)
+		if hp==577:
 			d.energy=100
 			d.echoes.append("ring")
 			run_ticks(d,18)
@@ -127,7 +127,7 @@ func boundaries():
 			check(d.phase==2 and d.state=="shift" and d.energy==100 and d.echoes==["ring"] and d.hits==0,"shift cancels old hit and preserves E and Q")
 	d = setup("twin",18)
 	d.energy=100
-	d.bhp=707
+	d.bhp=639
 	run_ticks(d,18,"totality")
 	check(d.bhp==575 and d.phase==2 and d.state=="shift" and d.energy==0 and d.hits==0,"Q contact at phase threshold cancels twin")
 	d = setup("fall",120)
@@ -197,16 +197,16 @@ func abilities():
 	var d = setup("fall",120)
 	run_ticks(d,1,"jump")
 	run_ticks(d,16,"light")
-	check(d.air_count==1 and d.bhp==d.MAX_BOSS-16 and d.hero.y>0,"air 1")
+	check(d.air_count==1 and d.bhp==d.MAX_BOSS-3 and d.hero.y>0,"air 1")
 	run_ticks(d,17,"light")
-	check(d.air_count==2 and d.bhp==d.MAX_BOSS-35,"air 2")
+	check(d.air_count==2 and d.bhp==d.MAX_BOSS-7,"air 2")
 	run_ticks(d,12,"heavy")
-	check(d.hero.y==0 and d.bhp==d.MAX_BOSS-77,"plunge contact and landing")
+	check(d.hero.y==0 and d.bhp==d.MAX_BOSS-15,"plunge contact and landing")
 	d = setup("fall",120)
 	d.echoes.assign(["ring","fall","lance"])
 	d.hp = 50
 	run_ticks(d,34,"echo")
-	check(d.bhp==d.MAX_BOSS-80,"return line during windup")
+	check(d.bhp==d.MAX_BOSS-17,"return line during windup")
 	run_ticks(d,34,"echo")
 	check(d.hp==64,"meteor healing")
 	run_ticks(d,8,"echo")
@@ -214,7 +214,7 @@ func abilities():
 	d = setup("fall",120)
 	d.energy=100
 	run_ticks(d,19,"totality")
-	check(d.energy==0 and d.bhp==d.MAX_BOSS-132,"ultimate spends once")
+	check(d.energy==0 and d.bhp==d.MAX_BOSS-64,"ultimate spends once")
 	d.bhp=576
 	d.damage_boss(10,10)
 	var hp = d.bhp
@@ -240,7 +240,8 @@ func abilities():
 	d = Duel.new()
 	run_ticks(d,3500)
 	check(d.outcome=="lost","idle defeat")
-	d = Duel.new()
+	d = Duel.new(0)
+	var returned := 0
 	for i in 8000:
 		var cmd := ""
 		if d.state=="wind" and d.left==5: cmd = "dash" if d.move=="ring" else "parry"
@@ -249,9 +250,63 @@ func abilities():
 			elif d.echoes.size(): cmd="echo"
 			elif d.hero.distance_to(d.boss)<2.65: cmd="light"
 		d.step(d.toward(),cmd)
+		for e in d.events:
+			if e.id=="echo": returned+=1
 		if d.outcome!="": break
-	print("scripted duel ticks=",d.ticks," hp=",d.hp," parries=",d.parries)
-	check(d.outcome=="won" and d.phase==2,"input-only scripted victory")
+	print("scripted duel ticks=",d.ticks," hp=",d.hp," parries=",d.parries," echoes=",returned)
+	check(d.outcome=="won" and d.phase==2 and d.parries>0 and returned>0,"input-only victory using parry and echo")
+
+func repeated_attacks():
+	for assist in [false,true]:
+		for tactic in ["heavy","light","light+dash"]:
+			var early := 0
+			var active := true
+			for pattern in 20:
+				var d := Duel.new(pattern)
+				d.assist = assist
+				while d.ticks<90*60 and d.outcome=="":
+					var cmd := ""
+					if tactic=="light+dash" and d.state=="wind" and d.left==6 and d.caught():
+						cmd = "dash"
+					elif d.action=="idle" and d.hero.distance_to(d.boss)<2.65:
+						cmd = "heavy" if tactic=="heavy" else "light"
+					d.step(d.toward(),cmd)
+				active = active and d.landed>0 and (tactic!="light+dash" or d.dodges>0)
+				if d.outcome=="won" and d.ticks<90*60: early+=1
+			check(active and early==0,"%s assist=%s wins before 90 s: %d/20" % [tactic,assist,early])
+
+func boss_patterns():
+	var sequences := {}
+	var valid := true
+	for pattern in 20:
+		var d := Duel.new(pattern)
+		var replay := Duel.new(pattern)
+		var sequence := ""
+		var previous := ""
+		for phase in [1,2]:
+			var size := 4 if phase==1 else 5
+			for round_id in 3:
+				var seen := {}
+				for i in size:
+					var move := d.patterns.choose(phase,2.0)
+					valid = valid and move==replay.patterns.choose(phase,2.0) and move!=previous
+					if round_id==0 and i==0: valid = valid and move==("cleave" if phase==1 else "twin")
+					seen[move] = true
+					previous = move
+					sequence += move+"/"
+				valid = valid and seen.size()==size and seen.has("ring") and (seen.has("twin") == (phase==2))
+		sequences[sequence] = true
+		for i in 10:
+			var move := d.patterns.choose(2,5.01)
+			valid = valid and move in ["lance","fall"] and previous!=move
+			previous = move
+	check(valid and sequences.size()>1,"seeded boss rounds replay, vary, avoid repeats and adapt at range")
+	for early in [true,false]:
+		var d = setup("cleave",1)
+		run_ticks(d,1,"parry")
+		run_ticks(d,25 if early else 73)
+		run_ticks(d,6,"echo")
+		check(d.bhp==d.MAX_BOSS-(25 if early else 9) and d.energy==26,"parry bonus only during recovery: "+str(early))
 
 func persistence():
 	var p := Profile.new()
@@ -280,7 +335,7 @@ func stress():
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 9971
 	var valid := true
-	var d := Duel.new()
+	var d := Duel.new(9971)
 	var cmds = ["dash","parry","echo","light","heavy","jump","totality"]
 	var seen := {}
 	for i in 60000:
@@ -290,7 +345,7 @@ func stress():
 		if not d.hero.is_finite() or d.ground(d.hero).length()>12.001 or d.hero.y<0 or d.boss.length()>12.001 or d.energy>100 or d.echoes.size()>3:
 			valid=false
 			break
-		if d.outcome!="": d = Duel.new()
+		if d.outcome!="": d = Duel.new(i)
 	check(valid,"60000 deterministic stress ticks")
 	check(seen.size()==6,"all six patterns reached")
 
@@ -342,21 +397,24 @@ func camera_motion(a):
 
 func jump_framing(a):
 	var separation := 1.0
+	var air_gap := 1.0
+	var clean_arc := false
 	var steady := true
 	var settles := true
 	for gap in [1.6,2.39,6.0]:
-		for shot in ["jump","plunge","unlock","reduced"]:
+		for shot in ["jump","plunge","unlock","reduced","combo","combo_reduced"]:
 			a.launch(true)
 			var d = a.duel
 			d.hero = Vector3.BACK*11.99
 			d.boss = Vector3.BACK*(11.99-gap)
 			d.telegraph("fall" if gap==6.0 else "lance")
-			a.cam.reduced = shot=="reduced"
+			a.cam.reduced = shot.ends_with("reduced")
 			a.cam.calm = true
 			a.refresh(0,true)
 			var start_x:float = a.cam.position.x
-			for tick in 66:
+			for tick in 90:
 				if tick==0: a.handle(KEY_SPACE)
+				if shot.begins_with("combo") and tick in [17,32]: a.handle(KEY_J)
 				if tick==21 and shot=="plunge": a.handle(KEY_K)
 				if tick==21 and shot=="unlock": a.handle(KEY_TAB)
 				var previous:float = a.cam.position.x
@@ -365,7 +423,16 @@ func jump_framing(a):
 				if tick==21 and shot=="plunge": steady = steady and d.action=="plunge"
 				if tick==21 and shot=="unlock": steady = steady and not d.locked
 				steady = steady and absf(a.cam.position.x-previous)<=0.126
-				if gap==6.0 or shot=="reduced": steady = steady and shift<0.001
+				if gap==6.0 or a.cam.reduced: steady = steady and shift<0.001
+				if shot.begins_with("combo"):
+					if gap==1.6 and shot=="combo" and d.action=="air2" and d.age==1:
+						clean_arc = a.hero.trail.history.is_empty()
+					if gap==1.6 and tick in [20,26,32,38]:
+						var chest:Vector2 = a.cam.unproject_position(d.boss+Vector3.UP*2)
+						var foot:Vector2 = a.cam.unproject_position(d.hero)
+						air_gap = minf(air_gap,(chest.x-foot.x)/a.get_viewport().get_visible_rect().size.x)
+					if tick==89: settles = settles and shift<0.001
+					continue
 				if tick==65: settles = settles and shift<0.001
 				if shot not in ["jump","reduced"] or gap==6.0 or tick<16 or tick>31: continue
 				var player:Vector2 = a.cam.unproject_position(d.hero+Vector3.UP)
@@ -373,6 +440,9 @@ func jump_framing(a):
 				separation = minf(separation,(boss.x-player.x)/a.get_viewport().get_visible_rect().size.x)
 	a.settings()
 	print("jump min horizontal gap at 720p=%.2f px" % (separation*1280))
+	print("combo min horizontal gap at 720p=%.2f px" % (air_gap*1280))
+	check(air_gap>=0.052,"close air combo separates feet from boss chest in both FX modes")
+	check(clean_arc,"second air swing starts without a ribbon across the previous swing")
 	check(separation>=0.039,"locked jump separates player and boss at close range")
 	check(steady and settles,"close jump camera settles smoothly after plunge and unlock and respects reduced motion")
 
@@ -561,7 +631,21 @@ func echo_hud(a):
 	check(hud.echo_key(d)=="E" and hud.echo_tip(d).contains("lấy đà"),"keyboard restores line seal hints after switching devices")
 	d.counter=20
 	d.action="parry"
-	check(hud.echo_key(d)=="" and hud.echo_tip(d).contains("Phản kích"),"counter takes priority while a parry locks echo")
+	check(hud.echo_key(d)=="" and hud.echo_tip(d).contains("Phản kích") and hud.echo_tip(d).contains("không tốn ấn"),"counter explains that it costs no seal while parry locks echo")
+	for pad_mode in [false,true]:
+		a.launch(true)
+		d = a.duel
+		d.telegraph("fall")
+		d.echoes.append("cleave")
+		if pad_mode:
+			a._input(pad)
+		else:
+			var key := InputEventKey.new()
+			key.keycode=KEY_E
+			key.pressed=true
+			a._input(key)
+		for i in 6: a.drive()
+		check(hud.pad_hints==pad_mode and d.move=="fall" and d.state=="wind" and hud.note=="Dư Ảnh · Trảm nguyệt","echo label distinct from simultaneous boss warning, pad="+str(pad_mode))
 	a.launch(true)
 	d = a.duel
 	d.hero=Vector3(0,1.1,2)
@@ -571,7 +655,7 @@ func echo_hud(a):
 	a.drive()
 	a._input(pad)
 	for i in 33: a.drive()
-	check(d.action=="idle" and d.echoes.is_empty() and hud.echo_key(d)=="" and hud.echo_tip(d).contains("Phản kích") and not hud.echo_tip(d).contains("giữ ấn"),"counter after spending the last seal promises no stored seal")
+	check(d.action=="idle" and d.echoes.is_empty() and hud.echo_key(d)=="" and hud.echo_tip(d).contains("Phản kích") and not hud.echo_tip(d).contains("ấn"),"counter after spending the last seal promises no stored seal")
 	for i in 12: a.drive()
 	var last_tip:String = hud.echo_tip(d)
 	pad.button_index=JOY_BUTTON_X
@@ -633,7 +717,7 @@ func integration():
 	a.duel.echoes.append("fall")
 	a.handle(KEY_E)
 	for tick in 6: a._physics_process(1.0/60)
-	check(a.duel.state=="break" and a.hud.note.contains("Vỡ giáp") and a.hud.note.contains("+1 HP"),"armor break and healing stay visible on the same tick")
+	check(a.duel.state=="break" and a.hud.note.contains("Dư Ảnh · Thiên thạch") and a.hud.note.contains("Vỡ giáp") and a.hud.note.contains("+1 HP"),"echo, armor break and healing stay visible on the same tick")
 	a.duel.hp=1
 	a.duel.telegraph("fall")
 	a.duel.left=1
@@ -664,6 +748,8 @@ func run():
 	boundaries()
 	combat_feedback()
 	abilities()
+	repeated_attacks()
+	boss_patterns()
 	persistence()
 	stress()
 	integration()

@@ -70,8 +70,8 @@ func change(s:String):
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if s=="play" else Input.MOUSE_MODE_VISIBLE
 	hud.queue_redraw()
 
-func launch(training:bool):
-	duel = Duel.new()
+func launch(training:bool, pattern_seed:int = randi()):
+	duel = Duel.new(pattern_seed)
 	duel.assist = profile.fields.assist
 	duel.training = training
 	hud.timer = 0
@@ -191,17 +191,21 @@ func drive():
 	cam.rotate_view(view)
 	duel.step(cam.relative(axes.x,axes.y),press,held_keys.get(KEY_F,false) or held_guard)
 	press = ""
+	var echo := ""
 	var healing := ""
+	var notice := ""
 	for e in duel.events:
 		fx.burst(e,duel)
 		sound.play(e.id)
 		if e.id in ["hit","hurt","parry","totality","finish"]: cam.shake = 0.059 if e.id=="hit" else 0.127
-		if e.id=="heal": healing = e.text
-		elif e.text!="" and e.id not in ["warn","hit"]:
-			hud.note = e.text
-			hud.timer = 0.81
-	# Healing always accompanies an echo. Keep it visible beside the final cue of the tick.
-	if healing!="": hud.note += "  •  "+healing+" HP"
+		if e.id=="echo": echo = "Dư Ảnh · "+e.text
+		elif e.id=="heal": healing = e.text+" HP"
+		elif e.text!="" and e.id not in ["warn","hit"]: notice = e.text
+	if echo!="" or notice!="":
+		hud.note = echo
+		if notice!="": hud.note += ("  •  " if echo!="" else "")+notice
+		if healing!="": hud.note += "  •  "+healing
+		hud.timer = 0.81
 	if duel.outcome!="":
 		if duel.outcome=="won" and not duel.training:
 			var k := "guide" if duel.assist else "normal"

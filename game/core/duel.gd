@@ -9,11 +9,11 @@ const BOSS_RADIUS = 0.73
 const ECHO_CAP = 3
 # Contact frame, total frames, reach, health damage, posture damage.
 const ATTACKS = {
-	"light1":[5,17,2.12,13,9], "light2":[6,19,2.23,16,11],
-	"light3":[9,28,2.7,26,20], "heavy":[17,39,2.8,41,30],
-	"air1":[4,14,2.42,16,8], "air2":[5,15,2.52,19,12],
-	"plunge":[8,28,3.05,42,32], "counter":[3,20,3.65,36,28],
-	"echo":[6,28,0,0,0], "totality":[18,52,30.0,132,64]
+	"light1":[5,17,2.12,2,2], "light2":[6,19,2.23,3,2],
+	"light3":[9,28,2.7,5,4], "heavy":[17,39,2.8,7,6],
+	"air1":[4,14,2.42,3,2], "air2":[5,15,2.52,4,3],
+	"plunge":[8,28,3.05,8,6], "counter":[3,20,3.65,7,6],
+	"echo":[6,28,0,0,0], "totality":[18,52,30.0,64,64]
 }
 var hero := Vector3(0,0,4)
 var boss := Vector3(0,0,-4)
@@ -21,7 +21,7 @@ var hp := MAX_HP
 var bhp := MAX_BOSS
 var state := "approach"
 var phase := 1
-var cycle := 0
+var patterns := Knight.new()
 var left := 50
 var duration := 50
 var move := ""
@@ -39,6 +39,7 @@ var dash_cd := 0
 var parry_cd := 0
 var invul := 0
 var counter := 0
+var parry_open := false
 var combo := 0
 var air_count := 0
 var vy := 0.0
@@ -65,6 +66,9 @@ var last_hit := ""
 var events:Array[Dictionary] = []
 var locked := true
 
+func _init(pattern_seed:int = randi()):
+	patterns.rng.seed = pattern_seed
+
 static func ground(v:Vector3) -> Vector3:
 	return Vector3(v.x,0,v.z)
 
@@ -76,6 +80,7 @@ func effect(id:String, pos:Vector3, text := "", dir := Vector3.FORWARD):
 	events.append({"id":id,"pos":pos,"text":text,"dir":dir,"action":action})
 
 func begin(s:String, time:int):
+	parry_open = false
 	state = s
 	duration = time
 	left = time
@@ -99,10 +104,10 @@ func caught() -> bool:
 		closest = Geometry3D.get_closest_point_to_segment(foot,origin,end)
 	return foot.distance_to(closest) <= width+HERO_RADIUS
 
-func collect():
+func collect(parried := false):
 	if echoes.size() == ECHO_CAP: echoes.pop_front()
 	echoes.append(move)
-	energy = mini(100,energy+22)
+	energy = mini(100,energy+(22 if parried else 6))
 	counter = 41
 
 func strike():
@@ -126,11 +131,12 @@ func strike():
 		effect("perfect",hero,"Vượt sóng")
 		return
 	if action == "parry" and age <= (13 if assist else 9) and data.kind != "circle":
-		collect()
+		collect(true)
 		parries += 1
 		freeze = 6
 		invul = 15
 		begin("recover",67)
+		parry_open = true
 		effect("parry",hero,"Đoạt ấn")
 		return
 	var blocked:bool = guard and data.kind != "circle"
@@ -166,15 +172,14 @@ func damage_boss(amount:int, poise:int):
 	var dealt := mini(bhp,amount)
 	bhp -= dealt
 	landed += 1
-	energy = mini(100,energy+ (0 if action == "totality" else 6))
+	if action!="totality": energy = mini(100,energy+(4 if action=="echo" else 1))
 	effect("hit",boss,str(dealt),facing)
-	freeze = 5 if amount >= 30 else 2
+	freeze = 5 if amount>=7 else 2
 	if bhp == 0:
 		outcome = "won"
 		effect("finish",boss)
 	elif phase == 1 and bhp <= MAX_BOSS / 2:
 		phase = 2
-		cycle = 0
 		stagger = 0
 		begin("shift",88)
 		effect("shift",boss,"Nhật thực toàn phần")
@@ -239,18 +244,19 @@ func resolve_attack():
 	var data:Array = ATTACKS[action]
 	if action == "echo":
 		var kind:String = Knight.MOVES[held_echo].kind
-		var power := 50
+		var power := 9
 		var poise := 24
 		if kind == "circle":
 			poise = 100
-			power = 30
+			power = 8
 		elif kind == "seal":
 			var healed := mini(MAX_HP-hp,14)
 			if healed>0:
 				hp += healed
 				effect("heal",hero,"+"+str(healed))
 		elif state == "wind":
-			power = 80
+			power = 17
+		if parry_open: power += 16
 		effect("echo",boss,Knight.MOVES[held_echo].title,facing)
 		damage_boss(power,poise)
 		return
@@ -318,12 +324,11 @@ func advance_knight():
 		var gap := ground(hero).distance_to(boss)
 		if gap > 2.45: boss += face*(0.071 if phase == 1 else 0.096)
 		if left <= 0:
-			telegraph(Knight.choose(phase,cycle,ground(hero).distance_to(boss)))
-			cycle += 1
+			telegraph(patterns.choose(phase,ground(hero).distance_to(boss)))
 		return
 	if left <= 0:
 		if state == "link": telegraph("return")
-		else: begin("approach",35 if phase == 1 else 22)
+		else: begin("approach",25 if phase == 1 else 15)
 
 # Fixed step. Keep the latest press through hit stop.
 func step(axis := Vector3.ZERO, press := "", holding := false):

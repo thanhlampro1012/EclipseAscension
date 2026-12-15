@@ -22,7 +22,7 @@ func start():
 	arena = load("res://game/arena.tscn").instantiate()
 	root.add_child(arena)
 	arena.set_physics_process(false)
-	arena.launch(true)
+	arena.launch(true,9971)
 	arena.profile.fields.low = "--low" in OS.get_cmdline_user_args()
 	arena.settings()
 	arena.sound.enabled = false
@@ -40,7 +40,7 @@ func _physics_process(dt):
 	var d = arena.duel
 	ticks += 1
 	if d.outcome!="":
-		arena.launch(true)
+		arena.launch(true,9971)
 		return false
 	var command := ""
 	if d.state=="wind" and d.left==5: command = "dash" if d.move=="ring" else "parry"

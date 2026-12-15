@@ -9,11 +9,22 @@ const MOVES = {
 	"twin":{"title":"Song trảm","wind":43,"reach":2.6,"width":1.45,"step":1.25,"power":13,"recover":40,"kind":"line"},
 	"return":{"title":"Hồi kiếm","wind":34,"reach":2.7,"width":1.65,"step":1.1,"power":15,"recover":68,"kind":"line"}
 }
-const SEQUENCE = [["cleave","lance","fall","cleave","ring"],["twin","fall","ring","lance","twin","cleave"]]
+const PATTERNS = [["cleave","lance","fall","ring"],["twin","fall","ring","lance","cleave"]]
+var rng := RandomNumberGenerator.new()
+var remaining := []
+var last_phase := 0
+var previous := ""
 
-static func choose(phase:int, cycle:int, gap:float) -> String:
-	var list:Array = SEQUENCE[phase-1]
-	var move:String = list[cycle % list.size()]
-	if gap > 5.0 and move in ["cleave","twin","ring"]:
-		return "lance" if cycle % 2 == 0 else "fall"
+func choose(phase:int, gap:float) -> String:
+	# Teach the phase opener, then deal each pattern once per round at close range.
+	var opening := phase!=last_phase
+	if opening or remaining.is_empty(): remaining = PATTERNS[phase-1].duplicate()
+	last_phase = phase
+	var index := 0 if opening else rng.randi_range(0,remaining.size()-1)
+	if remaining[index]==previous and remaining.size()>1: index = (index+1)%remaining.size()
+	var move:String = remaining.pop_at(index)
+	if gap>5.0:
+		if previous in ["lance","fall"]: move = "fall" if previous=="lance" else "lance"
+		elif move not in ["lance","fall"]: move = "lance" if rng.randi()%2==0 else "fall"
+	previous = move
 	return move

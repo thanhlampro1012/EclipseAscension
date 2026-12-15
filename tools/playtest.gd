@@ -38,7 +38,7 @@ class Trace extends Node:
 			match_id += 1
 			tick = 0
 			locked = d.locked
-			print("P01 match=",match_id," training=",d.training," assist=",d.assist)
+			print("P01 match=",match_id," training=",d.training," assist=",d.assist," seed=",d.patterns.rng.seed)
 		if tick==d.ticks: return
 		tick = d.ticks
 		if locked!=d.locked:

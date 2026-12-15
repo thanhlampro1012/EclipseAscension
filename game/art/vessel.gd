@@ -132,4 +132,6 @@ func pose(d, time:float):
 	for i in strips.size(): strips[i].rotation.x = -0.125*sin(time*4+i*0.67)
 	glow.light_energy = 0.27+load*1.65+cut*0.62+(1.0 if defend else 0.0)
 	if not d.freeze or d.outcome!="":
+		# A new swing must not bridge the previous arc across the boss.
+		if not enemy and d.age==1 and d.ATTACKS.has(d.action): trail.history.clear()
 		trail.trace(sword,1.92 if enemy else 1.56,Color(rune.substr(1)),(load>0.38 or cut>0.26) and d.outcome=="",reduced)

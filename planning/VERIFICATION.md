@@ -2,7 +2,20 @@
 
 ## Windows · 15/12/2026 · P HOLD
 
-Ứng viên [P02](reports/P02-0.1.1.md) có mã game `de8578e3f95a` và hash danh sách nguồn `bb2edf5309e3`. Tự kiểm 142/142, stress 60.000 tick, bench smoke và playtest smoke đều đạt. Đã đối chiếu 560 mẫu khi nhảy, 960 ca camera thường và giảm FX, cùng 720 tick của hai clip có input giả lập. Chờ T01–T06 trực tiếp trên bản này, gồm tay cầm thật và cảm giác khi camera đổi góc vai.
+### Ứng viên cuối · `6eb351713f83`
+
+Mã game đầy đủ `6eb351713f83a3439125219dcfda41e85915ead1a51e4f1ba22ce4d87f8069cc`. Bản sao `release/` trong `%LOCALAPPDATA%/EclipseAscension/review/P04-a6ec626/` đối chiếu đủ 45 file nguồn với thư mục làm việc; SHA-256 của `release.sha256` là `02a156ae96f35304d8918e98193934dd7153e17925702d85c34940d355550ada`.
+
+- `python tools/check.py` đạt **155/155**, stress 60.000 tick và bench smoke. Trận kịch bản thắng ở 4.574 tick, còn 100 HP, 18 lần phản và 24 lần trả ấn. Xem `release-check.log` và `release-verify.log`.
+- `python tools/playtest.py --smoke` đạt trên cùng mã game. Lượt kiểm cuối dùng seed `1186568725` và `3022938078`. Godot báo `pads=0`. Xem `../P01-smoke-20261215-183816-586874/game.log`.
+- P04a chạy 13 chiến thuật × 2 chế độ × 20 seed trên bản cuối. CSV trận là `release-duels.csv`, SHA-256 `e1601718970026dd6ef7aedf5eeb2e9bed395ecc77b18230a3804159823a8139`. Kết quả lặp lại trùng `reward.csv` và `replay.csv`. K, J và J + né có **0/120** chiến thắng trước 5.400 tick. Chi tiết ở [P04a](reports/P04-0.1.1.md).
+- [P02](reports/P02-0.1.1.md) đạt 960 ca camera. Khi nhảy chém ở 1,60 m, phần thân và vai nhìn thấy tăng ở 432/432 cặp tư thế. Kết quả đo riêng mũ cũng tăng ở 432/432 cặp. [A01](reports/A01-0.1.1.md) kiểm nhãn trả ấn cùng lúc boss báo đòn và 12 cặp ảnh bật/tắt HUD ở 720p.
+
+**P vẫn HOLD. P01 vẫn blocked** cho tới khi có lượt T01–T06 và tay cầm thật. Chưa có phản hồi ba người chơi, đối chiếu contact P03 hoặc trung vị thắng đầu của người thật. Không dùng smoke hoặc mô phỏng làm bằng chứng trải nghiệm.
+
+### Các ứng viên trước
+
+Ứng viên [P02](reports/P02-0.1.1.md) có mã game `de8578e3f95a` và hash danh sách nguồn `bb2edf5309e3`. Tự kiểm 142/142, stress 60.000 tick, bench smoke và playtest smoke đều đạt. Đã đối chiếu 560 mẫu khi nhảy, 960 ca camera thường và giảm FX, cùng 720 tick của hai clip có input giả lập.
 
 Ứng viên [Q01](reports/Q01-0.1.1.md) có mã game `c9b7995ba8f2` và hash danh sách nguồn `e3eebcc9f821`. Đã kiểm log [trận tập trực tiếp](reports/P01-0.1.1.md) trên A01 kéo dài 38,13 giây. Tự kiểm bản sửa số liệu đạt 140/140, stress 60.000 tick, bench smoke và playtest smoke. Đối chiếu thêm 60.000 tick với A01 cho cùng hash trạng thái. Hai lượt giả lập có hình cùng kết thúc ở tick 1.562 và đấu lại thành công. Chờ thử trực tiếp trên ứng viên mới.
 

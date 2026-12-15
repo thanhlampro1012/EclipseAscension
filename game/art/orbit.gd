@@ -72,9 +72,11 @@ func follow(d, dt:float, title:bool, snap:=false):
 	var shift := 0.0
 	if d.locked:
 		var lift := 1.0 if reduced else smoothstep(0.0,1.5,d.hero.y)
-		shift = 1.95*lift*(1.0-smoothstep(2.4,5.0,gap))
+		shift = 2.95*lift*(1.0-smoothstep(2.4,5.0,gap))
 	shoulder_shift = shift if snap else move_toward(shoulder_shift,shift,7.5*dt)
-	position += Vector3.RIGHT.rotated(Vector3.UP,angle)*(1.27+shoulder_shift)
+	# Move around the pair instead of pulling farther back at point-blank range.
+	var advance := maxf(0.0,shoulder_shift-1.95)
+	position += Vector3(1.27+shoulder_shift,0,-advance).rotated(Vector3.UP,angle)
 	if not calm and not reduced and shake>0:
 		position += Vector3(sin(d.ticks*4.0),cos(d.ticks*2.72),0)*shake
 	shake = maxf(0,shake-dt*0.65)

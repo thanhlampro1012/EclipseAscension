@@ -13,7 +13,9 @@ Kỵ sĩ mang một vành đồng ghim vào gáy. Lần đầu chỉ có một v
 | twin | 43 / nối sau 9 | Bước ≤1,25 m, thêm 2,6 m, bán kính 1,45 m | 13 | Phản để cắt nhát nối, né chuẩn nếu muốn giữ áp lực |
 | return | 34 / 68 | Bước ≤1,1 m, thêm 2,7 m, bán kính 1,65 m | 15 | Khóa hướng lại khi báo nhát 2, đọc lần hai |
 
-Bắt đầu với 1.150 HP. Tiếp cận 50 tick lần đầu, sau đó 35 ở pha I hoặc 22 ở pha II. Pha I chạy trảm, lao, thiên thạch, trảm, sóng. Còn tối đa 575 HP, chuyển pha 88 tick và đổi nhịp sang song trảm, thiên thạch, sóng, lao, song trảm, trảm. Nếu cách trên 5 m khi chọn chiêu cận chiến thì thay bằng lao hoặc thiên thạch theo lượt. Không đổi tâm sau tín hiệu. Phản thành công vào thế hồi 67 tick. Hết gián đoạn quay lại tiếp cận. Hiện cú lao đặt boss tại đích ở contact. Chuyển sang dash animation có sweep và vệt nối là ưu tiên trước khi coi là hoàn chỉnh.
+Bắt đầu với 1.150 HP. Tiếp cận 50 tick lần đầu, sau đó 25 ở pha I hoặc 15 ở pha II. Còn tối đa 575 HP, chuyển pha 88 tick. Ở cự ly tối đa 5 m, pha I mở bằng Trảm nguyệt, pha II mở bằng Song trảm. Mỗi vòng rút lần lượt các chiêu theo seed của trận, mỗi chiêu một lần. Pha I có Trảm nguyệt, Xuyên nhật, Thiên thạch và Vỡ vành nhật. Pha II thêm Song trảm. Hồi kiếm chỉ là nhát nối. Khi giữ khoảng cách trên 5 m, boss luân phiên Xuyên nhật và Thiên thạch. Mỗi lần đổi cự ly có thể làm thay đổi bộ chiêu thực tế trong vòng.
+
+Không đổi tâm sau tín hiệu. Phản thành công khiến boss sơ hở 67 tick, trả ấn lúc này được cộng sát thương. Hết gián đoạn quay lại tiếp cận. Hiện cú lao đặt boss tại đích ở contact. Chuyển sang dash animation có sweep và vệt nối là ưu tiên trước khi coi là hoàn chỉnh.
 
 ## Dàn dựng đích cho S
 
