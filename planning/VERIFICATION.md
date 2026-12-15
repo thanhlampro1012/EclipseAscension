@@ -4,10 +4,11 @@
 
 ### Ứng viên cuối · `6eb351713f83`
 
-Mã game đầy đủ `6eb351713f83a3439125219dcfda41e85915ead1a51e4f1ba22ce4d87f8069cc`. Bản sao `release/` trong `%LOCALAPPDATA%/EclipseAscension/review/P04-a6ec626/` đối chiếu đủ 45 file nguồn với thư mục làm việc; SHA-256 của `release.sha256` là `02a156ae96f35304d8918e98193934dd7153e17925702d85c34940d355550ada`.
+Mã game đầy đủ `6eb351713f83a3439125219dcfda41e85915ead1a51e4f1ba22ce4d87f8069cc`. Bản sao `release/` trong `%LOCALAPPDATA%/EclipseAscension/review/P04-a6ec626/` khớp 45 file nguồn tại thời điểm kiểm `47cb9b1`. SHA-256 của `release.sha256` là `02a156ae96f35304d8918e98193934dd7153e17925702d85c34940d355550ada`.
 
 - `python tools/check.py` đạt **155/155**, stress 60.000 tick và bench smoke. Trận kịch bản thắng ở 4.574 tick, còn 100 HP, 18 lần phản và 24 lần trả ấn. Xem `release-check.log` và `release-verify.log`.
-- `python tools/playtest.py --smoke` đạt trên cùng mã game. Lượt kiểm cuối dùng seed `1186568725` và `3022938078`. Godot báo `pads=0`. Xem `../P01-smoke-20261215-183816-586874/game.log`.
+- `python tools/playtest.py --smoke` đạt trên cùng mã game cho bản `47cb9b1` với seed `1186568725` và `3022938078`. Godot báo `pads=0`. Xem `../P01-smoke-20261215-183816-586874/game.log`.
+- [P01](reports/P01-0.1.1.md) ghi nhận một lượt luyện tập với phím và chuột dừng ở tick 2.533. Sau đó đã bổ sung hai mốc bấm và bắt đầu trả ấn cho `tools/playtest.gd`, cập nhật phiếu và smoke trong `tools/playtest.py`. Tự kiểm trong `../P01-echo-47cb9b1/` đạt 10 ca, khớp 97 dòng log gốc và đạt 155/155. Smoke mới đạt trong `../P01-smoke-20261215-213154-267664/game.log` bằng input giả lập.
 - P04a chạy 13 chiến thuật × 2 chế độ × 20 seed trên bản cuối. CSV trận là `release-duels.csv`, SHA-256 `e1601718970026dd6ef7aedf5eeb2e9bed395ecc77b18230a3804159823a8139`. Kết quả lặp lại trùng `reward.csv` và `replay.csv`. K, J và J + né có **0/120** chiến thắng trước 5.400 tick. Chi tiết ở [P04a](reports/P04-0.1.1.md).
 - [P02](reports/P02-0.1.1.md) đạt 960 ca camera. Khi nhảy chém ở 1,60 m, phần thân và vai nhìn thấy tăng ở 432/432 cặp tư thế. Kết quả đo riêng mũ cũng tăng ở 432/432 cặp. [A01](reports/A01-0.1.1.md) kiểm nhãn trả ấn cùng lúc boss báo đòn và 12 cặp ảnh bật/tắt HUD ở 720p.
 

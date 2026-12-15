@@ -1,7 +1,7 @@
 id,gate,priority,owner,effort,status,depends_on,work,acceptance,evidence
 R01,R,P0,GPT-6.3 Astra,XHigh,baseline,,Chốt 3D Windows và engine,ADR 000-002 cùng nghiên cứu,docs/00_RESEARCH.md
 P00,P,P0,GPT-6.3 Astra,High,implemented,R01,Simulation và cảnh prototype,Chạy kiểm tra logic và cảnh,planning/HEADLESS.txt
-P01,P,P0,GPT-6.3 Astra,High,blocked,P00,Kiểm tra import Windows và điều khiển trực tiếp,T01 T03 và log editor Windows,planning/reports/P01-0.1.1.md
+P01,P,P0,GPT-6.3 Astra,High,blocked,P00,Kiểm tra import Windows và điều khiển trực tiếp,Log editor Windows và phiếu T01–T06 cho phím/chuột cùng tay cầm thật,planning/reports/P01-0.1.1.md
 P02,P,P0,GPT-6.3 Astra,XHigh,done,P00,Camera qua tâm và sát biên,T06 dash xuyên 20 lần và khóa lại 8 góc cùng che khuất thân và vai khi nhảy chém gần,planning/reports/P02-0.1.1.md
 A01,P,P0,GPT-6.3 Astra,High,done,P00,Kiểm dáng nhân vật và làm rõ Dư Ảnh cùng vạch báo đòn,T02 T05 T06 T09 theo 8 góc cùng HUD thu gọn và gợi ý theo thiết bị,planning/reports/A01-0.1.1.md
 Q01,P,P0,GPT-6.3 Astra,XHigh,done,P00,Tự kiểm logic và đối chiếu sát thương cùng kết quả luyện tập,T01-T08 có SHA cùng kết quả,planning/reports/Q01-0.1.1.md

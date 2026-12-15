@@ -7,6 +7,7 @@ class Trace extends Node:
 	var tick := 0
 	var mode := ""
 	var locked := true
+	var echo_active := false
 	var devices := {}
 
 	func _ready():
@@ -17,7 +18,8 @@ class Trace extends Node:
 		print("P01 connected=",connected," pads=",Input.get_connected_joypads().size())
 
 	func _input(event):
-		if get_parent().mode!="play": return
+		var arena = get_parent()
+		if arena.mode!="play": return
 		var device := ""
 		if event is InputEventKey and event.pressed and not event.echo: device = "keyboard"
 		elif event is InputEventMouseButton and event.pressed: device = "mouse"
@@ -25,6 +27,12 @@ class Trace extends Node:
 		if device!="" and not devices.has(device):
 			devices[device] = true
 			print("P01 input=",device)
+		if not arena.focused: return
+		if (device=="keyboard" and event.keycode==KEY_E) or (device=="pad" and event.button_index==JOY_BUTTON_RIGHT_SHOULDER):
+			var d = arena.duel
+			var match_number := match_id if d==duel else match_id+1
+			print("P01 echo_press device=",device," match=",match_number," after_tick=",d.ticks,
+				" action=",d.action," age=",d.age," freeze=",d.freeze," state=",d.state," seals=",d.echoes.size())
 
 	func _physics_process(_dt):
 		var arena = get_parent()
@@ -38,12 +46,21 @@ class Trace extends Node:
 			match_id += 1
 			tick = 0
 			locked = d.locked
+			echo_active = false
 			print("P01 match=",match_id," training=",d.training," assist=",d.assist," seed=",d.patterns.rng.seed)
 		if tick==d.ticks: return
 		tick = d.ticks
 		if locked!=d.locked:
 			locked = d.locked
 			print("P01 tick=",tick," locked=",locked)
+		var started:bool = not echo_active and d.action=="echo"
+		if not echo_active and not started:
+			# A boss hit can replace the action on the same tick it starts.
+			for e in d.events:
+				if e.id=="hurt" and e.action=="echo": started = true
+		if started:
+			print("P01 echo_start match=",match_id," tick=",tick," seal=",d.held_echo," seals=",d.echoes.size())
+		echo_active = d.action=="echo"
 		for e in d.events:
 			print("P01 tick=",tick," event=",e.id," action=",e.action," boss=",d.move,
 				" phase=",d.phase," seals=",d.echoes.size()," hp=",d.hp," bhp=",d.bhp," ",e.text)
@@ -80,6 +97,26 @@ func start():
 	arena.handle(KEY_R)
 	await physics_frame
 	ok = ok and trace.match_id==2 and trace.tick==1 and trace.mode=="play"
+	# E during a counter expires. RB after recovery must spend the same seal once.
+	var d = arena.duel
+	d.move = "ring"
+	d.collect()
+	arena.handle(KEY_J)
+	await physics_frame
+	var key := InputEventKey.new()
+	key.keycode = KEY_E
+	key.pressed = true
+	Input.parse_input_event(key)
+	Input.flush_buffered_events()
+	for i in 20: await physics_frame
+	ok = ok and d.action=="idle" and d.echoes.size()==1 and d.queued==""
+	var pad := InputEventJoypadButton.new()
+	pad.button_index = JOY_BUTTON_RIGHT_SHOULDER
+	pad.pressed = true
+	Input.parse_input_event(pad)
+	Input.flush_buffered_events()
+	for i in 6: await physics_frame
+	ok = ok and d.echoes.is_empty() and d.held_echo=="ring" and d.landed==1
 	arena.queue_free()
 	await process_frame
 	await create_timer(0.35).timeout

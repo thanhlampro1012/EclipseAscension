@@ -11,7 +11,7 @@ cases = [
     ("T02", "Bước ra vào mép vùng báo đòn và rời tâm thiên thạch. Ghi chỗ trúng bất ngờ."),
     ("T03", "Nhảy, chém hai lần rồi bổ gần mép sân. Kiểm tra tiếp đất và số lần trúng."),
     ("T04", "Phản rồi thử né nhát đầu Song trảm ở lượt khác. Quan sát nhát nối và chuyển pha."),
-    ("T05", "Nhảy qua sóng, lấy bốn ấn rồi trả ba lần. Thử phản kích và Tận nhật."),
+    ("T05", "Nhảy qua sóng, dùng J/X phản kích rồi E/RB khi nút sáng. Lấy bốn ấn rồi trả ba lần. Thử Tận nhật."),
     ("T06", "Bỏ khóa, xoay, khóa lại, lướt xuyên và nhảy sát đá khi boss lao. Ghi lúc mất mục tiêu."),
 ]
 
@@ -64,7 +64,12 @@ def main():
         result = subprocess.run(args, cwd=root, stdout=output, stderr=subprocess.STDOUT,
                                 timeout=45 if smoke else None)
     text = log.read_text(encoding="utf-8", errors="replace")
-    if (result.returncode or "P01 pads=" not in text or (smoke and "P01 smoke OK" not in text)
+    if (result.returncode or "P01 pads=" not in text
+            or (smoke and ("P01 smoke OK" not in text
+                           or text.count("P01 echo_press device=keyboard ") != 1
+                           or text.count("P01 echo_press device=pad ") != 1
+                           or text.count("P01 echo_start ") != 1
+                           or text.count(" event=echo ") != 1))
             or re.search(r"ERROR:|instances were leaked", text)):
         sys.exit(f"Lỗi khi chạy P01. Xem {log}")
     print("Tự kiểm P01 hoàn tất." if smoke else f"Phiếu thử tại {folder / 'phieu.md'}")

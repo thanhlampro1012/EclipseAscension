@@ -19,6 +19,8 @@ Một tick lấy lệnh cuối, xử lý hit stop, giảm cooldown, thử tiêu 
 
 `tools/playtest.gd` ghi `action` theo từng sự kiện. Các cột `boss`, `phase`, `seals`, `hp` và `bhp` phản ánh cuối tick. `hit` ghi HP thực trừ của boss, `hurt` ghi HP thực trừ của người chơi và `heal` ghi phần máu hồi được. `perfect` chỉ dùng cho né chuẩn hoặc vượt sóng. Mỗi trận kết thúc có một dòng `P01 result` tổng hợp. Xem [ADR 002](adr/002_SIMULATION.md).
 
+Trong log P01, `echo_press` ghi lần bấm E/RB khi game đang nhận điều khiển. `after_tick` là tick vừa xử lý xong, có thể bằng 0 ở trận mới. `echo_start` ghi tick bắt đầu dùng ấn, kể cả khi bị ngắt ngay tick đó. `event=echo` ghi thời điểm phát hiệu ứng trả ấn. Đối chiếu `event=hit action=echo` để xác nhận sát thương. Một lệnh có thể hết hạn trong buffer hoặc bị lệnh mới thay thế. Xem [đối chiếu P01](../planning/reports/P01-0.1.1.md).
+
 ## Camera và chuyển động
 
 Ở tự do, chuột/cần phải quay yaw trọn vòng và pitch có giới hạn, WASD tương đối với yaw, nhân vật quay theo hướng đi. Khi khóa, camera bám boss với tốc độ xoay có giới hạn, giữ yaw lúc dash qua tâm và chỉnh pitch theo khoảng cách. Máy dịch sang vai phải khi nhảy gần để thấy boss. Với F1, độ lệch vai chỉ phụ thuộc khoảng cách trên sàn. Xem [ADR 003](adr/003_CAMERA.md). Tự ẩn đá trang trí sát đoạn camera tới người. Q thay đổi FOV và cung máy, không thay input yaw hay nhịp simulation. Giảm FX tắt cung máy này.
