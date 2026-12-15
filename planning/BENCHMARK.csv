@@ -1,0 +1,1 @@
+sha,build,date,os,cpu,gpu,driver,ram_gib,vram_gib,resolution,render_scale,preset,vsync,warmup_s,run,p50_ms,p95_ms,p99_ms,max_ms,working_set_mib,video_mib,rematch_delta_pct,load_s,retry_s,artifact_mb,raw_log,decision

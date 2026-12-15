@@ -1,0 +1,12 @@
+requirement,implementation_or_plan,test,gate,current_evidence
+Full 3D third person,game/art/orbit.gd + game/arena.gd + game/art/sanctum.gd,T06,P,P02 đạt 120 ca tĩnh + 72 ca động + 480 ca riêng. Chờ chơi trực tiếp
+Free arena and jump combo,game/core/duel.gd,T01 T02 T03,P,Q01 đạt 288 mẫu biên. P01 và Q01 kiểm combo giả lập ở 30/60/120 FPS. Chờ đối chiếu contact
+Boss phases and signature echo,game/core/knight.gd + game/core/duel.gd,T04 T05,P,Q01 đạt kiểm tra chuyển pha và thứ tự trả ấn. Chờ người chơi
+Input and pause,game/arena.gd,T07,S,Q01 đạt 30 rematch và ngắt tay cầm giả lập. Chưa thử thiết bị thật
+Combat VFX and sound,game/art/ + game/sound/ + game/ui/hud.gd,T09 T10,S,A01 so 144 cặp ảnh HUD. Chưa kiểm âm thanh và timing T10
+Offline local progression,game/core/profile.gd,T08 T14,M,Q01 kiểm kỷ lục và backup khi lỗi ghi hoặc file hỏng. Chưa đổi ngôn ngữ Windows hoặc kiểm T14
+PC performance,tests/bench.gd,T11,S,Smoke only
+Windows x64,export_presets.cfg,T12,S,Not exported
+Player appeal,planning/PLAYTEST.csv,T13,S,Not run
+Three bosses two weapons and twelve skills,docs/01_GDD.md,T14,M,Design only
+Zero recurring costs and license,planning/ASSET_REGISTER.csv,Release checklist,S,No external asset pack in source

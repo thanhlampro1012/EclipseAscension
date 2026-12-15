@@ -1,0 +1,11 @@
+id,item,status,source_or_path,terms,proof_or_next_step
+A01,Godot 4.7.2 Standard,external_runtime,https://godotengine.org/license/,MIT and bundled components,Run tools/notices.gd and verify release template
+A02,ThemeDB fallback font,engine_builtin,https://docs.godotengine.org/en/4.7/about/complying_with_licenses.html,Engine third party notices,No separate font file
+A03,Arena and character meshes,in_source,game/art/forge.gd + sanctum.gd + vessel.gd,Project internal,Procedural geometry created for project
+A04,Sky and effects,in_source,game/art/celestial.gdshader + omens.gd + ribbon.gd,Project internal,Original shader and geometry
+A05,PCM tones,in_source,game/sound/chime.gd,Project internal,Synthetic audio no samples
+A06,Blender 4.3.2,tool_only,https://www.blender.org/about/license/,GPL tool,Geometry check only no Blender files shipped
+A07,Poly Haven,unused_candidate,https://polyhaven.com/license,CC0 assets,Record specific asset link hash and license snapshot before use
+A08,Kenney Impact Sounds,unused_candidate,https://kenney.nl/assets/impact-sounds,CC0 pack,Verify included license and record exact filenames before use
+A09,Python 3.10+,optional_tool,https://docs.python.org/3/license.html,PSF,Standard library only no binary shipped
+A10,Three static GLB references,in_source,art_source/ generated via tools/export_reference.gd,Project internal,Godot round trip and Blender import verified

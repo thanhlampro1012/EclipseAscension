@@ -1,0 +1,36 @@
+# 05 · Mỹ thuật và sản xuất asset 3D
+
+## Hình ảnh chủ đạo
+
+Vòm thiên văn đổ nát trên biển mây. Đồng bị oxy hóa, sứ chàm, ánh hổ phách. Vòng tròn là thời gian bị giam, nét cắt chéo là thời điểm thoát ra. Nhân vật có áo choàng năm tà ngắn, lưng mang dấu thoi. Boss cao xấp xỉ 1,58 lần, có vành gai và cánh kim loại ở pha II. Giữ hình tam giác mở quanh tay cầm kiếm để nhìn chéo từ sau vẫn đọc được quỹ đạo. Không thêm cánh cho người chơi trong trận đầu.
+
+| Vai trò | Màu xuất phát | Hình dạng, giá trị sáng |
+|---|---|---|
+| Người chơi | #254163, #DBE4EA, #3DECFF | Tà áo gom vào tâm, viền ngà sáng rõ trên sàn |
+| Kỵ sĩ | #362941, #971739, #FF4E28 | Vai rộng, kiếm dài, gai hướng ra ngoài |
+| Nguy hiểm | #FF562D, #FFB332 | Đường ray và tâm co cho chiêu phản được. Vòng thấp kèm chữ NHẢY cho sóng |
+| Đấu trường | #232B43, #A87C50 | Vạch mảnh ít tương phản, tách khỏi sáng của vùng đánh |
+
+Hiện mesh low-poly được tạo bằng GDScript, giáp chia khớp, shader trời nhật thực. Bản S cần rig, chuyển động có trọng lượng, tóc và vải thứ cấp giới hạn, vật liệu có chủ đích. Dựng bảng turntable 8 góc, ảnh đen trắng, 3 khoảng cách 2/5/12 m tại hai pha. Một chi tiết nhỏ biến mất ở 720p nên gộp vào texture hoặc bỏ.
+
+## Pipeline
+
+1. GPT-6.3 Astra viết mục đích, silhouette, ba thumbnail và palette cho một asset. Lâm chốt hướng trước khi retopo. Không lấy mô hình, concept hoặc texture trích xuất từ game tham khảo.
+2. Blender, hệ mét. Lưu nguồn tại art_source/ có .gdignore, texture nguồn và file license cạnh asset. Origin tại giữa hai bàn chân, scale 1, trục lên sau nhập Y, forward −Z. Dùng thước kiểm tra chiều cao người khoảng 1,9 m, boss khoảng 3 m chưa tính cánh. Freeze transform trước bind. Không scale âm trên skeleton.
+3. Model, retopo, UV không tràn, bake normal/AO nếu cần. Mục tiêu LOD0 người ≤35k tam giác, boss ≤65k, mỗi vũ khí ≤5k, tối đa 4 vật liệu mỗi thân. LOD1 khoảng 50%, LOD2 20%. Dùng màu đỉnh cho phân vùng kim loại, vải, sứ. Base color sRGB, mask/normal tuyến tính. Atlas 2K cho boss, 1K–2K nhân vật, đạo cụ 512–1K. Đo VRAM thực.
+4. Rig có root, pelvis, spine, hai tay, chân và socket grip_R, fx_tip, fx_base, chest_lock, foot_L/R. Khóa tối đa 4 weight/vertex làm mốc thử. Bản đầu dùng in-place, chuyển động do simulation quản. Kiểm tra grip không trượt khi retarget.
+5. Mỗi clip có anticipation, contact, follow-through và recover. Xuất animation theo 60 fps mẫu để khớp tick, nén track sau đối chiếu. Kiểm điểm tiếp xúc trên từng frame và xem ở 0,25×. Marker contact chỉ dùng làm thước kiểm, không tự gây damage.
+6. Xuất GLB có armature và clip đã bake vào game/assets/<actor>/, tránh import .blend tự động. Tạo inherited scene hoặc scene bọc, không sửa nội dung cache .godot. Kiểm kích thước, mặt bị đảo, normal, đường dẫn texture, tên bone và route từ AnimationTree. Thêm giấy phép, nguồn, phiên bản và hash vào register trước merge.
+7. Capture A/B cùng pose, exposure, camera, preset, cấu hình. Định lượng lỗi trượt chân mục tiêu <5 cm khi plant, lệch contact ≤2 tick, xuyên thân kéo dài ≤2 frame tại camera hợp lệ. Nếu không đạt, quay lại rig hoặc sửa curve.
+
+## Bộ animation tối thiểu trước S
+
+Người chơi cần idle, start, stop, chạy 8 hướng hoặc blend tương đương, pivot, cất nhảy, đỉnh, rơi, đáp, 4 lướt, guard, phản hụt/trúng, counter, J1–3, K, không J1–2, bổ, E ba biến thể, Q, hurt, defeat. Boss cần idle, bước, xoay, 6 chiêu có đầu–thân–hồi phân biệt, break, shift, recover, defeat. Ưu tiên một cặp trảm / phản đạt chuẩn hoàn chỉnh để làm mẫu, đo thời gian thực rồi mới chia phần còn lại.
+
+## Vật liệu đích
+
+Thử ramp khuếch tán ba bậc với smoothstep quanh ngưỡng, rim theo hướng nguồn sáng và mask sứ. Chỉ áp viền hình học lên nhân vật chính nếu không tạo viền kép hoặc che đầu kiếm. Tránh outline toàn màn khi chưa đo. Tách vật liệu phát sáng khỏi bloom để preset thấp giữ hình. Tắt lần lượt rim, glow, fog, shadows và chụp lại. Bóng tiếp xúc chân quan trọng hơn các đèn phụ.
+
+## Tham chiếu 3D đính kèm trong art_source
+
+Mở Blender → File → Import → glTF 2.0, chọn Warden.glb, Fallen_Knight_II.glb hoặc Sunfall_Arena.glb. Cả hai nhân vật đặt ở gốc nên dịch một người ra khi so chiều cao. Đây là snapshot mesh tĩnh từ Godot. Chưa có xương, UV sản xuất, animation, gameplay, sky shader hay post-processing trong GLB. Thư mục có .gdignore để tránh đóng gói lại. Chỉnh bản sao riêng để tránh ghi đè. Tái tạo từ mã bằng godot --headless --script tools/export_reference.gd sẽ thay cả ba file tham chiếu và kiểm tra đọc ngược. Trước khi chạy lại, giữ lại thay đổi thủ công ở đường dẫn khác.

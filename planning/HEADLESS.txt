@@ -1,0 +1,72 @@
+Godot 4.7.2.stable.official.ed1daf0bf / Linux / dummy renderer
+python tools/check.py
+Import and startup passed. Suite and benchmark smoke excerpt follows.
+
+PASS parry 1 guide true
+PASS parry 1 guide false
+PASS parry 9 guide true
+PASS parry 9 guide false
+PASS parry 10 guide true
+PASS parry 10 guide false
+PASS parry 13 guide true
+PASS parry 13 guide false
+PASS parry 14 guide true
+PASS parry 14 guide false
+PASS dash 1
+PASS dash 6
+PASS dash 7
+PASS dash 14
+PASS dash 15
+PASS late guard chip
+PASS ring defeats guard
+PASS jump over wave steals seal
+PASS ground seal locked
+PASS capsule inside edge
+PASS capsule outside edge
+PASS counter buffered during freeze
+PASS twin retargets with new warning
+PASS parry cancels follow-up
+PASS air 1
+PASS air 2
+PASS plunge contact and landing
+PASS return line during windup
+PASS meteor healing
+PASS ring breaks posture
+PASS ultimate spends once
+PASS phase boundary immunity
+PASS free aim back miss
+PASS early cancel denied
+PASS recovery cancel allowed
+PASS training survives
+PASS idle defeat
+scripted duel ticks=1285 hp=100 parries=3
+PASS input-only scripted victory
+PASS first write
+PASS overwrite and reload
+PASS invalid version fallback
+PASS 60000 deterministic stress ticks
+PASS all six patterns reached
+PASS 360 degree orbit
+PASS lock framing at 120 static distance/pitch/yaw settings
+PASS scene input and jump
+PASS pause freezes simulation
+PASS training rematch, effects and camera
+PASS scene to results
+PASS return to title
+RESULT 50/50 failed=0
+
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+Bench harness smoke only. No samples exported.
+
+Local checks passed. GPU, audio output, Windows and playtest gates are separate.
+
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+GLB round trip Warden meshes 54
+GLB round trip Fallen_Knight_II meshes 86
+GLB round trip Sunfall_Arena meshes 317
+
+CHECK EclipseAscension/art_source/Fallen_Knight_II.glb 86
+CHECK EclipseAscension/art_source/Sunfall_Arena.glb 317
+CHECK EclipseAscension/art_source/Warden.glb 54

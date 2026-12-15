@@ -1,0 +1,28 @@
+id,gate,priority,owner,effort,status,depends_on,work,acceptance,evidence
+R01,R,P0,GPT-6.3 Astra,XHigh,baseline,,Chốt 3D Windows và engine,ADR 000-002 cùng nghiên cứu,docs/00_RESEARCH.md
+P00,P,P0,GPT-6.3 Astra,High,implemented,R01,Simulation và cảnh prototype,Chạy kiểm tra logic và cảnh,planning/HEADLESS.txt
+P01,P,P0,GPT-6.3 Astra,High,blocked,P00,Kiểm tra import Windows và điều khiển trực tiếp,T01 T03 và log editor Windows,planning/reports/P01-0.1.1.md
+P02,P,P0,GPT-6.3 Astra,XHigh,done,P00,Camera qua tâm và sát biên,T06 dash xuyên 20 lần và khóa lại 8 góc,planning/reports/P02-0.1.1.md
+A01,P,P0,GPT-6.3 Astra,High,done,P00,Kiểm dáng nhân vật và dấu báo đòn trước khi sửa,T02 T06 T09 theo 8 góc,planning/reports/A01-0.1.1.md
+Q01,P,P0,GPT-6.3 Astra,XHigh,done,P00,Tự rà soát logic và thêm test biên ngoài suite,T01-T08 có SHA cùng kết quả,planning/reports/Q01-0.1.1.md
+P03,P,P0,GPT-6.3 Astra,XHigh,planned,P01+P02+Q01,Đo timing và sửa va chạm theo hướng,T02 T04 T05 so contact với vệt,Tick trace
+P04,P,P0,GPT-6.3 Astra,XHigh,planned,P03+A01,Giảm chiến thuật lặp và kiểm Dư Ảnh,3 người chơi thử P,planning/PLAYTEST.csv
+P05,P,P0,GPT-6.3 Astra,XHigh,planned,P04,Tổng hợp hồ sơ P và ghi quyết định của Lâm,Tất cả điều kiện P,Bằng chứng và xác nhận P đúng phiên bản
+S01,S,P0,GPT-6.3 Astra,High,held,P05,Tách input remap và deadzone,T07 controller mất kết nối và focus,Test tự động và clip
+S02,S,P0,GPT-6.3 Astra,XHigh,held,P05,AttackSpec và marker va chạm sweep,T01 T02 T04 giữ chuẩn khi thay rig,Log đối chiếu
+A02,S,P0,GPT-6.3 Astra,XHigh,held,P05,GLB rig chuẩn cùng cặp trảm và phản mẫu,T10 lệch tối đa hai tick và license,Turntable và clip
+S03,S,P0,GPT-6.3 Astra,XHigh,held,S02+A02,Tích hợp AnimationTree và chuyển pha,T03 T04 T10 có 6 chiêu phân biệt,Gameplay hai pha
+A03,S,P1,GPT-6.3 Astra,High,held,A02,Hoàn thiện arena sứ chàm và shader tối ưu,T09 T11 8 góc và 2 preset,Ảnh và profiler
+A04,S,P1,GPT-6.3 Astra,XHigh,held,S03,VFX Q đoạt ấn và kết liễu,T05 T09 T10 giảm FX giữ cue,Video so sánh
+S04,S,P1,GPT-6.3 Astra,High,held,S03,Audio buses và nhạc gốc theo pha,T09 T10 âm có cue riêng không clip,Audio capture
+S05,S,P0,GPT-6.3 Astra,High,held,S01+S03,Bài học ấn và menu cài đặt đầy đủ,T05 T07 T08 T09 bản lưu,Tập lệnh và save test
+S06,S,P0,GPT-6.3 Astra,High,held,A03+A04+S04+S05,Build Windows và profile thật,T11 T12 trên L và M,planning/BENCHMARK.csv
+Q02,S,P0,GPT-6.3 Astra,XHigh,held,S06,Tự kiểm bản Windows cùng lỗi P0 P1 và giấy phép,T01-T12 cùng SHA,Báo cáo Q02 trong planning/reports/
+S07,S,P0,GPT-6.3 Astra,XHigh,held,Q02,Tổng hợp playtest mù và ghi quyết định mở M của Lâm,T13 cùng clip 3–5 phút,planning/PLAYTEST.csv và xác nhận S
+M01,M,P0,GPT-6.3 Astra,XHigh,held,S07,EncounterSpec và đấu trường Rồng Lửa,T14 lối thoát hợp lệ,Replay nội bộ
+M02,M,P0,GPT-6.3 Astra,XHigh,held,M01,Nữ Hoàng Băng và tia phản,T14 đường phản duy nhất có báo,Clip kiểm thử
+M03,M,P0,GPT-6.3 Astra,XHigh,held,S07,Song Nhận cùng 12 skill thực,T14 ma trận 24 cặp,Ma trận kết quả
+M04,M,P0,GPT-6.3 Astra,XHigh,held,M01+M02+M03,Progression migration backup và 2 loadout,T08 T14 khóa mở lưu đúng,Fixture v1 v2
+M05,M,P1,GPT-6.3 Astra,High,held,M04,Training chọn chiêu và rematch đủ ba boss,T07 T14 menu và kết quả,Log và capture
+M06,M,P0,GPT-6.3 Astra,XHigh,held,M05,Tự kiểm hồi quy toàn MVP sau tích hợp,T01-T14 không P0 P1,Báo cáo M06 đúng bản ứng viên
+M07,M,P0,GPT-6.3 Astra,High,held,M06,Hoàn tất hồ sơ MVP và ghi quyết định của Lâm về thử kín,Đạt M và checklist phát hành,Xác nhận của Lâm

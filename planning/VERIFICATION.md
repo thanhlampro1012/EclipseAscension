@@ -1,0 +1,44 @@
+# Báo cáo kiểm tra bản nguồn 0.1.1
+
+## Windows · 15/12/2026 · P HOLD
+
+Ứng viên từ ZIP 0.1.1, chưa có Git SHA. SHA-256 của `candidate.sha256` là `e1252f88ab82048100cbd36f7b2d313b4c82c39eee50ebe586c94091d368dfb7`. Danh sách 41 file nguồn, bản sao, log, ảnh và clip nằm ở `%LOCALAPPDATA%/EclipseAscension/review/0.1.1-p-20261215/`. Tự kiểm bằng Godot 4.7.2.stable.official.ed1daf0bf trên Windows 11 x64, RTX 4050 Laptop, Vulkan 1.4.357, driver 32.0.16.2147.
+
+| Báo cáo | Kết quả kỹ thuật | Còn chờ |
+|---|---|---|
+| [P01](reports/P01-0.1.1.md) | Editor mở bản sao sạch. Main scene chạy có hình. Combo qua với input giả lập. | Bàn phím, chuột và tay cầm thật |
+| [P02](reports/P02-0.1.1.md) | Đạt 120 ca camera tĩnh, 72 ca động trong suite và 480 ca riêng. Khóa ngược mất tối đa 14 tick. | Cảm giác xoay và che khuất khi chơi |
+| [A01](reports/A01-0.1.1.md) | So 144 cặp ảnh trước và sau sửa HUD. Kiểm chữ có dấu ở 720p, 1080p và cửa sổ 16:10. | Độ rõ của tia mảnh và thời điểm contact |
+| [Q01](reports/Q01-0.1.1.md) | `python tools/check.py` đạt 110/110, stress 60.000 tick và bench smoke. Kiểm riêng lỗi ghi và phục hồi backup. | Đổi ngôn ngữ Windows, thiết bị thật và kiểm dài hạn |
+
+PowerShell chặn `tools/windows.ps1 check` vì file chưa ký. Đã chạy trực tiếp bằng Python 3.13.17. Chưa kiểm EXE, benchmark chính thức, âm thanh trực tiếp hoặc playtest. Xem [tiêu chí P](ACCEPTANCE.md) và [bước tiếp theo](SESSION.md).
+
+## Lịch sử bản ZIP trên Linux · 14/12/2026
+
+**Ngày 14/12/2026 · P đang mở · S và M chưa đạt.** Bản 0.1.1 cập nhật quy trình làm việc cho GPT-6.3 Astra High/XHigh. Mã game, bộ kiểm thử Godot và GLB giữ nguyên từ 0.1.0. Đã chạy lại kiểm tra headless từ gói 0.1.1 giải nén sạch. Các quan sát hình học và lỗi đã sửa bên dưới thuộc lần phát triển prototype 0.1.0.
+
+### Đã thực thi
+
+- Godot 4.7.2.stable.official.ed1daf0bf trên Linux x86_64, display headless, renderer dummy. Import và chạy main scene. Bộ tests/suite.gd gồm 50 kiểm tra, trong đó có các ca biên phản/né, nhảy, bổ, phản kích, phase, tập luyện, thắng/thua, save backup, camera và tích hợp trạng thái.
+- 60.000 tick stress có seed cố định, kiểm bất biến vị trí, năng lượng và số ấn. Đạt đủ sáu ID đòn trong lần chạy. Kiểm tọa độ chiếu tâm người và boss ở 5 khoảng cách × 3 pitch × 8 yaw. Đây là 120 tình huống khóa tĩnh trong một phép kiểm tra, chưa đánh giá chuyển động hay vật cản.
+- Script chọn lệnh dựa trên trạng thái thắng ở 1.285 tick, xấp xỉ 21,4 giây đồng hồ mô phỏng với 100 HP và 3 lần phản. Đây là cảnh báo về chiến thuật mạnh và độ dài trận. Script biết thông tin người thật không có. Không lấy làm thời gian thắng trung bình hoặc điểm chất lượng.
+- tools/check.py chạy import, boot, suite và benchmark --smoke. Chế độ smoke không tạo kết quả FPS. tools/notices.gd đã sinh văn bản trên bản Godot cục bộ.
+- Đã xuất vị trí mesh cùng camera và xem ảnh dựng hình học bằng Blender 4.3.2 CPU ở đầu trận và cận chiến pha II. Điều chỉnh camera lệch vai và góc kiếm, dựng thử lại. Đây là kiểm tra bố cục của hình học với ánh sáng thay thế. Không có shader Godot, HUD, chuyển động hoặc frame timing trong ảnh này. Không dùng làm ảnh quảng bá.
+
+### Lỗi đã phát hiện và xử lý
+
+- Lần đầu 44/49 kiểm tra đạt. Bản sao dự phòng dùng đường dẫn tương đối sai. Sửa bằng đường dẫn user://, kiểm schema trước khi sao và thử ghi hai lần rồi khôi phục.
+- Kỳ vọng thời điểm nhát nối quên 4 tick hit stop. Hai ca không chiến kiểm tên action sau khi action đã kết thúc. Sửa mốc thời gian và dùng số hit cùng mức HP làm bằng chứng. Bổ sung kiểm tra framing sau lần chạy đạt 49.
+- Dummy audio còn playback chờ giải phóng khi chạy hàng nghìn tick trong một frame. Cho scene thoát và audio xử lý trước khi đóng test, kiểm lại log. Chưa thể kết luận trò chơi không rò bộ nhớ dài hạn.
+
+### Chưa xác minh và rủi ro tại thời điểm đóng gói
+
+Không có phiên đồ họa Godot hoạt động hoặc Windows export templates ở môi trường tạo gói. Chưa biên dịch shader trên GPU thật, nghe âm, đánh giá tay cầm, thử script PowerShell, EXE, chỉ số CPU/GPU/VRAM/FPS, độ ổn định dài hạn hoặc người chơi. Cần đặc biệt kiểm camera qua tâm, vùng đánh trên không, controller mất kết nối, bàn phím gõ tiếng Việt, cắt chữ, boot shader và 30 rematch. Chưa có rig sản xuất, nhạc hoàn chỉnh, hai boss còn lại, vũ khí thứ hai, 12 skill, nâng cấp hoặc save tiến trình campaign. Không có remote hoặc bản phát hành.
+
+### Quyết định sau khi có bằng chứng
+
+Lâm chọn hướng tạo hình sau turntable có ánh sáng thật, chốt ngưỡng máy tối thiểu và duyệt S. Giữ LICENSE ở trạng thái nội bộ đến khi có quyết định phát hành. Không cần dịch vụ hoặc API trả phí để chạy prototype.
+
+### Kiểm tra tài sản tham chiếu
+
+Đã xuất và đọc lại 3 GLB bằng GLTFDocument của Godot, sau đó import riêng từng file vào Blender 4.3.2 ở chế độ background. Số mesh khớp giữa hai bên. Warden 54, Fallen_Knight_II 86, Sunfall_Arena 317. Đây là số khối hình trong bản mẫu, chưa phải số draw call thực.

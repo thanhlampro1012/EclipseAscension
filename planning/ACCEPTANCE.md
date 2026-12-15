@@ -1,0 +1,24 @@
+# Cổng nghiệm thu
+
+Trạng thái hợp lệ gồm NOT RUN, FAIL, PASS, HOLD. Thiếu bằng chứng là HOLD. Cần SHA, cấu hình, ngày, phương thức kiểm, dữ liệu và liên kết bằng chứng. Một lượt headless không thay cho thử trực tiếp. Các ngưỡng sản phẩm dưới đây là đề xuất ban đầu để Lâm duyệt khi có số đo thực.
+
+## P · HOLD
+
+- [x] [Tự kiểm Q01](reports/Q01-0.1.1.md) đạt 110/110 ngày 15/12/2026 trên ứng viên `e1252f88ab82`. Gồm thắng và thua bằng kịch bản, hai pha, các chiêu, file backup và kiểm soát giới hạn. Log xác nhận sạch lỗi.
+- [x] [Editor Windows](reports/P01-0.1.1.md) mở bản sao sạch và main scene chạy có hình trên một máy Windows 11 x64 với RTX 4050 Laptop.
+- [ ] Người điều khiển hoàn thành T01–T06 bằng bàn phím/chuột và thử tay cầm. Không softlock hoặc camera mất mục tiêu kéo dài sau dash.
+- [ ] Ba người chơi thử có thể dùng cả né và phản. Ít nhất hai người tự thực hiện được một lần đoạt rồi trả ấn. Ghi rõ thời lượng, phím và bối rối. Chốt prototype sau phản hồi trực tiếp.
+
+## S · HOLD, bắt buộc trước mở rộng
+
+- [ ] Trận 01 có animation hoàn chỉnh, biến hình nhận biết được kể cả tắt âm, cue cho 6 chiêu, E ba loại, Q và kết liễu. Không còn model/âm tạm trong bản ứng viên. T10 đạt. Ghi một clip 3–5 phút từ bản thật có input liên tục, không cắt ghép để che lỗi.
+- [ ] T06–T09 qua trên M và L. Không có clip mất lock >0,35 giây trong lúc báo đòn. 20 lần dash xuyên và 20 lần nhảy sát mép mỗi hướng thử. Chuyển động không gây khó chịu nghiêm trọng. Phím remap và volume độc lập có lưu.
+- [ ] T11–T12 đạt theo docs/07. Có SHA-256 binary thực, 3 lần lặp trên từng máy, 30 rematch, log crash và cold start. Không còn P0/P1 mở.
+- [ ] T13 có ≥8 người độc lập, ≥6/8 tự trả ấn trong 3 phút, ≥6/8 xác định đúng nguyên nhân sát thương và đánh giá công bằng ≥4/5. Ít nhất 60% trong tối thiểu 5 người thua chọn retry tự nguyện. Thiếu mẫu thì tuyển bổ sung. Xem riêng người ít chơi.
+- [ ] Thu thời gian thắng đầu, trung vị mục tiêu 90–210 giây giao chiến. Điều tra chiến thuật áp đảo và clip chết khó hiểu. Nếu lệch, cần thử lại hoặc quyết định có bằng chứng từ Lâm. GPT-6.3 Astra có báo cáo tự kiểm Q02 cho đúng bản ứng viên, đã thử lại sau lần sửa cuối. Lâm chấp thuận S trên cùng phiên bản.
+
+## M · Chưa mở
+
+- [ ] T14 qua 12 tổ hợp nền, 24 cặp kỹ năng/vũ khí, 3 boss có arena, hình thể, 2+ pha và cơ chế riêng, không có boss chỉ đổi chỉ số.
+- [ ] Mỗi kỹ năng thay đổi quyết định, có mô tả, trường hợp hữu dụng và giới hạn. Nâng cấp, lưu 2 bộ trang bị, mở màn, rematch, luyện từng đòn, backup và migration v1 không mất kỷ lục.
+- [ ] Menu, hình, âm, remap, trợ năng, controller hoàn chỉnh, chất lượng đạt ít nhất S qua cả ba trận. Kiểm lại T01–T14. Kiểm đăng ký tài sản và dung lượng. GPT-6.3 Astra ghi kết quả tự kiểm M06 cho bản cuối. Lâm quyết định bản thử kín, không mặc nhiên public.

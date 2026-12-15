@@ -1,0 +1,11 @@
+.godot/
+.serena/
+.env
+.env.*
+export_credentials.cfg
+build/
+*.tmp
+*.log
+*.pck
+*.exe
+.DS_Store

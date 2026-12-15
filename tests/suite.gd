@@ -1,0 +1,484 @@
+extends SceneTree
+
+const Duel = preload("res://game/core/duel.gd")
+const Profile = preload("res://game/core/profile.gd")
+var checks := 0
+var fails := 0
+
+func check(ok:bool,label:String):
+	checks += 1
+	if not ok:
+		fails += 1
+		printerr("FAIL ",label)
+	else: print("PASS ",label)
+
+func setup(id:String,remaining:int):
+	var d := Duel.new()
+	d.boss = Vector3.ZERO
+	d.hero = Vector3(0,0,2)
+	d.telegraph(id)
+	d.left = remaining
+	return d
+
+func run_ticks(d,frames:int,cmd:="",hold:=false):
+	for i in frames: d.step(Vector3.ZERO,cmd if i==0 else "",hold)
+
+func windows():
+	for t in [1,9,10,13,14]:
+		for guide in [true,false]:
+			var d = setup("cleave",t)
+			d.assist = guide
+			run_ticks(d,t,"parry")
+			check((d.parries==1)==(t<=(13 if guide else 9)),"parry %d guide %s" % [t,guide])
+	for t in [1,6,7,14,15]:
+		var d = setup("fall",t)
+		d.width = 8
+		run_ticks(d,t,"dash")
+		check((d.dodges==1)==(t<=6) and (d.hp==100)==(t<=14),"dash %d" % t)
+	var d = setup("cleave",10)
+	run_ticks(d,10,"parry",true)
+	check(d.hp==95,"late guard chip")
+	d = setup("ring",1)
+	run_ticks(d,1,"parry",true)
+	check(d.hp==77,"ring defeats guard")
+	d = setup("ring",13)
+	run_ticks(d,13,"jump")
+	check(d.hp==100 and d.echoes==["ring"],"jump over wave steals seal")
+	d = setup("fall",1)
+	d.hero.x += 3.0
+	run_ticks(d,1)
+	check(d.hp==100,"ground seal locked")
+	d = setup("lance",1)
+	d.hero.x = d.width+d.HERO_RADIUS-0.001
+	check(d.caught(),"capsule inside edge")
+	d.hero.x += 0.002
+	check(not d.caught(),"capsule outside edge")
+	d = setup("cleave",1)
+	run_ticks(d,1,"parry")
+	run_ticks(d,7,"light")
+	check(d.action=="counter","counter buffered during freeze")
+	d = setup("twin",1)
+	run_ticks(d,14)
+	check(d.move=="return" and d.state=="wind","twin retargets with new warning")
+	d = setup("twin",1)
+	run_ticks(d,20,"parry")
+	check(d.state=="recover","parry cancels follow-up")
+	d = setup("twin",1)
+	run_ticks(d,13,"dash")
+	check(d.dodges==1 and d.move=="return" and d.state=="wind" and d.left==d.Knight.MOVES["return"].wind,"perfect dodge preserves full follow-up warning")
+
+func boundaries():
+	for guide in [false,true]:
+		for t in [1,6,7,9,10,14,15]:
+			var d = setup("ring",t)
+			d.assist = guide
+			run_ticks(d,t,"dash")
+			check((d.dodges==1)==(t<=(9 if guide else 6)) and d.hp==(100 if t<=14 else (85 if guide else 77)),"wave dash %d guide %s" % [t,guide])
+	for remaining in [7,8]:
+		var d = setup("fall",120)
+		d.start("heavy")
+		d.age = d.ATTACKS.heavy[1]-remaining
+		d.freeze = 2
+		d.step(Vector3.ZERO,"jump")
+		d.step(Vector3.ZERO,"light")
+		check(d.expiry==8 and d.queued=="light","latest command survives hit stop %d" % remaining)
+		run_ticks(d,remaining+1)
+		check(d.action==("light1" if remaining==7 else "idle") and d.queued=="","buffer expires after 8 active ticks %d" % remaining)
+	var edges := true
+	for i in 8:
+		var dir := Vector3.BACK.rotated(Vector3.UP,i*PI/4)
+		for id in Duel.Knight.MOVES:
+			var d = Duel.new()
+			d.boss = Vector3.ZERO
+			d.hero = dir*4
+			d.telegraph(id)
+			for delta in [-0.001,0.001]:
+				var r:float = d.width+d.HERO_RADIUS+delta
+				for point in [d.origin-dir*r,d.end+dir*r,(d.origin+d.end)*0.5+dir.cross(Vector3.UP)*r]:
+					d.hero = point
+					edges = edges and d.caught()==(delta<0)
+	check(edges,"288 capsule and disc boundary samples at +/-1 mm")
+	for gap in [0.0,0.001]:
+		var d = setup("fall",120)
+		d.hero = Vector3(0,gap,11.999)
+		d.boss = Vector3(0,0,10)
+		d.vy = -4.0
+		run_ticks(d,45,"heavy")
+		check(d.hero.y==0 and d.vy==0 and d.air_count==0 and d.bhp==d.MAX_BOSS-(41 if gap==0 else 42),"landing K hits once at %.3f m" % gap)
+	var d = setup("fall",120)
+	run_ticks(d,1,"jump")
+	var flight:float = d.vy
+	run_ticks(d,1,"jump")
+	check(d.vy<flight and d.hero.y>0,"second jump cannot reset velocity")
+	for hp in [13,588,589]:
+		d = setup("twin",5)
+		d.hp = 1
+		d.bhp = hp
+		d.stagger = 91
+		run_ticks(d,5,"light")
+		var expected:String = {13:"won",588:"shift",589:"break"}[hp]
+		check(d.hits==0 and d.hp==1 and d.bhp==hp-13 and (d.outcome=="won" if hp==13 else d.state==expected),"same-tick priority "+expected)
+		if hp==588:
+			d.energy=100
+			d.echoes.append("ring")
+			run_ticks(d,18)
+			run_ticks(d,10,"totality")
+			run_ticks(d,10,"echo")
+			check(d.phase==2 and d.state=="shift" and d.energy==100 and d.echoes==["ring"] and d.hits==0,"shift cancels old hit and preserves E and Q")
+	d = setup("twin",18)
+	d.energy=100
+	d.bhp=707
+	run_ticks(d,18,"totality")
+	check(d.bhp==575 and d.phase==2 and d.state=="shift" and d.energy==0 and d.hits==0,"Q contact at phase threshold cancels twin")
+	d = setup("fall",120)
+	d.energy=99
+	run_ticks(d,8,"totality")
+	check(d.energy==99 and d.action=="idle" and d.queued=="","Q denied below 100")
+	for id in ["cleave","fall","ring","lance"]:
+		d.move=id
+		d.collect()
+	check(d.echoes==["fall","ring","lance"] and d.energy==100,"fourth seal evicts oldest")
+	d.hp=99
+	for id in ["lance","ring","fall"]:
+		run_ticks(d,34,"echo")
+		check(d.held_echo==id and d.hp==(100 if id=="fall" else 99),"return newest seal and cap health "+id)
+
+func abilities():
+	var d = setup("fall",120)
+	run_ticks(d,1,"jump")
+	run_ticks(d,16,"light")
+	check(d.air_count==1 and d.bhp==d.MAX_BOSS-16 and d.hero.y>0,"air 1")
+	run_ticks(d,17,"light")
+	check(d.air_count==2 and d.bhp==d.MAX_BOSS-35,"air 2")
+	run_ticks(d,12,"heavy")
+	check(d.hero.y==0 and d.bhp==d.MAX_BOSS-77,"plunge contact and landing")
+	d = setup("fall",120)
+	d.echoes.assign(["ring","fall","lance"])
+	d.hp = 50
+	run_ticks(d,34,"echo")
+	check(d.bhp==d.MAX_BOSS-80,"return line during windup")
+	run_ticks(d,34,"echo")
+	check(d.hp==64,"meteor healing")
+	run_ticks(d,8,"echo")
+	check(d.state=="break" and d.echoes.is_empty(),"ring breaks posture")
+	d = setup("fall",120)
+	d.energy=100
+	run_ticks(d,19,"totality")
+	check(d.energy==0 and d.bhp==d.MAX_BOSS-132,"ultimate spends once")
+	d.bhp=576
+	d.damage_boss(10,10)
+	var hp = d.bhp
+	d.damage_boss(50,5)
+	check(d.phase==2 and d.state=="shift" and d.bhp==hp,"phase boundary immunity")
+	d = setup("fall",120)
+	d.locked = false
+	d.facing = Vector3.BACK
+	run_ticks(d,7,"light")
+	check(d.bhp==d.MAX_BOSS,"free aim back miss")
+	d = setup("fall",120)
+	run_ticks(d,5,"heavy")
+	run_ticks(d,1,"dash")
+	check(d.action=="heavy","early cancel denied")
+	run_ticks(d,21)
+	run_ticks(d,1,"dash")
+	check(d.action=="dash","recovery cancel allowed")
+	d = setup("cleave",1)
+	d.training=true
+	d.hp=2
+	run_ticks(d,1)
+	check(d.hp==1 and d.outcome=="","training survives")
+	d = Duel.new()
+	run_ticks(d,3500)
+	check(d.outcome=="lost","idle defeat")
+	d = Duel.new()
+	for i in 8000:
+		var cmd := ""
+		if d.state=="wind" and d.left==5: cmd = "dash" if d.move=="ring" else "parry"
+		elif d.action=="idle" and d.state!="shift" and (d.state!="wind" or d.left>30):
+			if d.energy==100: cmd="totality"
+			elif d.echoes.size(): cmd="echo"
+			elif d.hero.distance_to(d.boss)<2.65: cmd="light"
+		d.step(d.toward(),cmd)
+		if d.outcome!="": break
+	print("scripted duel ticks=",d.ticks," hp=",d.hp," parries=",d.parries)
+	check(d.outcome=="won" and d.phase==2,"input-only scripted victory")
+
+func persistence():
+	var p := Profile.new()
+	p.path = "user://test-"+str(Time.get_ticks_usec())+".cfg"
+	p.fields.normal = 44
+	check(p.store(),"first write")
+	p.fields.normal = 33
+	check(p.store() and p.load_profile() and p.fields.normal==33,"overwrite and reload")
+	var f := FileAccess.open(p.path,FileAccess.WRITE)
+	f.store_string("[profile]\nversion=2")
+	f.close()
+	check(p.load_profile() and p.fields.normal==44,"invalid version fallback")
+	for bad in ["version=1",'version="1"',"version=1\nassist=17"]:
+		f = FileAccess.open(p.path,FileAccess.WRITE)
+		f.store_string("[profile]\n"+bad)
+		f.close()
+		p.fields.normal = 0
+		check(p.load_profile() and p.fields.normal==44,"malformed profile uses backup: "+bad.split("\n")[-1])
+	p.fields.guide = 31
+	check(p.store() and p.load_profile() and p.fields.guide==31 and p.fields.normal==44,"save after recovery keeps independent records")
+	var backup := ConfigFile.new()
+	check(backup.load(p.path+".bak")==OK and p.valid(backup) and backup.get_value("profile","guide")==0,"invalid primary never replaces valid backup")
+	for suffix in ["",".bak"]: DirAccess.remove_absolute(ProjectSettings.globalize_path(p.path+suffix))
+
+func stress():
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 9971
+	var valid := true
+	var d := Duel.new()
+	var cmds = ["dash","parry","echo","light","heavy","jump","totality"]
+	var seen := {}
+	for i in 60000:
+		d.training = true
+		d.step(Vector3(rng.randf_range(-1,1),0,rng.randf_range(-1,1)),cmds[rng.randi()%7] if i%9==0 else "")
+		if d.state=="wind": seen[d.move]=true
+		if not d.hero.is_finite() or d.ground(d.hero).length()>12.001 or d.hero.y<0 or d.boss.length()>12.001 or d.energy>100 or d.echoes.size()>3:
+			valid=false
+			break
+		if d.outcome!="": d = Duel.new()
+	check(valid,"60000 deterministic stress ticks")
+	check(seen.size()==6,"all six patterns reached")
+
+func in_view(cam:Camera3D, point:Vector3) -> bool:
+	var uv := cam.unproject_position(point)/cam.get_viewport().get_visible_rect().size
+	return not cam.is_position_behind(point) and uv.x>=0.05 and uv.x<=0.95 and uv.y>=0.1 and uv.y<=0.81
+
+func camera_motion(a):
+	for shot in ["dash","edge","lock"]:
+		var worst_loss := 0
+		var peak := 0.0
+		var error := 0.0
+		var visible := true
+		var crossed := true
+		for i in 8:
+			var radial := Vector3.BACK.rotated(Vector3.UP,i*PI/4)
+			for pitch in [0.085,0.26,0.98]:
+				a.launch(true)
+				var d = a.duel
+				d.hero = radial*(1.92 if shot=="dash" else 11.99)
+				d.boss = radial*{"dash":0.0,"edge":9.6,"lock":-11.5}[shot]
+				d.telegraph("cleave" if shot=="dash" else "lance")
+				a.cam.pitch = pitch
+				a.refresh(0,true)
+				if shot=="lock":
+					a.handle(KEY_TAB)
+					a.cam.rotate_view(Vector2(PI,0))
+					a.refresh(0,true)
+				var loss := 0
+				var initial:float = a.cam.yaw
+				for tick in 70:
+					if tick==0: a.handle(KEY_SHIFT if shot=="dash" else KEY_SPACE)
+					if tick==8 and shot=="lock": a.handle(KEY_TAB)
+					var prior:float = a.cam.yaw
+					a._physics_process(1.0/60)
+					if not d.locked: continue
+					peak = maxf(peak,absf(rad_to_deg(angle_difference(prior,a.cam.yaw))))
+					visible = visible and in_view(a.cam,d.hero+Vector3.UP)
+					loss = 0 if in_view(a.cam,d.boss+Vector3.UP*2) else loss+1
+					worst_loss = maxi(loss,worst_loss)
+					if shot=="dash" and tick==6:
+						crossed = crossed and d.hero.dot(radial)<0 and absf(angle_difference(initial,a.cam.yaw))<0.001
+					if tick==44:
+						var dir:Vector3 = d.toward()
+						error = maxf(error,absf(rad_to_deg(angle_difference(a.cam.yaw,atan2(-dir.x,-dir.z)))))
+					if shot=="edge" and a.stage.relics[i].visible: visible = false
+		print("camera ",shot," peak_deg=%.3f loss_ticks=%d error_deg=%.3f" % [peak,worst_loss,error])
+		check(visible and crossed and peak<=8.01 and worst_loss<=21 and error<1.0,"24 dynamic camera cases: "+shot)
+
+func movement_key(down:bool):
+	var key := InputEventKey.new()
+	key.keycode=KEY_W
+	key.pressed=down
+	Input.parse_input_event(key)
+	Input.flush_buffered_events()
+
+func stick_motion(axis:JoyAxis,value:float):
+	var motion := InputEventJoypadMotion.new()
+	motion.device = 4
+	motion.axis = axis
+	motion.axis_value = value
+	Input.parse_input_event(motion)
+	Input.flush_buffered_events()
+
+func interruptions(a):
+	var pad := InputEventJoypadButton.new()
+	pad.device = 2
+	pad.pressed = true
+	pad.button_index = JOY_BUTTON_Y
+	a.launch(true)
+	Input.joy_connection_changed.emit(0,false)
+	check(a.mode=="play","keyboard player ignores unused pad disconnect")
+	a.handle(KEY_J)
+	a._input(pad)
+	a.drive()
+	check(a.duel.action=="heavy","last input wins across devices")
+	var clean := true
+	for i in 30:
+		a.handle(KEY_R)
+		a.duel.freeze=1
+		a.handle(KEY_J)
+		a._physics_process(1.0/60)
+		a.handle(KEY_K)
+		if i%2==0: a.handle(KEY_ESCAPE)
+		else: a.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+		a._physics_process(1.0/60)
+		a.notification(Node.NOTIFICATION_APPLICATION_FOCUS_IN)
+		clean = clean and a.mode=="pause" and a.duel.ticks==1
+		a.handle(KEY_ESCAPE)
+		a._physics_process(1.0/60)
+		clean = clean and a.duel.action=="idle" and a.duel.ticks==2 and a.duel.training
+	check(clean,"30 rematches with Esc or focus loss discard pending attacks")
+	a.launch(true)
+	movement_key(true)
+	a.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+	a.notification(Node.NOTIFICATION_APPLICATION_FOCUS_IN)
+	a.handle(KEY_ESCAPE)
+	a._physics_process(1.0/60)
+	check(not a.duel.walking,"held movement must be released after focus loss")
+	movement_key(false)
+	a._physics_process(1.0/60)
+	movement_key(true)
+	a._physics_process(1.0/60)
+	check(a.duel.walking,"fresh movement works after focus loss")
+	movement_key(false)
+	a.launch(true)
+	a._input(pad)
+	Input.joy_connection_changed.emit(3,false)
+	check(a.mode=="play" and a.press=="heavy","unrelated disconnect preserves active pad")
+	Input.joy_connection_changed.emit(2,false)
+	a._physics_process(1.0/60)
+	check(a.mode=="pause" and a.press=="" and a.duel.ticks==0,"active pad disconnect pauses before next tick")
+	pad.device=3
+	pad.button_index=JOY_BUTTON_START
+	a.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+	a._input(pad)
+	a.notification(Node.NOTIFICATION_APPLICATION_FOCUS_IN)
+	check(a.mode=="pause","background Start cannot resume play")
+	if a.mode=="pause": a._input(pad)
+	pad.button_index=JOY_BUTTON_X
+	a._input(pad)
+	a._physics_process(1.0/60)
+	check(a.mode=="play" and a.duel.action=="light1" and a.pad_id==3,"replacement pad resumes with fresh input")
+	a.launch(true)
+	a.handle(KEY_J)
+	for tick in 14: a.drive()
+	a._input(pad)
+	for tick in 4: a.drive()
+	check(a.duel.action=="light2" and a.duel.combo==2,"pad continues keyboard combo through buffer")
+	a.launch(true)
+	pad.button_index=JOY_BUTTON_LEFT_SHOULDER
+	a._input(pad)
+	for tick in 10: a.drive()
+	check(a.duel.guard,"pad shoulder guards after parry window")
+	a.handle(KEY_ESCAPE)
+	a.handle(KEY_ESCAPE)
+	a.drive()
+	check(not a.duel.guard,"pause clears held guard")
+	a.launch(true)
+	stick_motion(JOY_AXIS_LEFT_Y,-0.8)
+	stick_motion(JOY_AXIS_RIGHT_Y,0.8)
+	a.drive()
+	var pitch:float = a.cam.pitch
+	check(a.duel.walking and pitch>0.26,"both sticks work before pause")
+	a.handle(KEY_ESCAPE)
+	a.handle(KEY_ESCAPE)
+	a.drive()
+	check(not a.duel.walking and a.cam.pitch==pitch,"held sticks stay inactive on resume")
+	stick_motion(JOY_AXIS_LEFT_Y,0)
+	a.drive()
+	stick_motion(JOY_AXIS_LEFT_Y,-0.8)
+	a.drive()
+	check(a.duel.walking and a.cam.pitch==pitch,"left stick returns independently of right stick")
+	stick_motion(JOY_AXIS_RIGHT_Y,0)
+	a.drive()
+	stick_motion(JOY_AXIS_RIGHT_Y,0.8)
+	a.drive()
+	check(a.cam.pitch>pitch,"right stick recovers after neutral")
+	a.handle(KEY_ESCAPE)
+	a.handle(KEY_ESCAPE)
+	stick_motion(JOY_AXIS_LEFT_Y,0)
+	stick_motion(JOY_AXIS_LEFT_Y,-0.8)
+	a.drive()
+	check(a.duel.walking,"neutral between physics ticks releases stick lock")
+	stick_motion(JOY_AXIS_LEFT_Y,0)
+	stick_motion(JOY_AXIS_RIGHT_Y,0)
+
+func integration():
+	var a = load("res://game/arena.tscn").instantiate()
+	a.profile.path = "user://suite-"+str(Time.get_ticks_usec())+"/missing/profile.cfg"
+	root.add_child(a)
+	a.set_physics_process(false)
+	a.handle(KEY_T)
+	a.handle(KEY_TAB)
+	var forward = a.cam.relative(0,-1)
+	for i in 8: a.cam.rotate_view(Vector2(PI/4,0))
+	check(not a.duel.locked and a.cam.relative(0,-1).distance_to(forward)<0.001,"360 degree orbit")
+	a.handle(KEY_TAB)
+	var framed := true
+	for distance in [1.1,3.0,6.0,12.0,23.5]:
+		for pitch in [0.085,0.26,0.98]:
+			for i in 8:
+				var at := Vector3.FORWARD.rotated(Vector3.UP,i*PI/4)
+				a.cam.pitch = pitch
+				a.duel.hero = at*(distance*0.5)
+				a.duel.boss = -a.duel.hero
+				a.cam.follow(a.duel,0,false,true)
+				for point in [a.duel.hero+Vector3.UP,a.duel.boss+Vector3.UP*2.0]:
+					var ndc:Vector2 = a.cam.unproject_position(point)/a.get_viewport().get_visible_rect().size
+					if ndc.y<0.1 or ndc.y>0.81 or ndc.x<0.05 or ndc.x>0.95 or a.cam.is_position_behind(point):
+						framed = false
+	check(framed,"lock framing at 120 static distance/pitch/yaw settings")
+	a.launch(true)
+	a.handle(KEY_SPACE)
+	a._physics_process(1.0/60)
+	check(a.duel.hero.y>0 and a.duel.locked,"scene input and jump")
+	a.handle(KEY_ESCAPE)
+	var before = a.duel.ticks
+	a._physics_process(1.0/60)
+	check(a.mode=="pause" and a.duel.ticks==before,"pause freezes simulation")
+	a.handle(KEY_ESCAPE)
+	a.handle(KEY_R)
+	for i in 700:
+		if i%43==0: a.handle(KEY_J)
+		a._physics_process(1.0/60)
+	check(a.duel.ticks==700 and a.fx.pool.size()==20,"training rematch, effects and camera")
+	a.launch(false)
+	for i in 3200: a._physics_process(1.0/60)
+	check(a.mode=="result" and a.duel.outcome=="lost","scene to results")
+	a.handle(KEY_M)
+	check(a.mode=="title","return to title")
+	interruptions(a)
+	a.launch(true)
+	a.duel.bhp=1
+	a.duel.energy=100
+	a.handle(KEY_Q)
+	for tick in 20: a._physics_process(1.0/60)
+	check(a.duel.outcome=="won" and a.profile.fields.normal==0 and not a.save_error,"training victory never writes a record")
+	a.launch(false)
+	a.duel.bhp=1
+	a.duel.energy=100
+	a.handle(KEY_Q)
+	for tick in 80: a._physics_process(1.0/60)
+	check(a.mode=="result" and a.save_error and a.profile.fields.normal==18 and a.profile.fields.guide==0,"failed write keeps local result and warns")
+	camera_motion(a)
+	a.queue_free()
+
+func _initialize():
+	call_deferred("run")
+
+func run():
+	windows()
+	boundaries()
+	abilities()
+	persistence()
+	stress()
+	integration()
+	await process_frame
+	await create_timer(0.35).timeout
+	print("RESULT ",checks-fails,"/",checks," failed=",fails)
+	quit(1 if fails else 0)
