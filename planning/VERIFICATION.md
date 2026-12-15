@@ -2,6 +2,10 @@
 
 ## Windows · 15/12/2026 · P HOLD
 
+Sau commit đầu `0638437`, [P01](reports/P01-0.1.1.md) đã sửa hai lỗi khi chuyển tay cầm. SHA-256 của `P01-pad.sha256` là `4b5d10b4b4b0f72d445a3e401d3df59cdfabbaf8defc816fcc8a8d244c3e1dc4`. Tự kiểm trên bản sao sạch đạt 115/115. Editor và game chạy có hình. Bàn phím và tay cầm giả lập trùng bốn tick trúng đòn. Còn chờ T01–T06 trực tiếp vì chưa có người chơi và Godot chưa thấy tay cầm.
+
+### Lịch sử trước khi tạo Git
+
 Ứng viên từ ZIP 0.1.1, chưa có Git SHA. SHA-256 của `candidate.sha256` là `e1252f88ab82048100cbd36f7b2d313b4c82c39eee50ebe586c94091d368dfb7`. Danh sách 41 file nguồn, bản sao, log, ảnh và clip nằm ở `%LOCALAPPDATA%/EclipseAscension/review/0.1.1-p-20261215/`. Tự kiểm bằng Godot 4.7.2.stable.official.ed1daf0bf trên Windows 11 x64, RTX 4050 Laptop, Vulkan 1.4.357, driver 32.0.16.2147.
 
 | Báo cáo | Kết quả kỹ thuật | Còn chờ |

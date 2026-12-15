@@ -64,8 +64,8 @@ func change(s:String):
 	held_guard = false
 	if s=="play" and pad_id>=0:
 		wait_neutral.clear()
-		if stick(JOY_AXIS_LEFT_X,JOY_AXIS_LEFT_Y)!=Vector2.ZERO: wait_neutral[JOY_AXIS_LEFT_X] = true
-		if stick(JOY_AXIS_RIGHT_X,JOY_AXIS_RIGHT_Y)!=Vector2.ZERO: wait_neutral[JOY_AXIS_RIGHT_X] = true
+		for x in [JOY_AXIS_LEFT_X,JOY_AXIS_RIGHT_X]:
+			if stick_value(pad_id,x)!=Vector2.ZERO: wait_neutral[x] = true
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if s=="play" else Input.MOUSE_MODE_VISIBLE
 	hud.queue_redraw()
 
@@ -131,22 +131,33 @@ func _input(event):
 		if event.button_index==MOUSE_BUTTON_LEFT: press = "light"
 		if event.button_index==MOUSE_BUTTON_RIGHT: press = "heavy"
 	elif event is InputEventJoypadMotion:
-		if absf(event.axis_value)>0.2: select_pad(event.device)
+		var x:JoyAxis
+		match event.axis:
+			JOY_AXIS_LEFT_X,JOY_AXIS_LEFT_Y: x = JOY_AXIS_LEFT_X
+			JOY_AXIS_RIGHT_X,JOY_AXIS_RIGHT_Y: x = JOY_AXIS_RIGHT_X
+			_: return
+		if stick_value(event.device,x)!=Vector2.ZERO: select_pad(event.device)
 		# A stick can return to neutral and move again between physics ticks.
-		if event.device==pad_id and not wait_neutral.is_empty():
-			stick(JOY_AXIS_LEFT_X,JOY_AXIS_LEFT_Y)
-			stick(JOY_AXIS_RIGHT_X,JOY_AXIS_RIGHT_Y)
+		elif event.device==pad_id: wait_neutral.erase(x)
 	elif event is InputEventJoypadButton:
-		if event.pressed: select_pad(event.device)
 		var b:int = event.button_index
-		if b==JOY_BUTTON_LEFT_SHOULDER and event.device==pad_id and mode=="play": held_guard = event.pressed
-		if not event.pressed: return
-		if b==JOY_BUTTON_START: handle(KEY_ENTER if mode=="title" else KEY_ESCAPE)
-		elif b==JOY_BUTTON_RIGHT_STICK: handle(KEY_TAB)
-		elif b==JOY_BUTTON_BACK: handle(KEY_M)
-		elif b==JOY_BUTTON_A and mode=="result": handle(KEY_R)
-		elif b==JOY_BUTTON_Y and mode=="title": handle(KEY_T)
-		elif mode=="play" and PAD.has(b): press = PAD[b]
+		if not event.pressed:
+			if b==JOY_BUTTON_LEFT_SHOULDER and event.device==pad_id: held_guard = false
+			return
+		if mode=="play" and PAD.has(b):
+			select_pad(event.device)
+			if b==JOY_BUTTON_LEFT_SHOULDER: held_guard = true
+			press = PAD[b]
+			return
+		var key:int
+		if b==JOY_BUTTON_START and mode in ["title","play","pause"]: key = KEY_ENTER if mode=="title" else KEY_ESCAPE
+		elif b==JOY_BUTTON_RIGHT_STICK and mode=="play": key = KEY_TAB
+		elif b==JOY_BUTTON_BACK and mode in ["pause","result"]: key = KEY_M
+		elif b==JOY_BUTTON_A and mode=="result": key = KEY_R
+		elif b==JOY_BUTTON_Y and mode=="title": key = KEY_T
+		else: return
+		select_pad(event.device)
+		handle(key)
 
 func _notification(what):
 	if what==NOTIFICATION_APPLICATION_FOCUS_OUT:
@@ -154,17 +165,22 @@ func _notification(what):
 		if mode=="play": change("pause")
 	elif what==NOTIFICATION_APPLICATION_FOCUS_IN: focused = true
 
-func stick(a:JoyAxis,b:JoyAxis) -> Vector2:
+func stick_value(device:int,x:JoyAxis) -> Vector2:
+	var y := JOY_AXIS_LEFT_Y if x==JOY_AXIS_LEFT_X else JOY_AXIS_RIGHT_Y
+	var v := Vector2(Input.get_joy_axis(device,x),Input.get_joy_axis(device,y))
+	return v if v.length()>0.2 else Vector2.ZERO
+
+func stick(x:JoyAxis) -> Vector2:
 	if pad_id<0: return Vector2.ZERO
-	var v := Vector2(Input.get_joy_axis(pad_id,a),Input.get_joy_axis(pad_id,b))
-	if v.length()<=0.2: wait_neutral.erase(a)
-	return v if v.length()>0.2 and not wait_neutral.has(a) else Vector2.ZERO
+	var v := stick_value(pad_id,x)
+	if v==Vector2.ZERO: wait_neutral.erase(x)
+	return Vector2.ZERO if wait_neutral.has(x) else v
 
 func drive():
 	var x := float(held_keys.get(KEY_D,false))-float(held_keys.get(KEY_A,false))
 	var z := float(held_keys.get(KEY_S,false))-float(held_keys.get(KEY_W,false))
-	var axes := stick(JOY_AXIS_LEFT_X,JOY_AXIS_LEFT_Y)+Vector2(x,z)
-	var view := stick(JOY_AXIS_RIGHT_X,JOY_AXIS_RIGHT_Y)*0.054
+	var axes := stick(JOY_AXIS_LEFT_X)+Vector2(x,z)
+	var view := stick(JOY_AXIS_RIGHT_X)*0.054
 	if duel.locked: view.x = 0
 	cam.rotate_view(view)
 	duel.step(cam.relative(axes.x,axes.y),press,held_keys.get(KEY_F,false) or held_guard)

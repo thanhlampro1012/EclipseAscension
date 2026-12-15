@@ -1,10 +1,10 @@
 # Tiến độ GPT-6.3 Astra · 0.1.1
 
-**15/12/2026 · P HOLD · P01 blocked.** Ứng viên `e1252f88ab82` dựa trên ZIP 0.1.1 đã đối chiếu 81/81 file. Chưa có Git SHA. Xem [hash và kết quả tự kiểm](VERIFICATION.md).
+**15/12/2026 · P HOLD · P01 blocked.** Bản đầu `0638437` trên [GitHub](https://github.com/thanhlampro1012/EclipseAscension) khớp 41 file nguồn của ứng viên `e1252f88ab82`. Ứng viên mới sau sửa input có mã `4b5d10b4b4b0`. Xem [hash và kết quả tự kiểm](VERIFICATION.md).
 
 ## Đã tự kiểm
 
-- [P01](reports/P01-0.1.1.md) · Editor trên bản sao sạch và main scene chạy có hình trên Windows 11 x64, RTX 4050 Laptop. Combo và phản kích đạt với input giả lập. Godot không thấy tay cầm và chưa có người điều khiển trực tiếp.
+- [P01](reports/P01-0.1.1.md) · Sửa mất đỡ do tay cầm phụ và bỏ sót hướng chéo khi đổi thiết bị. `python tools/check.py` đạt 115/115. Editor và main scene chạy có hình trên Windows 11 x64, RTX 4050 Laptop. Combo bằng bàn phím và tay cầm giả lập trúng cùng tick. Godot báo `pads=0` và chưa có người điều khiển trực tiếp.
 - [P02](reports/P02-0.1.1.md) · Giảm đỉnh xoay camera khi dash từ 30,152° xuống 8°/tick và ẩn đá che chân. Đạt 480 ca mở rộng. Khi khóa ngược, điểm đo trên boss ra ngoài vùng theo dõi tối đa 14 tick (0,233 giây).
 - [A01](reports/A01-0.1.1.md) · Thêm nền tối sau tên chiêu trên HUD. Đã đối chiếu 144 cặp ảnh qua hai pha. Vẫn cần xem các tia mảnh trên sàn sáng và cảnh nhảy gần che một phần boss.
 - [Q01](reports/Q01-0.1.1.md) · Xóa lệnh cũ khi pause, xử lý mất focus, ngắt tay cầm và phát hiện profile thiếu trường hoặc sai kiểu. `python tools/check.py` đạt 110/110 so với 50/50 ở ZIP, gồm stress 60.000 tick. PowerShell chặn `tools/windows.ps1 check` vì file chưa ký. Giữ nguyên chính sách máy.
