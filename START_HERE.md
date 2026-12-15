@@ -17,6 +17,10 @@ Giải nén vào thư mục riêng và mở thư mục chứa `project.godot` tr
 
 Đây là gợi ý cho cùng một mô hình. Dự án không tự chuyển mức suy luận và không gọi API khi chạy game. Bạn có thể giữ nguyên mức đang chọn trong cả phiên.
 
+## Dùng thêm mô hình khác
+
+Astra vẫn chủ trì luồng chính. Khi cần, Lâm có thể giao việc cụ thể cho mô hình khác, ví dụ rà soát code hay chạy kiểm tra. Mở đầu phiên đó bằng: "Đọc AGENTS.md, mục Mô hình hỗ trợ. Việc của bạn là …". Quy tắc chi tiết nằm trong [AGENTS.md](AGENTS.md).
+
 ## Tự chơi thử
 
 Mở `project.godot` bằng Godot 4.7.2 Standard, nhấn F5 rồi T. Thử Tab để mở khóa, xoay camera, khóa lại, nhảy và dùng J → J → K. Xem [README.md](README.md) để biết các phím còn lại.

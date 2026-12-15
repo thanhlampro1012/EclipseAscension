@@ -1,6 +1,16 @@
 # Quy ước phát triển ECLIPSE: Ascension
 
-**GPT-6.3 Astra (High hoặc XHigh) là mô hình duy nhất thực hiện toàn bộ dự án.** Một phiên xử lý tuần tự từ thiết kế đến tự kiểm tra và tích hợp. Không tạo subagent, không ủy quyền cho mô hình hay dịch vụ khác, không yêu cầu người dùng điều phối nhiều phiên. Godot, Blender, Python và Git là công cụ cục bộ.
+**GPT-6.3 Astra (High hoặc XHigh) chủ trì luồng chính của dự án.** Một phiên xử lý tuần tự từ thiết kế đến tự kiểm tra và tích hợp. Astra không tự tạo subagent hay ủy quyền cho dịch vụ khác. Godot, Blender, Python và Git là công cụ cục bộ.
+
+## Mô hình hỗ trợ
+
+Lâm có thể mời mô hình khác (Claude, Gemini…) làm việc cụ thể dưới sự hướng dẫn trực tiếp của mình: rà soát, phân tích, chạy kiểm tra, sửa lỗi nhỏ, viết công cụ hay tài liệu phụ. Mô hình hỗ trợ phải:
+
+- Chỉ làm việc Lâm giao, trong phạm vi Lâm nêu. Không tự nhận việc từ BACKLOG.csv, không đổi `status`, `owner` hay chuyển cổng.
+- Không sửa luồng chính khi chưa được Lâm cho phép rõ: quy tắc simulation trong `game/core/`, camera cốt lõi, schema dữ liệu, ADR, SESSION.md và báo cáo trong `planning/reports/`.
+- Tuân theo mọi quy tắc còn lại của file này: phạm vi, giấy phép tài sản, trung thực bằng chứng, không thao tác từ xa, không dịch vụ mất phí, không tạo agent khi Lâm chưa yêu cầu.
+- Ghi tên mô hình khi để lại kết quả hoặc ghi chú, ví dụ "tự kiểm bởi Claude". Kết quả của mô hình hỗ trợ cũng là tự kiểm, không thay phản hồi người chơi.
+- Giữ nguyên thay đổi chưa commit của người khác. Báo lại cho Lâm những gì đã đổi để Astra đọc ở phiên sau.
 
 ## Trước khi sửa
 

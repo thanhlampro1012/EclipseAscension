@@ -1,6 +1,6 @@
 # Quy trình làm việc trong một thư mục
 
-GPT-6.3 Astra làm tuần tự trên cùng thư mục dự án. Không bắt buộc có Git để mở, chơi thử hoặc tự kiểm mã nguồn.
+GPT-6.3 Astra làm tuần tự trên cùng thư mục dự án. Mô hình khác chỉ làm việc Lâm giao, theo mục "Mô hình hỗ trợ" trong AGENTS.md, và không chạy các bước 2 và 5 dưới đây trừ khi Lâm yêu cầu. Không bắt buộc có Git để mở, chơi thử hoặc tự kiểm mã nguồn.
 
 1. Kiểm tra `git status --short` và `git rev-parse HEAD` nếu đã có repository. Ghi SHA và trạng thái chưa commit. Với ZIP nguyên bản, kiểm tra MANIFEST.sha256. Sau khi sửa, dùng hash của bản ứng viên mới hoặc ghi rõ diff, không gán SHA của bản cũ.
 2. Chạy `python tools/next_task.py` để đọc các việc sẵn sàng. Chuyển một dòng sang `active`, ghi mục tiêu, ca lỗi và điều kiện thành công. Dùng branch cục bộ theo công việc nếu hữu ích. Không cần phân nhánh theo vai trò.
