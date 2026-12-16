@@ -1,28 +1,50 @@
 shader_type sky;
 
-float hash(vec2 p){
-	return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);
+float hash(vec2 p) {
+	vec3 h = fract(p.xyx * vec3(0.1031, 0.11369, 0.13787));
+	h += dot(h, h.yzx + 19.19);
+	return fract((h.x + h.y) * h.z);
 }
-float mist(vec2 p){
+float mist(vec2 p) {
 	vec2 i=floor(p);
 	vec2 f=fract(p);
 	f=f*f*(3.0-2.0*f);
 	return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);
 }
+
+float clouds(vec2 p) {
+	return mist(p) * 0.54 + mist(p * 2.14) * 0.26 + mist(p * 4.52) * 0.13 + mist(p * 9.6) * 0.07;
+}
+
 void sky() {
-	vec3 d=normalize(EYEDIR);
-	float h=max(0.0,d.y);
-	vec2 p=vec2(d.x+0.67*d.z,h*3.2)*5.0;
-	float n=mist(p)*0.56+mist(p*2.13)*0.25+mist(p*5.3)*0.125+mist(p*12.1)*0.065;
-	float t=smoothstep(0.0,0.64,h+n*0.25-0.11);
-	vec3 col=mix(vec3(0.94,0.365,0.226),vec3(0.086,0.095,0.218),smoothstep(0.0,0.53,t));
-	col=mix(col,vec3(0.006,0.012,0.051),t);
-	col+=smoothstep(0.998,1.0,hash(floor(d.xz*410.0)))*t*0.76;
-	float r=length(d-normalize(vec3(-0.49,0.118,-1.0)));
-	float halo=abs(r-0.134);
-	col+=vec3(1.15,0.24,0.068)*exp(-halo*10.0)*(0.52+n);
-	col+=vec3(3.2,1.72,0.57)*exp(-halo*147.0);
-	col=mix(vec3(0.017,0.007,0.035),col,smoothstep(0.129,0.134,r));
-	col+=vec3(0.68,0.35,0.127)*(1.0-smoothstep(0.0002,0.0011,abs(r-0.192)));
-	COLOR=col;
+	vec3 d = normalize(EYEDIR);
+	vec3 sun = normalize(vec3(-0.365, 0.145, -1.0));
+	float r = length(d - sun);
+	float dawn = exp(-r * 2.7);
+	float h = d.y;
+	vec3 horizon = mix(vec3(0.24, 0.15, 0.28), vec3(1.38, 0.50, 0.17), dawn);
+	vec3 dusk = mix(vec3(0.026, 0.049, 0.145), vec3(0.24, 0.054, 0.14), dawn);
+	vec3 col = mix(horizon, dusk, smoothstep(-0.035, 0.21, h));
+	col = mix(col, vec3(0.004, 0.009, 0.044), smoothstep(0.21, 0.63, h));
+	vec2 stars = (d.xz / (1.3 + h)) * 430.0;
+	float spark = smoothstep(0.995, 1.0, hash(floor(stars)));
+	col += spark * (1.0 - smoothstep(0.0, 0.46, length(fract(stars) - 0.5))) * smoothstep(0.04, 0.3, h);
+	// Two cloud banks, with the low one falling away below the platform.
+	vec2 p = vec2(d.x - d.z * 0.62, h * 3.8 + d.z * 0.46);
+	float vapour = clouds(p * 4.6);
+	float streak = smoothstep(0.53, 0.71, vapour) * (1.0 - smoothstep(0.18, 0.5, h));
+	col = mix(col, vec3(0.22, 0.135, 0.24) + dawn * vec3(1.0, 0.32, 0.12), streak * 0.72);
+	float cloud = clouds(d.xz * 1.8 / max(0.10, 0.145 - h));
+	float bank = 1.0 - smoothstep(-0.13, 0.13, h + (0.5 - cloud) * 0.3);
+	vec3 sea = mix(vec3(0.028, 0.042, 0.111), horizon + vec3(0.16, 0.08, 0.04), smoothstep(0.18, 0.85, cloud + h * 0.23));
+	col = mix(col, sea, bank);
+	// Broken radial corona and a single bright bead on the eclipsed limb.
+	vec2 radial = normalize(vec2(dot(d, normalize(vec3(1.0, 0.0, -0.365))), h - sun.y) + vec2(0.00001));
+	float halo = abs(r - 0.123);
+	float rays = mist(radial * 21.0) * 0.62 + mist(radial * 83.0) * 0.38;
+	float bead = pow(max(0.0, dot(radial, vec2(0.8, -0.6))), 90.0);
+	col += vec3(1.52, 0.39, 0.09) * exp(-halo * (30.0 - 14.0 * rays)) * (0.27 + rays);
+	col += vec3(5.5, 2.75, 0.64) * (exp(-halo * 312.0) + bead * exp(-halo * 52.0));
+	col = mix(vec3(0.008, 0.006, 0.030) + vec3(0.075, 0.02, 0.008) * pow(min(r / 0.123, 1.0), 12.0), col, smoothstep(0.12, 0.123, r));
+	COLOR = col;
 }

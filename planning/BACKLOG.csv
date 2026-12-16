@@ -5,6 +5,9 @@ P01,P,P0,GPT-6.3 Astra,High,blocked,P00,Kiểm tra import Windows và điều kh
 P02,P,P0,GPT-6.3 Astra,XHigh,done,P00,Camera qua tâm và sát biên,T06 dash xuyên 20 lần và khóa lại 8 góc cùng che khuất thân và vai khi nhảy chém gần,planning/reports/P02-0.1.1.md
 A01,P,P0,GPT-6.3 Astra,High,done,P00,Kiểm dáng nhân vật và làm rõ Dư Ảnh cùng vạch báo đòn,T02 T05 T06 T09 theo 8 góc cùng HUD thu gọn và gợi ý theo thiết bị,planning/reports/A01-0.1.1.md
 Q01,P,P0,GPT-6.3 Astra,XHigh,done,P00,Tự kiểm logic và đối chiếu sát thương cùng kết quả luyện tập,T01-T08 có SHA cùng kết quả,planning/reports/Q01-0.1.1.md
+P03a,P,P0,GPT-6.3 Astra,XHigh,done,A01+Q01,Tự kiểm vùng báo trên sàn và hướng dẫn đoạt ấn trước lượt chơi tiếp,T02 T04 T05 đối chiếu biên và độ cao ở 8 hướng cùng gợi ý luyện tập theo thiết bị,planning/reports/P03a-0.1.1.md
+A01b,P,P0,GPT-6.3 Astra,XHigh,done,P03a+P02,Ưu tiên đồ họa Đài Tàn Nhật và tạo hình hai nhân vật cùng dáng báo chiêu,T02 T06 T09 so ảnh tám hướng hai pha ở ba cấu hình và đo GPU cùng cảnh,planning/reports/A01b-0.1.1.md
+A01c,P,P0,GPT-6.3 Astra,XHigh,done,A01b,Phân biệt hiệu ứng chém và phản cùng Dư Ảnh và Tận nhật,T02 T05 T06 T09 kiểm hình ở ba preset và khi chồng chiêu cùng độ rõ vùng báo và chi phí vẽ,planning/reports/A01c-0.1.1.md
 P03,P,P0,GPT-6.3 Astra,XHigh,planned,P01+P02+Q01,Đo timing và sửa va chạm theo hướng,T02 T04 T05 so contact với vệt,Tick trace
 P04a,P,P0,GPT-6.3 Astra,XHigh,done,Q01,Tự kiểm sớm chiến thuật lặp theo yêu cầu của Lâm,Heavy hoặc light hoặc light kèm dash không thắng dưới 90 giây ở cả hai chế độ,planning/reports/P04-0.1.1.md
 P04,P,P0,GPT-6.3 Astra,XHigh,planned,P03+A01+P04a,Kiểm lại cân bằng và Dư Ảnh sau khi đối chiếu contact,3 người chơi thử P,planning/PLAYTEST.csv

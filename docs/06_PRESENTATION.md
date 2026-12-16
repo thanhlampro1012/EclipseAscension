@@ -5,7 +5,9 @@ Nguyên tắc đọc hình từ ưu tiên cao xuống thấp là đòn sắp ch�
 ## Hiện trạng và đích
 
 - Prototype có sky shader thủ tục, hai đèn định hướng, đèn điểm ở thân, glow, bụi GPU, vòng mesh, 20 cụm FX tái dùng và dải kiếm theo 7 mẫu vị trí. Chưa có hậu kỳ riêng từng vùng, animation rig hoặc âm nhạc. F1 tắt chuyển động máy Q, rung, vệt, glow, bụi và giảm mảnh. F2 điều khiển rung. F4 hạ render scale 3D xuống 78%, bỏ bóng chính, glow, bụi và giảm FX. Chưa có chứng nhận an toàn nhạy sáng.
-- Trong S, hiển thị vùng báo bằng mesh sát nền có depth bias nhỏ và mask sàn. Một decal cho vết nóng khi cần, tự tắt trong 0,5 giây. Kéo trail theo socket thật, reset sau teleport. Tắt particle trang trí trước khi giảm dấu hiệu nguy hiểm. Ưu tiên GPUParticles3D cho số lượng lớn, mesh instancing cho mảnh có silhouette.
+- [P03a](../planning/reports/P03a-0.1.1.md) vẽ một đường viền capsule hoặc đĩa trên mesh sát nền, cắt tại mép sân. Viền theo vị trí chân và bán kính người chơi. Thanh trên HUD đếm nhịp. Chữ báo ngoài tầm theo vị trí hiện tại và phân biệt sóng sát đất với đòn có thể trúng trên không. Cả F1 và F4 đều giữ các dấu hiệu này.
+- [A01c](../planning/reports/A01c-0.1.1.md) dùng cung xanh cho chém, dấu thoi vàng khi đoạt ấn và tia đỏ khi mất máu. Dấu Dư Ảnh hiện trước giáp boss. Nét chéo chỉ đòn trảm, ba nét dọc chỉ Thiên thạch và nét giao nhau chỉ phá thế. Vệt lấy đà của người chơi tắt khi chạm. Đòn lao có vệt dọc theo đoạn đã khóa. Cung Song trảm tắt trước lúc báo Hồi kiếm. F1 và F4 giữ hình chính, bỏ quầng và giảm từ tám mảnh xuống ba mảnh mỗi cụm.
+- Trong S, kiểm depth bias của mesh báo và mask sàn trên đấu trường hoàn chỉnh. Một decal cho vết nóng khi cần, tự tắt trong 0,5 giây. Kéo trail theo socket thật, reset sau teleport. Tắt particle trang trí trước khi giảm dấu hiệu nguy hiểm. Ưu tiên GPUParticles3D cho số lượng lớn, mesh instancing cho mảnh có silhouette.
 - Phản chuẩn cần âm kim loại ngắn, nêm sáng xuất phát từ điểm tiếp xúc và một tia chạy về ô ấn. Không chớp toàn màn. Trên bản giảm FX, thay tia bằng đổi hình dạng ô ấn. Không phủ mờ vũ khí boss khi dấu hiệu kế tiếp xuất hiện.
 
 ## Storyboard Q · Tận nhật
@@ -18,7 +20,7 @@ Nguyên tắc đọc hình từ ưu tiên cao xuống thấp là đòn sắp ch�
 | 19–35 | Mảnh đồng tan dọc đường, trả nhạc, giữ tín hiệu đòn tới đọc được |
 | 36–52 | Trả FOV và góc, cho buffer lệnh kế. Nếu tắt cinematic, giữ thời lượng gameplay như cũ |
 
-Hiện Q dùng cung camera, FOV, vòng, mảnh, âm đơn và miễn trúng. Chất lượng đích cần dàn dựng và ghi hình thực. Không khóa camera dài khi boss có thể đánh. Nếu người chơi tắt hiệu ứng mà đòn khó đọc hơn, coi là lỗi gameplay.
+Hiện Q dùng cung camera, FOV, âm đơn và miễn trúng. Ở tick 18, vành nhật thực dựng đứng sau thân boss, có 12 tia, hai nửa xanh và vàng cùng một nét cắt chéo. Giữ khoảng trống ở tâm để thấy dáng lấy đà của boss. Chất lượng đích cần dàn dựng và ghi hình thực. Không khóa camera dài khi boss có thể đánh. Nếu người chơi tắt hiệu ứng mà đòn khó đọc hơn, coi là lỗi gameplay.
 
 ## Âm thanh
 

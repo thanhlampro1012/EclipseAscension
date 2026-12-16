@@ -54,6 +54,7 @@ func settings():
 	stage.air.glow_enabled = not f.reduced and not f.low
 	stage.dust.emitting = not f.reduced and not f.low
 	sound.enabled = f.sound
+	get_viewport().msaa_3d = Viewport.MSAA_DISABLED if f.low else Viewport.MSAA_4X
 	get_viewport().scaling_3d_scale = 0.78 if f.low else 1.0
 
 func change(s:String):
@@ -75,6 +76,7 @@ func launch(training:bool, pattern_seed:int = randi()):
 	duel.assist = profile.fields.assist
 	duel.training = training
 	hud.timer = 0
+	hud.empty_echo_until = 0
 	fx.clear_fx()
 	hero.trail.history.clear()
 	knight.trail.history.clear()
@@ -189,7 +191,10 @@ func drive():
 	var view := stick(JOY_AXIS_RIGHT_X)*0.054
 	if duel.locked: view.x = 0
 	cam.rotate_view(view)
+	if duel.training and press=="echo" and duel.echoes.is_empty():
+		hud.empty_echo_until = duel.ticks+90
 	duel.step(cam.relative(axes.x,axes.y),press,held_keys.get(KEY_F,false) or held_guard)
+	if not duel.echoes.is_empty() or duel.action=="echo": hud.empty_echo_until = 0
 	press = ""
 	var echo := ""
 	var healing := ""
@@ -216,7 +221,7 @@ func drive():
 		finish_delay = 0.85
 
 func refresh(dt:float,snap:=false):
-	stage.animate(time,duel.phase)
+	stage.animate(time,duel)
 	hero.pose(duel,time)
 	knight.pose(duel,time)
 	cam.follow(duel,dt,mode=="title",snap)

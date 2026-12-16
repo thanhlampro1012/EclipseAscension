@@ -8,6 +8,7 @@ const RED = Color("ff9573")
 var host
 var note := ""
 var timer := 0.0
+var empty_echo_until := 0
 var font := ThemeDB.fallback_font
 var pad_hints := false:
 	set(value):
@@ -41,6 +42,11 @@ func echo_key(d) -> String:
 	if d.echoes.is_empty() or d.state=="shift" or d.action!="idle" or d.outcome!="": return ""
 	return "RB" if pad_hints else "E"
 
+func empty_echo_label(d) -> String:
+	if d.training and d.ticks<empty_echo_until:
+		return "Chưa có ấn để dùng "+("RB" if pad_hints else "E")
+	return "Chưa có ấn"
+
 func echo_tip(d) -> String:
 	if d.outcome!="": return ""
 	if d.state=="shift": return "Chờ chuyển pha xong để trả ấn." if d.training and not d.echoes.is_empty() else ""
@@ -51,7 +57,12 @@ func echo_tip(d) -> String:
 	if not d.training: return ""
 	if d.action=="echo": return "Đang trả ấn  •  "+d.Knight.MOVES[d.held_echo].title
 	if d.echoes.is_empty():
-		if d.state=="wind" and d.move=="ring": return "Nhảy qua sóng vàng để đoạt ấn."
+		if d.state=="wind":
+			if not d.caught(): return "Đang ở ngoài vùng trúng đòn."
+			if d.move=="ring":
+				if d.hero.y>0: return "Ở trên cao khi sóng tới để đoạt ấn."
+				return ("A" if pad_hints else "Space")+"   Nhảy khi thanh đầy một nửa."
+			return ("LB" if pad_hints else "F")+" khi thanh gần đầy để đoạt ấn."
 		return "Phản hoặc né đúng lúc để đoạt ấn."
 	if d.parry_open and d.action=="idle" and d.left>=d.ATTACKS.echo[0]: return "Trả ấn ngay để gây thêm 16 sát thương."
 	match d.Knight.MOVES[d.echoes.back()].kind:
@@ -71,7 +82,7 @@ func echo_panel(d):
 			diamond(x,623,5,CYAN)
 		else: diamond(x,623,7,CYAN if i<d.echoes.size() else Color("56647a"))
 	if d.echoes.is_empty():
-		label(894,657,"Chưa có ấn",17,WHITE)
+		label(894,657,empty_echo_label(d),17,WHITE)
 	else:
 		label(894,657,d.Knight.MOVES[d.echoes.back()].title,18,CYAN)
 		if key!="":
@@ -165,10 +176,16 @@ func _draw():
 		meter(326,60,628,10,float(d.bhp)/d.MAX_BOSS,Color("d25a50"))
 		meter(326,78,628,3,d.stagger/100.0,GOLD)
 		if d.state=="wind" and d.outcome=="":
-			var msg:String = d.Knight.MOVES[d.move].title+"    /    "+("NHẢY HOẶC NÉ" if d.move=="ring" else "PHẢN HOẶC NÉ")
-			draw_rect(Rect2(432,108,416,51),INK)
-			label(640,137,msg,21,GOLD if d.move=="ring" else RED,true)
-			meter(526,148,228,4,1.0-float(d.left)/d.duration,GOLD)
+			var hint := "PHẢN HOẶC NÉ"
+			if not d.caught(): hint = "NGOÀI TẦM"
+			elif d.move=="ring": hint = "SÓNG SÁT ĐẤT" if d.hero.y>0 else "NHẢY HOẶC NÉ"
+			elif d.hero.y>0: hint = "CÓ THỂ TRÚNG TRÊN KHÔNG"
+			var msg:String = d.Knight.MOVES[d.move].title+"    /    "+hint
+			var width := maxf(416,font.get_string_size(msg,HORIZONTAL_ALIGNMENT_LEFT,-1,21).x+32)
+			var color := GOLD if d.move=="ring" else RED
+			draw_rect(Rect2(640-width*0.5,108,width,51),INK)
+			label(640,137,msg,21,color,true)
+			meter(526,148,228,4,1.0-float(d.left)/d.duration,color)
 		elif d.state=="break": label(640,132,"VỠ GIÁP   ×1.4",19,GOLD,true)
 		elif d.state=="shift": label(640,132,"NHẬT THỰC    /    Miễn sát thương",18,GOLD,true)
 		if d.locked and not host.cam.is_position_behind(d.boss+Vector3.UP*2):

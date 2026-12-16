@@ -599,6 +599,232 @@ func interruptions(a):
 	stick_motion(JOY_AXIS_LEFT_Y,0)
 	stick_motion(JOY_AXIS_RIGHT_Y,0)
 
+func knight_signals(a):
+	a.launch(true)
+	var d = a.duel
+	var knight = a.knight
+	d.phase = 2
+	d.begin("shift",88)
+	var opened := 0.0
+	var gradual := true
+	for tick in 88:
+		knight.pose(d,0)
+		var span:float = knight.wings.scale.x if knight.wings.visible else 0.0
+		gradual = gradual and span>=opened and span-opened<0.08
+		opened = span
+		d.advance_knight()
+	check(gradual and opened>0.99,"phase two unfolds the wings without popping into view")
+	var clear := true
+	var distinct := true
+	var continuous := true
+	for reduced in [false,true]:
+		knight.reduced = reduced
+		var tips := []
+		for id in d.Knight.MOVES:
+			a.launch(true)
+			d = a.duel
+			d.phase = 2
+			d.boss = Vector3.FORWARD*7.5
+			d.hero = -d.boss
+			d.telegraph(id)
+			var previous := Vector3.ZERO
+			for tick in d.duration+1:
+				knight.pose(d,0)
+				var tip:Vector3 = knight.sword.to_global(Vector3.UP*1.92)-d.boss
+				clear = clear and tip.is_finite() and tip.y>0.05
+				if tick>0: continuous = continuous and tip.distance_to(previous)<2.0
+				previous = tip
+				if d.state!="wind":
+					if id=="lance":
+						var reset:bool = knight.trail.history.is_empty() and knight.trail.strip.get_surface_count()==0
+						check(d.freeze>0 and reset,"lunge clears the previous ribbon even during hit stop, reduced="+str(reduced))
+					break
+				if tick==roundi(d.duration*0.7):
+					for other in tips:
+						distinct = distinct and Vector2(tip.x,tip.y).distance_to(other)>0.6
+					tips.append(Vector2(tip.x,tip.y))
+				d.step()
+		distinct = distinct and tips.size()==d.Knight.MOVES.size()
+	check(distinct,"all six windups show different frontal blade positions even without trails")
+	check(clear,"the blade tip stays above the floor throughout each windup")
+	check(continuous,"windups flow into contact without sudden jumps in blade position")
+	a.settings()
+	a.launch(true)
+	check(not knight.wings.visible and knight.trail.history.is_empty(),"rematch clears wings and the previous windup")
+
+func warning_area(a):
+	var single := true
+	var aligned := true
+	var clears := true
+	for i in 8:
+		var dir := Vector3.BACK.rotated(Vector3.UP,i*PI/4)
+		for id in Duel.Knight.MOVES:
+			var d := Duel.new()
+			d.boss = -dir*2.5
+			d.hero = dir*2.5
+			d.telegraph(id)
+			d.left = 1
+			a.fx.warn(d)
+			var count := 0
+			for node in a.fx.get_children():
+				if not node is MeshInstance3D or not node.visible: continue
+				count += 1
+				var r:float = d.width+d.HERO_RADIUS
+				for p in [d.origin-dir*r,d.end+dir*r,(d.end+d.origin)*0.5+dir.cross(Vector3.UP)*r]:
+					var local:Vector3 = node.to_local(p)
+					if absf(local.x)>0.5 or absf(local.z)>0.5: aligned = false
+			single = single and count==1
+			d.step()
+			a.fx.warn(d)
+			for node in a.fx.get_children():
+				if node is MeshInstance3D and node.visible: clears = false
+	check(single and aligned,"one floor warning covers both caps and the side at the last windup tick in eight directions")
+	check(clears,"floor warning clears on the contact tick for all six moves")
+
+func impact_cues(a):
+	var aligned := true
+	var clean := true
+	var distinct := true
+	for low_fx in [false,true]:
+		a.fx.reduced = low_fx
+		for angle in 8:
+			a.launch(true)
+			var d = a.duel
+			d.hero = Vector3.BACK.rotated(Vector3.UP,angle*PI/4)*7.5
+			d.boss = -d.hero
+			d.telegraph("lance")
+			d.left = 1
+			d.step()
+			var strike = a.fx.pool[a.fx.cursor]
+			a.fx.burst(d.events[0],d)
+			a.fx.update_fx(0.05)
+			for point in [d.origin,d.end]:
+				var p:Vector3 = strike.ring.to_local(point+Vector3.UP*strike.root.position.y)
+				aligned = aligned and absf(p.x)<0.01 and absf(absf(p.z)-0.5)<0.001
+			var hurt = a.fx.pool[a.fx.cursor]
+			a.fx.burst(d.events[1],d)
+			d.telegraph("return")
+			a.fx.warn(d)
+			a.fx.update_fx(0.10)
+			clean = clean and a.fx.warning.visible and not strike.root.visible
+			var parry = a.fx.pool[a.fx.cursor]
+			d.effect("parry",d.hero)
+			a.fx.burst(d.events.back(),d)
+			distinct = distinct and parry.ring.visible and not hurt.ring.visible and parry.root.position.y>hurt.root.position.y
+			a.fx.update_fx(1.0)
+			for effect in a.fx.pool: clean = clean and not effect.root.visible
+			clean = clean and a.fx.warning.visible
+	check(aligned,"lunge impact reaches both locked endpoints in eight directions")
+	check(clean,"strike clears within the nine-tick link and never erases the next warning")
+	check(distinct,"parry seal appears above the damage flash in both FX modes")
+	var slopes := []
+	for swing in ["light1","light2"]:
+		a.launch(true)
+		var arc = a.fx.pool[a.fx.cursor]
+		a.duel.start(swing)
+		a.duel.resolve_attack()
+		a.fx.burst(a.duel.events.front(),a.duel)
+		slopes.append(arc.ring.global_basis.x.normalized().y)
+	check(slopes[0]*slopes[1]<-0.05,"consecutive cuts slope in opposite directions across the target")
+	var f = a.profile.fields
+	var original := [f.reduced,f.low]
+	f.reduced = false
+	f.low = false
+	a.settings()
+	var attached := true
+	for action in ["air1","totality"]:
+		a.launch(true)
+		var d = a.duel
+		d.boss = Vector3.ZERO
+		d.hero = Vector3(0,1.5 if action=="air1" else 0,1.6)
+		d.start(action)
+		for age in range(1,d.ATTACKS[action][0]):
+			d.age = age
+			a.hero.pose(d,0)
+		attached = attached and a.hero.trail.strip.get_surface_count()>0
+		d.step()
+		a.hero.pose(d,0)
+		attached = attached and d.freeze>0 and a.hero.trail.strip.get_surface_count()==0
+	check(attached,"air and totality windup ribbons do not hang in space during hit stop")
+	a.launch(true)
+	a.duel.telegraph("lance")
+	a.duel.left = 13
+	a.handle(KEY_K)
+	for tick in 12: a._physics_process(1.0/60)
+	var winding:bool = a.hero.trail.strip.get_surface_count()>0
+	a._physics_process(1.0/60)
+	check(winding and a.duel.action=="hurt" and a.duel.freeze>0 and a.hero.trail.strip.get_surface_count()==0,"an interrupted heavy loses its ribbon on the first frozen tick")
+	a.launch(true)
+	a.duel.hero = Vector3.BACK*2.05
+	a.duel.boss = -a.duel.hero
+	a.duel.telegraph("lance")
+	a.duel.energy = 100
+	a.refresh(0,true)
+	var eclipse = a.fx.pool[a.fx.cursor]
+	a.handle(KEY_Q)
+	for tick in 22: a._physics_process(1.0/60)
+	# The outer rim reaches 70% of the plane radius. Keep it above the far cap.
+	var rim:Vector3 = eclipse.root.position-Vector3.UP*eclipse.ring.scale.x*0.35
+	var cap:Vector3 = a.duel.origin-a.duel.face*(a.duel.width+a.duel.HERO_RADIUS)
+	var clearance:float = a.cam.unproject_position(cap).y-a.cam.unproject_position(rim).y
+	check(eclipse.id=="totality" and a.fx.warning.visible and clearance>0.008*a.get_viewport().get_visible_rect().size.y,"the full eclipse rim clears the far edge of the lunge warning during hit stop")
+	a.launch(true)
+	a.duel.telegraph("lance")
+	a.duel.echoes.append("cleave")
+	a.handle(KEY_E)
+	var seal = a.fx.pool[a.fx.cursor]
+	for tick in 6: a._physics_process(1.0/60)
+	var sparks := 0
+	for bit in seal.bits: sparks += int(bit.visible)
+	check(a.duel.freeze>0 and seal.id=="echo" and sparks==8 and a.hero.trail.strip.get_surface_count()==0,"seal contact clears the casting arc on the first frozen tick")
+	a.change("pause")
+	var life:float = seal.life
+	f.reduced = true
+	a.settings()
+	var kept := 0
+	for bit in seal.bits: kept += int(bit.visible)
+	check(kept==3 and seal.life==life and seal.root.visible and a.fx.warning.visible,"reducing FX while paused thins live sparks without advancing the seal or losing the warning")
+	f.reduced = original[0]
+	f.low = original[1]
+	a.settings()
+	a.launch(true)
+	check(not seal.root.visible and not a.fx.warning.visible,"rematch clears frozen seal and floor cue")
+
+func empty_echo(a):
+	for pad_mode in [false,true]:
+		a.launch(true)
+		var d = a.duel
+		d.begin("recover",120)
+		if pad_mode: d.start("light2")
+		var key := "RB" if pad_mode else "E"
+		var pad := InputEventJoypadButton.new()
+		pad.device = 2
+		pad.button_index = JOY_BUTTON_RIGHT_SHOULDER
+		pad.pressed = true
+		if pad_mode: a._input(pad)
+		else: a.handle(KEY_E)
+		a.drive()
+		var hud = a.hud
+		var reason := "Chưa có ấn để dùng "+key
+		var explained:bool = hud.empty_echo_label(d)==reason and hud.echo_key(d)==""
+		a.handle(KEY_ESCAPE)
+		for i in 90: a._physics_process(1.0/60)
+		a.handle(KEY_ESCAPE)
+		for i in 20: a.drive()
+		check(explained and hud.empty_echo_label(d)==reason and d.queued=="" and d.echoes.is_empty(),"empty echo explains its cost through pause and past buffer expiry, pad="+str(pad_mode))
+		movement_key(true)
+		movement_key(false)
+		check(hud.empty_echo_label(d).ends_with(" E"),"empty echo notice follows the current device, pad="+str(pad_mode))
+		for i in 80: a.drive()
+		check(hud.empty_echo_label(d)=="Chưa có ấn","empty echo feedback expires, pad="+str(pad_mode))
+	a.launch(true)
+	a.duel.telegraph("lance")
+	a.handle(KEY_E)
+	a.drive()
+	check(a.hud.empty_echo_label(a.duel).ends_with(" E") and a.hud.echo_tip(a.duel).contains("gần đầy"),"empty echo notice and parry timing are visible together")
+	a.handle(KEY_R)
+	check(a.hud.empty_echo_label(a.duel)=="Chưa có ấn","new match clears empty echo feedback")
+
 func echo_hud(a):
 	a.launch(true)
 	movement_key(true)
@@ -606,8 +832,28 @@ func echo_hud(a):
 	var d = a.duel
 	var hud = a.hud
 	check(hud.echo_key(d)=="" and hud.echo_tip(d).contains("đoạt ấn"),"training starts with how to earn a seal")
+	d.hero = Vector3.BACK*2
+	d.boss = Vector3.ZERO
+	for pad_mode in [false,true]:
+		hud.pad_hints = pad_mode
+		var guard_key := "LB" if pad_mode else "F"
+		var jump_key := "A" if pad_mode else "Space"
+		d.telegraph("lance")
+		var tip:String = hud.echo_tip(d)
+		check(tip.begins_with(guard_key+" ") and tip.contains("gần đầy"),"training names the parry key and timing, pad="+str(pad_mode))
+		d.telegraph("ring")
+		tip = hud.echo_tip(d)
+		check(tip.begins_with(jump_key+" ") and tip.contains("một nửa"),"training names the wave jump key and timing, pad="+str(pad_mode))
+	hud.pad_hints = false
 	d.telegraph("ring")
 	check(hud.echo_tip(d).contains("Nhảy"),"training explains the wave instead of a parry")
+	d.hero.y = 1.45
+	check(not hud.echo_tip(d).contains("Nhảy") and hud.echo_tip(d).contains("sóng"),"training avoids asking for another jump in midair")
+	d.hero.y = 0
+	d.hero.z = 8
+	check(not hud.echo_tip(d).contains("Nhảy") and hud.echo_tip(d).contains("ngoài"),"training avoids promising a wave seal outside its radius")
+	d.telegraph("cleave")
+	check(hud.echo_tip(d).contains("ngoài"),"training avoids promising a parry seal outside the locked attack")
 	d.state="recover"
 	d.left=90
 	d.echoes.append_array(["twin","fall","ring"])
@@ -709,6 +955,10 @@ func integration():
 	check(a.mode=="result" and a.duel.outcome=="lost","scene to results")
 	a.handle(KEY_M)
 	check(a.mode=="title","return to title")
+	knight_signals(a)
+	warning_area(a)
+	impact_cues(a)
+	empty_echo(a)
 	echo_hud(a)
 	interruptions(a)
 	a.launch(true)

@@ -1,8 +1,37 @@
 # Báo cáo kiểm tra bản nguồn 0.1.1
 
+## Windows · 16/12/2026 · P HOLD
+
+### Ứng viên A01c · `4ab69d5b1e61`
+
+GPT-6.3 Astra tự kiểm [A01c](reports/A01c-0.1.1.md) trên nền A01b. Mã game đầy đủ `4ab69d5b1e61e51bf90d15f3511eee404492843161046f6337a64d4020a43df2`. Bản sao trong `%LOCALAPPDATA%/EclipseAscension/review/A01c-37d23c49c7a4/verified/release/` khớp 49 file. SHA-256 của `verified/release.sha256` là `aaa5af8bde4378f97b902dcdd7cda1081019e7739b01d8efa235c821b36aa836`.
+
+- `python tools/check.py` đạt **189/189**, stress 60.000 tick và bench smoke. `python tools/playtest.py --smoke` đạt với input giả lập, `pads=0`.
+- `contact.gd` đạt **6.144/6.144**, `probe.gd` đạt **9.780/9.780** điểm biên; `interior=0`, `offstage=0`. `transitions.gd` đạt **33/33**. Hash contact và mask khớp P03a.
+- Đã chụp 150 cặp ảnh 1280×720 và 33 cặp ảnh 1920×1080 ở ba preset, cùng trace CSV từng tick. Trong 144 mẫu chồng FX có 96 mẫu Tận nhật ở tick 22, 27, 34 và 42. Tỷ lệ pixel viền báo rơi khỏi ngưỡng màu khi dùng Q giảm từ 4,14% xuống 0,064%. Clip tự kiểm có 734 frame ở 60 FPS.
+- Đo chồng FX: đỉnh draw 594 ở thường, 591 ở giảm FX và 222 ở preset thấp. Đây là mẫu đo cục bộ, chưa phải benchmark chính thức T11.
+
+**P HOLD, P01 blocked.** A01c đạt tự kiểm đồ họa; còn chờ T01–T06 trực tiếp, tay cầm vật lý, cảm giác camera, âm thanh và người chơi thật.
+
 ## Windows · 15/12/2026 · P HOLD
 
-### Ứng viên cuối · `6eb351713f83`
+### Ứng viên A01b · `37d23c49c7a4`
+
+GPT-6.3 Astra tự kiểm [Đài Tàn Nhật và dáng báo đòn](reports/A01b-0.1.1.md) trên nền P03a. `python tools/check.py` đạt 179/179, stress 60.000 tick và bench smoke. `python tools/playtest.py --smoke` đạt. Khớp bản sao 47 file, mã game `37d23c49c7a4fdaea13d59fa78777365ae7611573d61692faebf96bbe169c582`.
+
+Đã so 144 cặp ảnh ở ba preset, kiểm 11.568 mẫu chuyển động, đo 432 tư thế nhảy chém và kiểm lại 6.144 ca contact cùng 9.780 điểm biên. Cảnh stress pha II đạt đỉnh 610 draw. Clip dựng, ảnh 720p và 1080p trong `%LOCALAPPDATA%/EclipseAscension/review/A01b-40d962bf3670/`. Còn che một phần mũ ở nhát hai.
+
+### Ứng viên P03a · `40d962bf3670`
+
+GPT-6.3 Astra tự kiểm [P03a](reports/P03a-0.1.1.md) trên nền `4ecb2c6`. Mã game `40d962bf3670da79b49642b6c769cb446ef82c184eb0d0eb189aef64a1432e7a`. Thư mục `%LOCALAPPDATA%/EclipseAscension/review/P03a-4ecb2c6/` chứa bản sao và log. SHA-256 của `release.sha256` là `c4b679c7c6bd0f6102139f8288ced93edf34297643336e7885925bfd4eee2b7a`. Khớp 45 file sau kiểm.
+
+- `python tools/check.py` đạt **172/172**, stress 60.000 tick và bench smoke. Trận kịch bản thắng sau 4.574 tick, còn 100 HP, 18 lần phản và 24 lần trả ấn. `python tools/playtest.py --smoke` đạt trong `../P01-smoke-20261215-224123-798978/game.log` với input giả lập.
+- T02 đối chiếu 6.144 mẫu biên và độ cao, hai bản có `contact.csv` trùng hash. Hình báo đủ 9.780 điểm biên ở ba cấu hình. Không còn pixel sáng thừa theo ngưỡng trong `after/mask.csv`.
+- T04 và T05 kiểm 33 ca chuyển trạng thái, gồm J → E khi nút sáng cho sáu chiêu ở cả hai chế độ. Lượt [P01](reports/P01-0.1.1.md) trên bản trước ghi hai lần E lúc kho trống. Ứng viên mới có lời nhắc theo vị trí, thời điểm và thiết bị.
+
+**P HOLD, P01 blocked.** Chờ T01–T06 và tay cầm thật trên bản mới. P03 chờ đối chiếu vệt với contact sau P01. P04 chờ ba người chơi thử. Chưa đo trung vị thời gian thắng đầu của người chơi.
+
+### Ứng viên P04a, A01 và P02 · `6eb351713f83`
 
 Mã game đầy đủ `6eb351713f83a3439125219dcfda41e85915ead1a51e4f1ba22ce4d87f8069cc`. Bản sao `release/` trong `%LOCALAPPDATA%/EclipseAscension/review/P04-a6ec626/` khớp 45 file nguồn tại thời điểm kiểm `47cb9b1`. SHA-256 của `release.sha256` là `02a156ae96f35304d8918e98193934dd7153e17925702d85c34940d355550ada`.
 
@@ -11,8 +40,6 @@ Mã game đầy đủ `6eb351713f83a3439125219dcfda41e85915ead1a51e4f1ba22ce4d87
 - [P01](reports/P01-0.1.1.md) ghi nhận một lượt luyện tập với phím và chuột dừng ở tick 2.533. Sau đó đã bổ sung hai mốc bấm và bắt đầu trả ấn cho `tools/playtest.gd`, cập nhật phiếu và smoke trong `tools/playtest.py`. Tự kiểm trong `../P01-echo-47cb9b1/` đạt 10 ca, khớp 97 dòng log gốc và đạt 155/155. Smoke mới đạt trong `../P01-smoke-20261215-213154-267664/game.log` bằng input giả lập.
 - P04a chạy 13 chiến thuật × 2 chế độ × 20 seed trên bản cuối. CSV trận là `release-duels.csv`, SHA-256 `e1601718970026dd6ef7aedf5eeb2e9bed395ecc77b18230a3804159823a8139`. Kết quả lặp lại trùng `reward.csv` và `replay.csv`. K, J và J + né có **0/120** chiến thắng trước 5.400 tick. Chi tiết ở [P04a](reports/P04-0.1.1.md).
 - [P02](reports/P02-0.1.1.md) đạt 960 ca camera. Khi nhảy chém ở 1,60 m, phần thân và vai nhìn thấy tăng ở 432/432 cặp tư thế. Kết quả đo riêng mũ cũng tăng ở 432/432 cặp. [A01](reports/A01-0.1.1.md) kiểm nhãn trả ấn cùng lúc boss báo đòn và 12 cặp ảnh bật/tắt HUD ở 720p.
-
-**P vẫn HOLD. P01 vẫn blocked** cho tới khi có lượt T01–T06 và tay cầm thật. Chưa có phản hồi ba người chơi, đối chiếu contact P03 hoặc trung vị thắng đầu của người thật. Không dùng smoke hoặc mô phỏng làm bằng chứng trải nghiệm.
 
 ### Các ứng viên trước
 

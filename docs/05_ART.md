@@ -8,10 +8,10 @@ Vòm thiên văn đổ nát trên biển mây. Đồng bị oxy hóa, sứ chàm
 |---|---|---|
 | Người chơi | #254163, #DBE4EA, #3DECFF | Tà áo gom vào tâm, viền ngà sáng rõ trên sàn |
 | Kỵ sĩ | #362941, #971739, #FF4E28 | Vai rộng, kiếm dài, gai hướng ra ngoài |
-| Nguy hiểm | #FF562D, #FFB332 | Đường ray và tâm co cho chiêu phản được. Vòng thấp kèm chữ NHẢY cho sóng |
+| Nguy hiểm | #FF562D, #FFB332 | Một viền đỏ cho chiêu phản được, viền hổ phách cho sóng. Thanh trên HUD báo thời điểm |
 | Đấu trường | #232B43, #A87C50 | Vạch mảnh ít tương phản, tách khỏi sáng của vùng đánh |
 
-Hiện mesh low-poly được tạo bằng GDScript, giáp chia khớp, shader trời nhật thực. Bản S cần rig, chuyển động có trọng lượng, tóc và vải thứ cấp giới hạn, vật liệu có chủ đích. Dựng bảng turntable 8 góc, ảnh đen trắng, 3 khoảng cách 2/5/12 m tại hai pha. Một chi tiết nhỏ biến mất ở 720p nên gộp vào texture hoặc bỏ.
+[A01b](../planning/reports/A01b-0.1.1.md) dùng mesh low-poly tạo bằng GDScript. Sàn đá chàm có mặt số đồng và bóng tiếp xúc. Nhật thực nằm trong khoảng trống giữa các trụ ở góc mở trận. Mặt nạ, giáp vai, áo năm tà và cánh pha II có màu viền riêng. Sáu dáng báo đòn dùng góc thân, tay và lưỡi kiếm, kể cả khi tắt vệt. Bản S cần rig, chuyển động có trọng lượng, tóc và vải thứ cấp giới hạn. Kiểm lại bảng 8 góc, ảnh xám và 3 khoảng cách 2/5/12 m tại hai pha. Một chi tiết nhỏ biến mất ở 720p nên gộp vào texture hoặc bỏ.
 
 ## Pipeline
 

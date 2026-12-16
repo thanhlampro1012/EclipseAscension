@@ -7,7 +7,10 @@ Trạng thái hợp lệ gồm NOT RUN, FAIL, PASS, HOLD. Thiếu bằng chứng
 - [x] [Tự kiểm Q01](reports/Q01-0.1.1.md) ngày 15/12/2026 đạt 140/140 trên `e3eebcc9f821`. Gồm thắng và thua bằng kịch bản, hai pha, các chiêu, file backup, gợi ý Dư Ảnh, sát thương thực, giữ mạng và đổi tay cầm giả lập. So 60.000 tick với [A01](reports/A01-0.1.1.md) `317138e69eec` cho cùng chuỗi trạng thái đã ghi.
 - [x] [Editor Windows](reports/P01-0.1.1.md) mở bản sao sạch và main scene chạy có hình trên một máy Windows 11 x64 với RTX 4050 Laptop.
 - [x] [Tự kiểm camera P02](reports/P02-0.1.1.md) trên `6eb351713f83` đạt 960 ca camera mở rộng. Khi nhảy chém ở 1,60 m, tỷ lệ nhìn thấy thân và vai tăng ở cả 432 tư thế, mũ cũng tăng ở cả 432 tư thế. Còn chờ đánh giá góc vai trong T06 trực tiếp.
-- [ ] Người điều khiển hoàn thành T01–T06 bằng bàn phím/chuột và thử tay cầm. Không softlock hoặc camera mất mục tiêu kéo dài sau dash. [P01](reports/P01-0.1.1.md) có log luyện tập phím và chuột trên `6eb351713f83`. Còn thiếu đánh giá theo từng ca và tay cầm thật.
+- [x] [Tự kiểm vùng báo và hướng dẫn P03a](reports/P03a-0.1.1.md) trên `40d962bf3670` đạt 6.144 ca contact, 9.780 điểm biên và 33 ca chuyển trạng thái. Chờ P03 đối chiếu vệt chiêu với contact khi chơi.
+- [x] [Tự kiểm đồ họa A01b](reports/A01b-0.1.1.md) trên `37d23c49c7a4` có sáu dáng báo đòn. Đã so 144 cặp ảnh, đo che khuất ở 432 tư thế và đo GPU cùng cảnh. Còn chờ đánh giá của Lâm.
+- [x] [Tự kiểm VFX A01c](reports/A01c-0.1.1.md) trên `4ab69d5b1e61` đạt 189/189, 6.144 ca contact, 9.780 điểm biên, 150 ảnh 720p, 33 ảnh 1080p và 33 ca chuyển trạng thái. Đã phân biệt chém, phản, ba loại Dư Ảnh và Tận nhật ở ba preset. Còn chờ đánh giá của Lâm.
+- [ ] Người điều khiển hoàn thành T01–T06 bằng bàn phím/chuột và thử tay cầm. Không softlock hoặc camera mất mục tiêu kéo dài sau dash. [P01](reports/P01-0.1.1.md) có hai log luyện tập phím và chuột trên `6eb351713f83`. Còn thiếu đánh giá theo từng ca và tay cầm thật trên ứng viên mới.
 - [ ] Ba người chơi thử có thể dùng cả né và phản. Ít nhất hai người tự thực hiện được một lần đoạt rồi trả ấn. Ghi rõ thời lượng, phím và bối rối. Chốt prototype sau phản hồi trực tiếp.
 
 ## S · HOLD, bắt buộc trước mở rộng
