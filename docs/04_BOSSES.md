@@ -15,7 +15,9 @@ Kỵ sĩ mang một vành đồng ghim vào gáy. Lần đầu chỉ có một v
 
 Bắt đầu với 1.150 HP. Tiếp cận 50 tick lần đầu, sau đó 25 ở pha I hoặc 15 ở pha II. Còn tối đa 575 HP, chuyển pha 88 tick. Ở cự ly tối đa 5 m, pha I mở bằng Trảm nguyệt, pha II mở bằng Song trảm. Mỗi vòng rút lần lượt các chiêu theo seed của trận, mỗi chiêu một lần. Pha I có Trảm nguyệt, Xuyên nhật, Thiên thạch và Vỡ vành nhật. Pha II thêm Song trảm. Hồi kiếm chỉ là nhát nối. Khi giữ khoảng cách trên 5 m, boss luân phiên Xuyên nhật và Thiên thạch. Mỗi lần đổi cự ly có thể làm thay đổi bộ chiêu thực tế trong vòng.
 
-Không đổi tâm sau tín hiệu. Phản thành công khiến boss sơ hở 67 tick, trả ấn lúc này được cộng sát thương. Hết gián đoạn quay lại tiếp cận. Hiện cú lao đặt boss tại đích ở contact. Chuyển sang dash animation có sweep và vệt nối là ưu tiên trước khi coi là hoàn chỉnh.
+Không đổi tâm sau tín hiệu. Phản thành công khiến boss sơ hở 67 tick, trả ấn lúc này được cộng sát thương. Hết gián đoạn quay lại tiếp cận.
+
+[Xuyên nhật](adr/002_SIMULATION.md) lao trong tám tick cuối, từ 43 đến 50 hoặc 55 đến 62 khi bật trợ lực. Vùng báo giữ nguyên từ điểm xuất phát đến hết tầm đâm. Đòn chỉ xét trúng một lần khi đến đích, kể cả khi kỵ sĩ đã đi qua vị trí người chơi. Chuyển pha, phá thế hoặc hạ boss trước lúc chạm sẽ hủy phần lao còn lại.
 
 ## Dàn dựng đích cho S
 
@@ -28,8 +30,34 @@ Không đổi tâm sau tín hiệu. Phản thành công khiến boss sơ hở 67
 | Hồi kiếm | Cánh gập ngược báo đổi hướng, còn thời gian reposition | Lần thứ hai đánh ngay không có dấu mới |
 | Kết liễu | Màu bầu trời đổi, boss hạ gối, cho rematch nhanh | FX che kết quả hoặc buộc xem lại quá lâu |
 
-## Sau cổng S
+## Trận 02 · Lò Thiên Thạch
 
-- **02 · Inferno Dragon**. Lò thiên thạch có 6 múi. Đổ dung nham theo quạt giới hạn hai múi đồng thời. Lao dọc đài, đáp cánh tạo sóng thấp, hít vào báo nón lửa. Pha II đảo hướng gió thể hiện bằng tro. Trả ấn lửa tạo lối nguội. Giữ ít nhất một đường thoát rộng 2 m mà nhân vật cơ bản chạy tới kịp. Khóa vào ngực khi bay và chân khi đáp, đổi điểm theo blend. Thưởng Song Nhận.
-- **03 · Frost Empress**. Điện gương có trụ vỡ được. Dấu chân băng chậm nổ, đường tia phản một lần, sóng hạ thấp. Pha II gương làm lệch hướng tia theo vết khắc nhìn được. Ấn băng đóng một gương để mở nhịp tấn công. Không ép người chơi sở hữu kỹ năng 06. Ground truth cho đường phản và hiệu ứng phải dùng cùng dữ liệu. Thưởng build phá kính.
+[Rồng Lửa M01](../art_source/M01.md) có hai pha. Ở sảnh, chọn bằng 2 hoặc D-pad phải, sau đó Enter để đấu hoặc T để tập. Phím 1 hoặc D-pad trái quay lại Kỵ Sĩ. R giữ nguyên trận đang chọn. Chưa cấp Song Nhận và chưa lưu kỷ lục trận 02.
+
+| Chiêu | Báo / hồi, tick | Vùng trúng trước khi cộng bán kính người chơi | HP | Cách trả lời |
+|---|---:|---|---:|---|
+| Hỏa tức | 98 / 72 | Nón dài 8 m, nửa dây cung 3,76 m | 23 | Phản hoặc né để lấy ấn. Rời vùng kẻ vạch trước khi lửa tràn |
+| Long kích | 62 / 50 | Lao tối đa 17 m trong 12 tick cuối, quét thêm 2,6 m, bán kính 1,1 m | 21 | Chạy ngang, phản hoặc né |
+| Chấn địa | 74 / 56 | Sóng thấp bán kính 5,1 m | 18 | Nhảy cao hơn 0,72 m hoặc né |
+
+Trợ lực cộng 12 tick báo. Hỏa tức đánh dấu một trong sáu múi. Khi Rồng còn nửa máu, tro đổi hướng và đợt đổ tiếp theo phủ hai múi kề nhau. Sàn nóng trong 66 tick hoạt động. Đứng trên dung nham lúc tick 30 hoặc 60 sau va chạm mất 9 HP trước trợ lực. Trả ấn Hỏa tức mở lối xanh. Bề rộng cho tâm nhân vật là 2,10 m sau khi trừ bán kính hai bên. Phá giáp, chuyển pha và thắng trận dập lửa.
+
+## Trận 03 · Điện Gương
+
+[Nữ Hoàng Băng M02](../art_source/M02.md) có hai pha. Chọn **3** hoặc **D-pad lên** ở sảnh. Enter hoặc Start để đấu, T hoặc Y để tập. Đấu lại sẽ khôi phục cả sáu trụ. Chưa lưu kỷ lục trận 03.
+
+| Chiêu | Báo / hồi, tick | Vùng trúng trước khi cộng bán kính người chơi | HP | Cách đối phó |
+|---|---:|---|---:|---|
+| Tia gương | 84 / 55 | Một đường đi tới gương và tối đa một đường phản tới mép sân, bán kính mỗi đoạn 0,65 m | 22 | Rời cả hai vạch, phản hoặc né |
+| Dấu băng | 66 / 53 | Vòng bán kính 2,35 m tại dấu chân đầu đòn | 19 | Rời dấu chân, phản hoặc né |
+| Sóng tuyết | 68 / 52 | Vòng thấp bán kính 5,4 m quanh Nữ Hoàng | 18 | Nhảy cao hơn 0,72 m hoặc né |
+
+Trợ lực cộng 12 tick báo. Tia mở đầu mỗi pha. Pha I xen hai chiêu giữa các lần bắn. Khi còn nửa máu, Nữ Hoàng chuyển pha và chỉ xen một chiêu. Vết khắc nghiêng theo chiều lệch 18° của tia phản. Mũi tên trên sàn chỉ hướng cả hai đoạn từ đầu nhịp báo. Tia chỉ xét trúng một lần, kể cả ở điểm nối và khi hai đoạn trùng nhau.
+
+Trả ấn Tia gương hoặc Dấu băng để đóng gương đang được nhắm tới hoặc gương của lần bắn kế. Dấu X báo gương đã đóng. Tia đi vẫn gây sát thương. Tia phản biến mất và Nữ Hoàng hồi lâu hơn 30 tick sau lần bắn đó. Trả ấn Sóng tuyết để đánh vào giáp.
+
+Đánh mạnh gần trụ trong tầm 2,8 m hoặc bổ xuống trong tầm 3,05 m sẽ phá trụ đến hết trận. Trụ vỡ ngay tick tia chạm vẫn chặn được đoạn phản. Khi hết trụ, tia đi thẳng tới mép sân. Có thể thắng bằng Kiếm Đơn mà chưa cần kỹ năng 06. Phần thưởng mở kỹ năng thuộc M03–M04.
+
+## Các trận tiếp theo
+
 - **04–10** để ở mức ý tưởng. Thunder Sovereign kiểm nhịp, Abyss Guardian kiểm vị trí, Chronos thay lịch đòn, Celestial Titan thay trọng lực, Doppelganger nhại thói quen, Eclipse Dragon ghép hai luật đã học, Creator đảo một luật có báo trước. Chỉ chọn tiếp sau dữ liệu M. Không xây asset các trận này ở sprint hiện tại.

@@ -1,6 +1,53 @@
 # Báo cáo kiểm tra bản nguồn 0.1.1
 
-## Windows · 16/12/2026 · P HOLD
+## Windows · 17/12/2026 · Lâm duyệt S và mở M
+
+Codex (GPT-6) tự kiểm [M03 · Song Nhận và 12 kỹ năng](../art_source/M03.md) trên `21ff9ea9cb0d`. Workspace và bản sao sạch cùng đạt **397/397**, bench và playtest smoke. Đạt 24 cặp tác dụng và giới hạn. Cả 12 trận nền thắng và phát lại khớp 56.432 tick. Sáu trận Kiếm Đơn khớp M02. Đã kiểm menu và HUD với input giả lập. T14 còn mở khóa và migration, chưa có dữ liệu tay cầm thật hay nghiệm thu M.
+
+Codex (GPT-6) tự kiểm [M02 · Nữ Hoàng Băng](../art_source/M02.md) trên `d8b544c50f3d`. Workspace và bản sao sạch đạt **347/347**, bench và playtest smoke. Kiểm 4.096 đường tia, 40.960 điểm so vùng trúng và sáu trận thắng phát lại khớp 33.299 tick. Clip `film/M02-game.avi` đối chiếu đủ 1.093 tick báo tia trong trận 03. Hai CSV hồi quy trận 01 và 02 trùng M01. T14 còn thiếu Song Nhận, các cặp kỹ năng và migration. Chưa có đánh giá người chơi cho trận 03.
+
+[Quyết định S](ACCEPTANCE.md) được ghi sau A04 `f1249b015242`. Codex (GPT-6) tự kiểm [M01](../art_source/M01.md) trên `948fa02e562c` đạt **317/317** trên workspace và bản sao sạch. Có 6.000 lượt chạy thoát, sáu trận thắng phát lại khớp từng tick và 352 ca marker trận 01 giữ nguyên. Đây là phần T14 của Rồng Lửa với vũ khí đầu tiên. S04 còn dang dở. Các hạng mục máy thật và chơi mù còn thiếu vẫn mở.
+
+## Windows · 16/12/2026 · Lâm duyệt P và mở S
+
+[P05](reports/P05-0.1.1.md) ghi quyết định trên `532d8fe197ac`. Lượt P01 dùng phím và chuột tới tick 1.368. Chưa có nhận xét cho từng mục T01–T06, tay cầm thật hay ba người thử P04. Các kết luận HOLD ở những lượt trước phản ánh thời điểm tự kiểm.
+
+### AttackSpec S02 · `96b29ac76215`
+
+Codex (GPT-6) [tự kiểm sáu chiêu](reports/S02-0.1.1.md) đạt **267/267**, stress 60.000 tick, bench và playtest smoke. Tám CSV khớp từng byte với bản Xuyên nhật, gồm 352 ca marker và 152.832 mẫu timing. Dữ liệu thử có contact tick 50 trong clip 49 tick bị từ chối. Hai lượt chạy có hình đạt đủ 296 mẫu mỗi lượt. Bản sao 63 tệp, log và clip nằm ở `%LOCALAPPDATA%/EclipseAscension/review/S02-spec-8836580d1127/`. Chưa kiểm rig GLB mới hay người chơi thật.
+
+### Xuyên nhật S02 · `8836580d1127`
+
+Codex (GPT-6) [tự kiểm cú lao](reports/S02-0.1.1.md) đạt **248/248**, stress 60.000 tick, bench và playtest smoke. Ở 15 m, bước lớn nhất giảm từ 13 m xuống 1,625 m. Phản ở tick 50, né ngang từ tick 47 và Q hủy đòn khi chuyển pha đều đạt. Đã đối chiếu 152.832 mẫu, 6.144 ca contact và 672 ca sát rìa. Xem `%LOCALAPPDATA%/EclipseAscension/review/S02-89ab85e39eb2/after/S02.avi`. Hai lượt mở cửa sổ đầu không ghi được mẫu, một lượt có `signal 11` trong `nvoglv64.dll`. Đã quay được từ workspace sau khi kiểm bản sao sạch. Chưa rõ nguyên nhân.
+
+### Điều khiển S01 · `89ab85e39eb2`
+
+GPT-6.3 Astra [tự kiểm S01](reports/S01-0.1.1.md) đạt **228/228**, stress 60.000 tick và playtest smoke. Đạt 30 lần đấu lại, đổi tay cầm giả lập giữa combo, khôi phục sau mất focus và nạp lại cấu hình ở tiến trình mới. Đã sửa tự đi và xoay khi cần còn lệch trên tay cầm cũ và ngay biên vùng chết. Đối chiếu 31.584 tick mặc định với P05 khớp từng byte. Clip dàn dựng 668 khung hình ở 60 FPS và bản sao nguồn tại `%LOCALAPPDATA%/EclipseAscension/review/S01-532d8fe197ac/`. Chưa thử tay cầm vật lý.
+
+### Công cụ P01b · `532d8fe197ac`
+
+GPT-6.3 Astra tự kiểm [đánh dấu bằng F6 hoặc L3](reports/P01-0.1.1.md). Trước sửa, F6 làm đổi gợi ý thiết bị hai lần. Bản cuối ghi 18 mốc trong sáu trận với 0 thay đổi trạng thái khi đánh dấu. Khớp 38 dòng mốc, sự kiện và kết quả giữa headless và cửa sổ 1280×720. Phiếu giữ ghi chú có sẵn và 12 ô đánh giá trống. Log 40 ca phòng thủ và 10 ca trả ấn khớp P01a. `python tools/check.py` đạt **203/203**, stress 60.000 tick và bench smoke. `python tools/playtest.py --smoke` đạt. Bản sao và phiếu giả lập nằm trong `%LOCALAPPDATA%/EclipseAscension/review/P01-marks-532d8fe197ac/`. Chờ người chơi đánh giá T01–T06.
+
+### Công cụ P01a · `532d8fe197ac`
+
+GPT-6.3 Astra tự kiểm [log phòng thủ P01a](reports/P01-0.1.1.md). Trong 49 file đối chiếu với P03b, chỉ `tools/playtest.gd` và `tools/playtest.py` đổi. `python tools/check.py` đạt **203/203**, stress 60.000 tick và bench smoke. `python tools/playtest.py --smoke` đạt với LB giả lập bắt đầu phản rồi bị sóng ngắt ở tick 3.
+
+Trước sửa, bỏ qua phản và bấm sau khi trúng cho cùng log sự kiện. Sau sửa, đạt 40/40 tình huống trên phím và tay cầm giả lập, khớp 90 dòng sự kiện và 40 kết quả. Hồi quy 10 ca trả ấn theo thời gian thực không có cảnh báo. Lượt tăng tốc trên bản trước báo đối tượng âm thanh khi thoát. Xem `%LOCALAPPDATA%/EclipseAscension/review/P01-defense-532d8fe197ac/`. P01 vẫn chờ phiếu T01–T06 và tay cầm vật lý.
+
+### Ứng viên P03b · `532d8fe197ac`
+
+GPT-6.3 Astra tự kiểm [dáng và vệt kiếm boss](reports/P03b-0.1.1.md) trên nền A01d. `python tools/check.py` đạt **203/203** ở thư mục làm việc và bản sao sạch, stress 60.000 tick, bench smoke. `python tools/playtest.py --smoke` đạt với `pads=0`. Một lượt suite riêng báo còn 11 object khi thoát. Cả năm lượt có log chi tiết và hai lượt `check.py` không lặp lại cảnh báo.
+
+- So 152.832 mẫu trước và sau, các cột combat đã chọn trùng nhau. Ở 1.392 lần ra đòn, số ca lệch trục giảm từ 576 xuống 0. Vệt kiếm bị bỏ lại lúc khựng giảm từ 304/400 xuống 0/400. Đạt 240 ca gián đoạn hoặc đánh cùng lúc và 672 ca Xuyên nhật sát rìa.
+- Kiểm lại 6.144 ca contact, 9.780 điểm biên và 33 ca chuyển trạng thái. Bàn phím và tay cầm giả lập cho kết quả combat trùng nhau ở 15.792 tick mỗi thiết bị. Đã lưu 190 cặp ảnh, hai clip 841 frame ở 60 FPS và bản sao 49 file trong `%LOCALAPPDATA%/EclipseAscension/review/P03b-1ad8709a2239/`.
+
+P01 chờ T01–T06 trực tiếp. Ưu tiên xem nhịp Xuyên nhật đưa boss tới đích trong một tick, góc nhìn sát rìa và Hồi kiếm sau né ngang.
+
+### Ứng viên A01d · `1ad8709a2239`
+
+GPT-6.3 Astra tự kiểm [HUD khi dùng Tận nhật](reports/A01d-0.1.1.md) trên nền `541ab42`. `python tools/check.py` đạt **193/193**, stress 60.000 tick và bench smoke. `python tools/playtest.py --smoke` đạt, `pads=0`. Cảnh báo 11 object khi thoát ở một lượt trên bản cũ chưa lặp lại khi chạy riêng và trên ứng viên.
+
+Trong 480 cặp tư thế Q, phần mũ bị HUD che giảm từ 745.809/1.705.791 pixel xuống 0. Đã đối chiếu 126 trạng thái với mỗi bộ ảnh 720p, 1080p và cửa sổ 16:10. Cả 333 mẫu đang báo đòn khớp độ dài thanh. Xem ảnh, clip 60 FPS và bản sao 49 file ở `%LOCALAPPDATA%/EclipseAscension/review/A01d-541ab42/`. P01 chờ Lâm đánh giá T01–T06.
 
 ### Ứng viên A01c · `4ab69d5b1e61`
 

@@ -8,9 +8,9 @@ home = Path(os.environ.get("LOCALAPPDATA", root / "build")) / "EclipseAscension"
 console = home / "tools/Godot-4.7.2/Godot_v4.7.2-stable_win64_console.exe"
 cases = [
     ("T01", "Thử phản và né sớm, sát lúc trúng và muộn. Ghi chế độ trợ lực."),
-    ("T02", "Bước ra vào mép vùng báo đòn và rời tâm thiên thạch. Ghi chỗ trúng bất ngờ."),
+    ("T02", "Bước qua mép vùng báo, rời tâm Thiên thạch và thử Xuyên nhật sát rìa. Ghi chỗ trúng bất ngờ."),
     ("T03", "Nhảy, chém hai lần rồi bổ gần mép sân. Kiểm tra tiếp đất và số lần trúng."),
-    ("T04", "Phản rồi thử né nhát đầu Song trảm ở lượt khác. Quan sát nhát nối và chuyển pha."),
+    ("T04", "Phản nhát đầu Song trảm. Ở lượt khác, né ngang rồi phản Hồi kiếm. Ghi nhịp chạm và chuyển pha."),
     ("T05", "Nhảy qua sóng, dùng J/X phản kích rồi E/RB khi nút sáng. Lấy bốn ấn rồi trả ba lần. Thử Tận nhật."),
     ("T06", "Bỏ khóa, xoay, khóa lại, lướt xuyên và nhảy sát đá khi boss lao. Ghi lúc mất mục tiêu."),
 ]
@@ -27,10 +27,20 @@ def sheet(digest):
         "# P01 · Phiếu thử trực tiếp", "", f"SHA-256 game và project.godot `{digest}`", "",
         "Nhấn T hoặc Y ở sảnh để luyện tập. Esc hoặc Start để tạm dừng. Đóng cửa sổ khi xong.",
         "Đổi từng ô đã thử thành PASS, FAIL hoặc HOLD. Giữ NOT RUN nếu chưa thử.",
-        "Ghi số trận, tick gần nhất trong `game.log`, lỗi input, mất khóa hoặc kẹt game.", "",
+        "Nhấn F6 hoặc nhấn cần trái (L3) để đánh dấu lúc chơi hoặc tạm dừng.",
+        "Sau khi đóng game, xem các mốc ở cuối phiếu. Mỗi mốc có số trận và tick để tìm trong `game.log`.",
+        "Khi thấy lệch nhịp, ghi tên chiêu, nút đã bấm và điều bạn nhìn thấy lúc đó.", "",
         "| Mã | Thao tác | Phím và chuột | Tay cầm | Ghi chú |",
         "|---|---|---|---|---|", *rows, "",
     ])
+
+def mark_rows(text):
+    modes = {"play": "Đang chơi", "pause": "Tạm dừng", "ending": "Kết thúc", "result": "Kết quả"}
+    pattern = r"^P01 mark match=(\d+) tick=(\d+) key=(F6|L3) mode=(\w+) wind=(.*?) contact=(.+)$"
+    rows = []
+    for match, tick, key, mode, wind, contact in re.findall(pattern, text, re.M):
+        rows.append(f"| {len(rows)+1} | {match} | {tick} | {key} · {modes.get(mode, mode)} | {wind} | {contact} | |")
+    return rows
 
 def main():
     for stream in (sys.stdout, sys.stderr):
@@ -53,7 +63,7 @@ def main():
     print(f"Thư mục {folder}", flush=True)
     if not smoke:
         (folder / "phieu.md").write_text(sheet(digest), encoding="utf-8")
-        print("Vào luyện tập bằng T hoặc Y. Ghi nhận xét vào phieu.md sau khi chơi.", flush=True)
+        print("T hoặc Y để luyện tập. Nhấn F6 hoặc nhấn cần trái (L3) để đánh dấu lúc cần xem lại.", flush=True)
     args = [godot, "--script", "tools/playtest.gd", "--", folder.as_posix()]
     if smoke:
         args.insert(1, "--headless")
@@ -64,12 +74,25 @@ def main():
         result = subprocess.run(args, cwd=root, stdout=output, stderr=subprocess.STDOUT,
                                 timeout=45 if smoke else None)
     text = log.read_text(encoding="utf-8", errors="replace")
+    marks = mark_rows(text)
+    if not smoke and marks:
+        with (folder / "phieu.md").open("a", encoding="utf-8") as output:
+            print("\n\n## Mốc đã đánh dấu\n", file=output)
+            print("| Mốc | Trận | Tick | Khi bấm | Chiêu đang báo | Đòn boss đã ra gần nhất | Nhận xét |", file=output)
+            print("|---|---|---|---|---|---|---|", *marks, sep="\n", file=output)
     if (result.returncode or "P01 pads=" not in text
             or (smoke and ("P01 smoke OK" not in text
                            or text.count("P01 echo_press device=keyboard ") != 1
                            or text.count("P01 echo_press device=pad ") != 1
                            or text.count("P01 echo_start ") != 1
-                           or text.count(" event=echo ") != 1))
+                           or text.count(" event=echo ") != 1
+                           or text.count("P01 defense_press ") != 1
+                           or "P01 defense_press device=pad match=3 after_tick=0 command=parry " not in text
+                           or text.count("P01 parry_start ") != 1
+                           or "P01 parry_start match=3 tick=3\n" not in text
+                           or "P01 tick=3 event=hurt action=parry boss=ring " not in text
+                           or marks != ["| 1 | 3 | 4 | F6 · Đang chơi | — | Vỡ vành nhật (tick 3) | |",
+                                        "| 2 | 3 | 4 | L3 · Tạm dừng | — | Vỡ vành nhật (tick 3) | |"]))
             or re.search(r"ERROR:|instances were leaked", text)):
         sys.exit(f"Lỗi khi chạy P01. Xem {log}")
     print("Tự kiểm P01 hoàn tất." if smoke else f"Phiếu thử tại {folder / 'phieu.md'}")

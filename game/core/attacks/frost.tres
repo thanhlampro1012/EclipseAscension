@@ -1,0 +1,17 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://game/core/attack_spec.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "frost"
+title = "Dấu băng"
+kind = "seal"
+contact_tick = 66
+recover = 53
+clip_ticks = 119
+power = 19
+width = 2.35
+reach = 0.0
+animation = "frost"
+warning_cue = "warn"

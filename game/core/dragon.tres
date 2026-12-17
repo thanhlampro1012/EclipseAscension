@@ -1,0 +1,12 @@
+[gd_resource type="Resource" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://game/core/encounter_spec.gd" id="1"]
+[ext_resource type="Script" path="res://game/core/dragon.gd" id="2"]
+
+[resource]
+script = ExtResource("1")
+id = "dragon"
+title = "RỒNG LỬA"
+arena = "Lò Thiên Thạch"
+shift = "Gió đảo chiều"
+selector = ExtResource("2")

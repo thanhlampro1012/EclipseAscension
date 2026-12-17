@@ -1,10 +1,17 @@
 extends "res://game/art/forge.gd"
 
+const MirrorHall = preload("res://game/art/mirror_hall.gd")
+var hall:MirrorHall
 var sun:DirectionalLight3D
 var air:Environment
 var dust:GPUParticles3D
 var relics:Array[Node3D] = []
 var dial := ShaderMaterial.new()
+var furnace := ShaderMaterial.new()
+var floor_mesh:MeshInstance3D
+var ruins:Node3D
+var caldera:Node3D
+var porcelain := StandardMaterial3D.new()
 
 func _ready():
 	var world := WorldEnvironment.new()
@@ -40,9 +47,9 @@ func _ready():
 	add_child(cool)
 	# Keep a solid plinth beneath the engraved top, including in static exports.
 	column(self,Vector3(0,-0.57,0),12.0,12.24,1.12,"232b43",128)
-	var face := column(self,Vector3(0,-0.006,0),12.23,12.23,0.012,"232b43",128)
+	floor_mesh = column(self,Vector3(0,-0.006,0),12.23,12.23,0.012,"232b43",128)
 	dial.shader = preload("res://game/art/dial.gdshader")
-	face.material_override = dial
+	floor_mesh.material_override = dial
 	hoop(self,Vector3(0,-0.047,0),12.23,0.055,"bb8752")
 	column(self,Vector3(0,-0.54,0),12.21,12.26,0.12,"ac7855",128)
 	column(self,Vector3(0,-2.2,0),7,12.0,2.2,"141b30",48)
@@ -61,7 +68,10 @@ func _ready():
 func build_observatory():
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 8589
-	var ruins := joint(self,Vector3.ZERO)
+	porcelain.vertex_color_use_as_albedo = true
+	porcelain.metallic = 0.24
+	porcelain.roughness = 0.52
+	ruins = joint(self,Vector3.ZERO)
 	# The gap between the first two pylons frames the eclipsed sun.
 	for i in 10:
 		var axis := joint(ruins,Vector3.ZERO)
@@ -70,15 +80,23 @@ func build_observatory():
 		var z := rng.randf_range(25.0,33.0)
 		var pier := joint(axis,Vector3(0,h,z))
 		column(pier,Vector3(0,-h-6,0),0.24,2.4,10,"182238",6)
-		column(pier,Vector3(0,-h/2-0.7,0),1.75,1.16,h+1.4,"24374a")
-		column(pier,Vector3(0,-0.5,0),1.17,1.8,0.94,"315265")
+		column(pier,Vector3(0,-h/2-0.7,0),1.75,1.16,h+1.4,"1a3050")
+		column(pier,Vector3(0,-0.5,0),1.17,1.8,0.94,"427075")
 		column(pier,Vector3.ZERO,1.79,1.83,0.18,"b78855")
 		column(pier,Vector3(0,0.28,0),1.64,1.57,0.42,"162a40")
+		# Tapered porcelain panels and a copper setting around the amber slit.
+		for j in 8:
+			var panel := joint(pier,Vector3.ZERO)
+			panel.rotation.y = j*TAU/8.0
+			var leaf := shard(panel,Vector3(0,-h*0.63,-1.47),0.42,h*0.56,"315375")
+			leaf.rotation.x = 0.46/(h+1.4)
+		column(pier,Vector3(0,-h,0),1.76,1.74,0.19,"97704e")
+		shard(pier,Vector3(0,-h*0.5-0.4,-1.64),0.29,h*0.44,"ac7547")
 		for s in [-1,1]:
 			var fin := shard(pier,Vector3(s*1.3,-0.7,0),0.38,2.65,"49706d")
 			fin.rotation.z = -s*0.15
 			block(pier,Vector3(s*0.66,-h/2-0.7,-1.24),Vector3(0.19,h,0.29),"885840").rotation.x = 0.053
-		shard(pier,Vector3(0,-h*0.5-0.4,-1.45),0.13,h*0.37,"+ffa756")
+		shard(pier,Vector3(0,-h*0.5-0.4,-1.77),0.13,h*0.37,"+ffa756")
 		if i%3!=2:
 			var clock := joint(pier,Vector3(0,2.1,0))
 			hoop(clock,Vector3.ZERO,1.63,0.11,"b68353").rotation.x = PI/2
@@ -93,10 +111,46 @@ func build_observatory():
 				var rib := joint(arch,Vector3.ZERO)
 				rib.rotation.z = (j-4)*PI/9
 				block(rib,Vector3(0,10.56,0),Vector3(3.57,0.78,1.33),"304154")
+				shard(rib,Vector3(0,10.43,-0.69),0.31,0.68,"9b794f")
+		bake_sector(axis)
 	build_skyline(joint(ruins,Vector3.ZERO),rng)
-	# Background structures stand outside the court. Keep shadows for actors and relics.
-	for piece in ruins.find_children("*","MeshInstance3D",true,false):
-		piece.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+# Keep one culling volume per pier or island group. Only the amber inlays emit.
+func bake_sector(sector:Node3D):
+	var batches := {}
+	var local := sector.global_transform.affine_inverse()
+	var offset := 0
+	for piece in sector.find_children("*","MeshInstance3D",true,false):
+		var ink_mat:StandardMaterial3D = piece.material_override
+		var material := ink_mat if ink_mat.emission_enabled else porcelain
+		if not batches.has(material):
+			batches[material] = SurfaceTool.new()
+			batches[material].begin(Mesh.PRIMITIVE_TRIANGLES)
+		var tool:SurfaceTool = batches[material]
+		var transform_in_sector:Transform3D = local*piece.global_transform
+		if material!=porcelain:
+			tool.append_from(piece.mesh,0,transform_in_sector)
+			continue
+		var arrays:Array = piece.mesh.surface_get_arrays(0)
+		var vertices:PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var normals:PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+		var indices = arrays[Mesh.ARRAY_INDEX]
+		var normal_basis := transform_in_sector.basis.inverse().transposed()
+		var color := ink_mat.albedo_color.srgb_to_linear()
+		for i in vertices.size():
+			tool.set_normal((normal_basis*normals[i]).normalized())
+			tool.set_color(color)
+			tool.add_vertex(transform_in_sector*vertices[i])
+		for index in (range(vertices.size()) if indices==null else indices):
+			tool.add_index(offset+index)
+		offset += vertices.size()
+	for part in sector.get_children(): part.free()
+	for material in batches:
+		var cluster := MeshInstance3D.new()
+		cluster.mesh = batches[material].commit()
+		cluster.material_override = material
+		cluster.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		sector.add_child(cluster)
 
 func build_skyline(skyline:Node3D,rng:RandomNumberGenerator):
 	# Batch the skyline in sectors so the camera can still cull the far side.
@@ -124,21 +178,7 @@ func build_skyline(skyline:Node3D,rng:RandomNumberGenerator):
 				column(island,pos+Vector3.UP*(height+roof*0.5),width*1.2,0.008,roof,"1c2642",6)
 		if i%2==0:
 			shard(island,Vector3(size*0.95,-size*1.27,0),size*0.17,size*0.38,"1e293c")
-	for sector in skyline.get_children():
-		var batches := {}
-		for island in sector.get_children():
-			for piece in island.get_children():
-				var material = piece.material_override
-				if not batches.has(material):
-					batches[material] = SurfaceTool.new()
-					batches[material].begin(Mesh.PRIMITIVE_TRIANGLES)
-				batches[material].append_from(piece.mesh,0,island.transform*piece.transform)
-			island.free()
-		for material in batches:
-			var cluster := MeshInstance3D.new()
-			cluster.mesh = batches[material].commit()
-			cluster.material_override = material
-			sector.add_child(cluster)
+	for sector in skyline.get_children(): bake_sector(sector)
 
 func build_dust():
 	dust = GPUParticles3D.new()
@@ -159,7 +199,60 @@ func build_dust():
 	dust.draw_pass_1 = mote
 	add_child(dust)
 
+func build_caldera():
+	caldera = joint(self,Vector3.ZERO)
+	furnace.shader = preload("res://game/art/furnace.gdshader")
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 2042
+	for i in 6:
+		var ridge := joint(caldera,Vector3.ZERO)
+		ridge.rotation.y = TAU*(i+0.5)/6
+		for j in range(-5,6):
+			var height := rng.randf_range(2.0,12.0) if j!=0 else 15.0
+			var rock := joint(ridge,Vector3(j*2.22,-5,rng.randf_range(23.0,30.0)))
+			rock.rotation.z = rng.randf_range(-0.4,0.4)
+			column(rock,Vector3.UP*height*0.5,2.78,1.15,height,"392238",6)
+			column(rock,Vector3.UP*height,1.17,1.14,0.18,"+ff6423",6)
+			column(rock,Vector3.UP*(height+0.75),1.14,0.12,1.33,"803846",6)
+			shard(rock,Vector3(0,height*0.62,-1.78),0.13,height*0.25,"+ff6229")
+		bake_sector(ridge)
+
+func select_arena(dragon:bool,mirrors=null):
+	if dragon and not caldera: build_caldera()
+	if caldera: caldera.visible = dragon
+	if mirrors and not hall:
+		hall = MirrorHall.new()
+		add_child(hall)
+		hall.build(mirrors.sites)
+	if hall: hall.visible = mirrors!=null
+	ruins.visible = not dragon and not mirrors
+	floor_mesh.material_override = furnace if dragon else dial
+	air.fog_light_color = Color("bf533c") if dragon else Color("8b799a")
+	if mirrors:
+		floor_mesh.material_override = hall.ice
+		air.fog_light_color = Color("7fb9f7")
+	air.fog_density = 0.019 if dragon else 0.009
+	dust.process_material.gravity = Vector3(1.6,0.65,0) if dragon else Vector3(0.12,0.26,0.01)
+
 func animate(time:float, d):
+	if d.mirrors:
+		sun.light_color = Color("b9deff")
+		return
+	if d.furnace:
+		var f = d.furnace
+		sun.light_color = Color("ff8051") if d.phase==2 else Color("ffbe88")
+		dust.process_material.gravity = Vector3(-1.6 if d.phase==2 else 1.6,0.65,0)
+		furnace.set_shader_parameter("keeper",d.hero)
+		furnace.set_shader_parameter("knight",d.boss)
+		furnace.set_shader_parameter("pour",Vector2(f.axis.x,f.axis.z))
+		furnace.set_shader_parameter("cooled",Vector2(f.cool.x,f.cool.z))
+		furnace.set_shader_parameter("spread",sin(f.sectors*f.SECTOR*0.5))
+		furnace.set_shader_parameter("hub",f.HUB)
+		furnace.set_shader_parameter("lane",f.LANE)
+		furnace.set_shader_parameter("padding",d.HERO_RADIUS)
+		furnace.set_shader_parameter("active",f.burning>0)
+		furnace.set_shader_parameter("progress",1.0-float(d.left)/d.duration)
+		return
 	for i in relics.size():
 		relics[i].position.y = 1.7+sin(time*1.7+i)*0.24
 		relics[i].rotation.y = sin(time+i)*0.5

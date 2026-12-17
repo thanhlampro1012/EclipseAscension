@@ -9,3 +9,13 @@ A07,Poly Haven,unused_candidate,https://polyhaven.com/license,CC0 assets,Record 
 A08,Kenney Impact Sounds,unused_candidate,https://kenney.nl/assets/impact-sounds,CC0 pack,Verify included license and record exact filenames before use
 A09,Python 3.10+,optional_tool,https://docs.python.org/3/license.html,PSF,Standard library only no binary shipped
 A10,Three static GLB references,in_source,art_source/ generated via tools/export_reference.gd,Project internal,Godot round trip and Blender import verified
+A11,Kỵ sĩ 0.1.1 · rig và sáu chiêu S03,in_source,game/assets/knight/Knight.glb,Project internal,art_source/bake_pair.gd · SHA-256 2ef498bdb5725c3ee13f22f13cf5cd55c01107085ce3afd25c196371567dcce3
+A12,Warden 0.1.1 · rig và phản,in_source,game/assets/warden/Warden.glb,Project internal,art_source/bake_pair.gd · SHA-256 03c6806bfd10c0a056d243a900328fc0b489590beb73ed92687e7191da343cb9
+A13,Sunfall · nền 6/8,in_source,game/sound/sunfall.wav,Project internal,art_source/bake_score.py · SHA-256 218bcbdf5985a5d05aec556436b3cff8e7e3b052557bd6cc8823ad2a120d4ab0
+A14,Wings · đối nhịp pha II,in_source,game/sound/wings.wav,Project internal,art_source/bake_score.py · SHA-256 46744925176f976b6dc4a0603daca7458df539320b32c4dfed106418e3ac5be2
+A15,Wind · gió nền,in_source,game/sound/wind.wav,Project internal,art_source/bake_score.py · SHA-256 74b599b098fe0e2eb974e1f53c0b1576cfa78269db5d3e59af22cbad53a8292a
+A16,Rồng Lửa · thân cánh và động tác M01,in_source,game/art/drake.gd,Project internal,Mesh thủ tục nguyên bản · art_source/M01.md
+A17,Lò Thiên Thạch · sáu múi và nón lửa,in_source,game/art/sanctum.gd + furnace.gdshader + rail.gdshader,Project internal,Mesh và shader nguyên bản · art_source/M01.md
+A18,Nữ Hoàng Băng · thân áo và vương miện,in_source,game/art/empress.gd,Project internal,Mesh và chuyển động thủ tục nguyên bản · art_source/M02.md
+A19,Điện Gương · sáu trụ và tia phản,in_source,game/art/mirror_hall.gd + game/art/glass_floor.gdshader,Project internal,Mesh và shader nguyên bản · art_source/M02.md
+A20,Song Nhận · hai tay và quỹ đạo chém,in_source,game/art/vessel.gd + game/art/pair_rig.gd,Project internal,Mesh và tư thế thủ tục nguyên bản · art_source/M03.md

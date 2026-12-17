@@ -1,19 +1,41 @@
-extends RefCounted
+extends "res://game/core/selector.gd"
 
-# Distances in metres. Line attacks use a capsule along the locked ray.
+const ID := "knight"
+const AttackSpec = preload("res://game/core/attack_spec.gd")
 const MOVES = {
-	"cleave":{"title":"Trảm nguyệt","wind":54,"reach":2.65,"width":1.6,"step":1.1,"power":17,"recover":52,"kind":"line"},
-	"lance":{"title":"Xuyên nhật","wind":50,"reach":2.2,"width":0.94,"step":13.0,"power":20,"recover":48,"kind":"line"},
-	"fall":{"title":"Thiên thạch","wind":68,"width":2.55,"step":0,"power":24,"recover":59,"kind":"seal"},
-	"ring":{"title":"Vỡ vành nhật","wind":61,"width":6.4,"step":0,"power":23,"recover":54,"kind":"circle"},
-	"twin":{"title":"Song trảm","wind":43,"reach":2.6,"width":1.45,"step":1.25,"power":13,"recover":40,"kind":"line"},
-	"return":{"title":"Hồi kiếm","wind":34,"reach":2.7,"width":1.65,"step":1.1,"power":15,"recover":68,"kind":"line"}
+	"cleave":preload("res://game/core/attacks/cleave.tres"),
+	"lance":preload("res://game/core/attacks/lance.tres"),
+	"fall":preload("res://game/core/attacks/fall.tres"),
+	"ring":preload("res://game/core/attacks/ring.tres"),
+	"twin":preload("res://game/core/attacks/twin.tres"),
+	"return":preload("res://game/core/attacks/return.tres")
 }
 const PATTERNS = [["cleave","lance","fall","ring"],["twin","fall","ring","lance","cleave"]]
-var rng := RandomNumberGenerator.new()
+static var catalog_error := ""
 var remaining := []
 var last_phase := 0
 var previous := ""
+
+static func validate_moves(moves:Dictionary) -> String:
+	for id in moves:
+		var data = moves[id]
+		if not data is AttackSpec: return str(id)+": missing AttackSpec"
+		if data.id!=id: return str(id)+": duplicate or mismatched ID "+data.id
+		var error:String = data.validation_error()
+		if error!="": return id+": "+error
+		if data.animation!=id: return id+": unknown knight pose"
+	for pattern in PATTERNS:
+		for id in pattern:
+			if not moves.has(id): return "missing move "+id
+	for data in moves.values():
+		if data.follow_up=="": continue
+		if not moves.has(data.follow_up) or moves[data.follow_up].follow_up!="":
+			return data.id+": invalid follow-up"
+	return ""
+
+static func _static_init():
+	catalog_error = validate_moves(MOVES)
+	if catalog_error!="": push_error("AttackSpec: "+catalog_error)
 
 func choose(phase:int, gap:float) -> String:
 	# Teach the phase opener, then deal each pattern once per round at close range.

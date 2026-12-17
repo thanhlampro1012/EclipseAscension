@@ -1,0 +1,17 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://game/core/attack_spec.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "snow"
+title = "Sóng tuyết"
+kind = "circle"
+contact_tick = 68
+recover = 52
+clip_ticks = 120
+power = 18
+width = 5.4
+reach = 0.0
+animation = "snow"
+warning_cue = "warn"

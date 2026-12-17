@@ -27,7 +27,9 @@ Các thần đóng băng mặt trời để trì hoãn hoàng hôn cuối cùng.
 
 **Mục tiêu nhịp của S** là video gameplay thực 3–5 phút có học đòn, phản, đổi pha và một lượt đấu lại nếu cần. Hướng tới lượt thắng đầu 90–210 giây giao chiến ở nhóm mới đã qua hướng dẫn. Không cưỡng chế thời lượng tối thiểu cho cao thủ. Hiện một script thắng khoảng 21 giây, cần kiểm chứng trước khi cân bằng.
 
-## Thiết kế build cho M, chưa triển khai
+## Trang bị M03
+
+[M03](../art_source/M03.md) cho thử cả hai vũ khí và 12 kỹ năng ở sảnh. Người chơi bắt đầu với Kiếm Đơn, các ô trống và có thể đổi miễn phí. Chưa lưu trang bị khi thoát. Lộ trình mở khóa dưới đây dành cho M04.
 
 Kiếm Đơn cho phép giữ ấn và phản nhanh. Song Nhận dùng nhịp đổi bên để nối trên không, mỗi chuỗi có một lần chuyển sườn giới hạn và không xóa cooldown né. Chỉ đổi ở sảnh đến khi thử xong ảnh hưởng readability. Mỗi bộ trang bị mang hai chủ động và hai nội tại. E, Q và phản là nền chung, không tính trùng trong 12 kỹ năng.
 

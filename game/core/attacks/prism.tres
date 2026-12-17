@@ -1,0 +1,17 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://game/core/attack_spec.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "prism"
+title = "Tia gương"
+kind = "line"
+contact_tick = 84
+recover = 55
+clip_ticks = 139
+power = 22
+width = 0.65
+reach = 24.0
+animation = "prism"
+warning_cue = "warn"

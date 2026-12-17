@@ -12,7 +12,7 @@
 
 GPT-6.3 Astra thực hiện toàn bộ các giai đoạn. Mỗi việc trong BACKLOG.csv có một mức suy luận gợi ý. High và XHigh dùng chung nguồn, tiến độ và tiêu chí chất lượng. GPT-6.3 Astra tự tổng hợp bằng chứng cho P05, S07, M07. Lâm giữ quyền phê duyệt các mốc sản phẩm.
 
-**Điểm đang đứng** là P, chưa đạt cổng P. Không đặt lịch nhiều năm bằng ước tính tác vụ AI. Trong buổi đầu hoàn thành import và tái hiện ba tình huống camera. Lượt thứ hai thử đòn trảm có timing và phản hồi tốt. Lượt thứ ba đo cả trận. Đo lại công sức từng phần và lập lịch từ tốc độ thực. Không dàn đều công việc cho ba boss.
+**Đã mở M.** Lâm [duyệt P](reports/P05-0.1.1.md) ngày 16/12/2026 trên `532d8fe197ac` và [duyệt S](ACCEPTANCE.md) ngày 17/12/2026 sau [A04](../art_source/A04.md) trên `f1249b015242`. Có thể bắt đầu trận 02. Phần âm thanh, hướng dẫn, bản Windows và các phép kiểm còn thiếu của trận 01 vẫn cần hoàn tất. Giữ riêng bằng chứng thiết bị, tự kiểm và phản hồi người chơi.
 
 ## Quy tắc dừng và thử lại
 

@@ -15,6 +15,8 @@ const int ECHO = 3;
 const int MEND = 4;
 const int SHATTER = 5;
 const int ECLIPSE = 6;
+const int GATHER = 7;
+const int FINISH = 8;
 
 void vertex() {
 	point = vec2(VERTEX.x, -VERTEX.z) * 2.0;
@@ -67,7 +69,34 @@ void fragment() {
 		float rim = r - (0.46 + 0.33*t);
 		core = line(rim, 0.041, aa) + 0.55 * line(rim + 0.105, 0.015, aa);
 		accent = cut(p, 0.031, aa) + cut(vec2(p.y*1.08, p.x), 0.025, aa);
-		halo = exp(-r*5.0) * 4.0 + line(rim, 0.11, aa);
+		halo = exp(-r*5.0) * 2.0 + line(rim, 0.11, aa);
+	} else if (motif == GATHER) {
+		// Two open crescents contract onto the impact rim. Keep the helm clear.
+		float pull = smoothstep(0.38, 1.0, age);
+		float rim = length(p) - mix(0.66, 0.43, pull);
+		float arc = smoothstep(0.05, 0.23, abs(p.y)) * smoothstep(0.0, 0.38, age);
+		color = mix(amber, ice, step(0.0, p.y));
+		core = arc * (line(rim, 0.014, aa) + 0.45*line(rim-0.055, 0.007, aa));
+		vec2 bead = vec2(abs(p.x)-mix(0.81,0.45,pull), p.y);
+		accent = pull * line(abs(bead.x)+abs(bead.y)-0.055, 0.014, aa);
+		accent += pull * cut(p, 0.009, aa) * smoothstep(0.28, 0.48, abs(p.x));
+		halo = arc * exp(-abs(rim)*24.0);
+	} else if (motif == FINISH) {
+		// The two halves break along the cut, leaving the centre and feet open.
+		float split = smoothstep(0.10, 0.87, age);
+		vec2 q = vec2(p.x, abs(p.y)-split*0.17);
+		float rim = length(q) - mix(0.37, 0.56, t);
+		float arc = smoothstep(0.0,0.06,q.y);
+		float angle = atan(q.y, q.x+0.00001) / TAU;
+		float sector = abs(fract(angle*12.0+0.5)-0.5);
+		float gap = smoothstep(0.0, 0.045, 0.50-sector-0.19*split);
+		color = mix(amber, vec3(1.52,1.19,0.56), step(0.0,p.y));
+		edge = vec3(1.7,2.0,1.5);
+		core = arc * gap * (line(rim,0.029,aa) + 0.65*line(rim-0.076,0.009,aa));
+		float facet = abs(rim-0.105)*0.65 + sector*0.26;
+		accent = arc * (1.0-smoothstep(0.043,0.055,facet));
+		accent += (1.0-smoothstep(0.06,0.44,age)) * cut(p,0.024,aa);
+		halo = arc * gap * exp(-abs(rim)*17.0);
 	} else if (motif == ECLIPSE) {
 		float r = length(p);
 		float rim = r - (0.43 + 0.20*t);
@@ -93,7 +122,7 @@ void fragment() {
 		}
 		halo = exp(-abs(rim)*19.0) + 0.7 * accent;
 	}
-	float fade = 1.0 - smoothstep(0.16, 1.0, age);
+	float fade = motif == GATHER ? 0.82 : 1.0 - smoothstep(0.16, 1.0, age);
 	float bounds = 1.0 - smoothstep(0.90, 1.0, max(abs(p.x), abs(p.y)));
 	ALBEDO = color * (core + (reduced ? 0.0 : 0.31*halo)) + edge * accent;
 	ALPHA = fade * bounds * (reduced ? 0.71 : 1.0);

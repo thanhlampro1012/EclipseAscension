@@ -2,6 +2,10 @@ extends SceneTree
 
 const Duel = preload("res://game/core/duel.gd")
 const Profile = preload("res://game/core/profile.gd")
+const Bindings = preload("res://game/input/bindings.gd")
+const DragonReplay = preload("res://tests/dragon_replay.gd")
+const EmpressReplay = preload("res://tests/empress_replay.gd")
+const SkillMatrix = preload("res://tests/skill_matrix.gd")
 var checks := 0
 var fails := 0
 
@@ -65,7 +69,95 @@ func windows():
 	check(d.state=="recover","parry cancels follow-up")
 	d = setup("twin",1)
 	run_ticks(d,13,"dash")
-	check(d.dodges==1 and d.move=="return" and d.state=="wind" and d.left==d.Knight.MOVES["return"].wind,"perfect dodge preserves full follow-up warning")
+	check(d.dodges==1 and d.move=="return" and d.state=="wind" and d.left==d.Knight.MOVES["return"].contact_tick,"perfect dodge preserves full follow-up warning")
+
+func long_lance(guide:=false) -> Duel:
+	var d := Duel.new(2578540292)
+	d.assist = guide
+	d.hero = Vector3.BACK*7.5
+	d.boss = -d.hero
+	d.facing = d.toward()
+	d.telegraph("lance")
+	return d
+
+func lance_rush():
+	for guide in [false,true]:
+		var contact := 62 if guide else 50
+		var peak := 0.0
+		var forward := true
+		for response in ["idle","parry","dash"]:
+			var d := long_lance(guide)
+			var target := d.end
+			var strikes := 0
+			var locked := true
+			var press_at := contact-3 if response=="dash" else contact
+			for tick in range(1,contact+1):
+				var previous := d.boss
+				var cmd:String = response if tick==press_at and response!="idle" else ""
+				d.step(Vector3.RIGHT if cmd=="dash" else Vector3.ZERO,cmd)
+				for e in d.events:
+					if e.id=="strike": strikes+=1
+				locked = locked and d.origin==Vector3.FORWARD*7.5 and d.end==target and d.width==0.94
+				peak = maxf(peak,d.boss.distance_to(previous))
+				forward = forward and d.boss.x==0 and d.boss.z>=previous.z
+				if tick<contact:
+					locked = locked and d.state=="wind" and d.left==contact-tick and strikes+d.hits+d.parries+d.dodges==0
+					forward = forward and d.boss.z<5.5
+			var label := "15 m lance %s at tick %d" % [response,contact]
+			var arrived := strikes==1 and d.state=="recover" and d.boss==Vector3.BACK*5.5 and d.destination==d.boss
+			match response:
+				"idle": check(d.hits==1 and d.hp==(87 if guide else 80),label+" deals damage once")
+				"parry": check(d.parries==1 and d.parry_open and d.hp==100 and d.echoes==["lance"],label+" steals the seal")
+				"dash": check(d.dodges==1 and d.hp==100 and d.echoes==["lance"] and is_equal_approx(d.hero.x,1.28),label+" rewards a side dash")
+			for i in 24:
+				d.step()
+				for e in d.events:
+					if e.id=="strike": strikes+=1
+			check(locked and arrived and strikes==1,label+" keeps the locked capsule and strikes once")
+		check(forward and peak<=2.0,"15 m lance advances along the line at most 2 m/tick, peak=%.3f guide=%s" % [peak,guide])
+
+	# Even after the boss passes the midpoint, the entire warned line is tested at contact.
+	for delta in [-0.001,0.001]:
+		var edge := long_lance()
+		run_ticks(edge,49)
+		edge.hero = Vector3.RIGHT*(0.94+Duel.HERO_RADIUS+delta)
+		edge.step()
+		check(edge.hits==int(delta<0),"15 m lance midpoint at %.3f m from the capsule boundary" % delta)
+
+	var crossing := long_lance()
+	for i in 42: crossing.step(Vector3.FORWARD)
+	var foot := crossing.hero
+	var still := true
+	for i in 7:
+		crossing.step()
+		still = still and crossing.hero==foot and crossing.hits==0
+	crossing.step(Vector3.ZERO,"parry")
+	check(still and crossing.parries==1 and crossing.hero==foot,"passing through the lance path does not push the player before parry")
+
+	var paused := long_lance()
+	run_ticks(paused,49)
+	var held := paused.boss
+	paused.freeze = 3
+	run_ticks(paused,3,"parry")
+	check(paused.boss==held and paused.left==1 and paused.queued=="parry","hit stop holds the rush and buffers F")
+	paused.step()
+	check(paused.boss==paused.destination and paused.parries==1,"buffered F meets the last active tick of the rush")
+
+	var d := long_lance()
+	d.energy = 100
+	d.bhp = 639
+	run_ticks(d,32)
+	run_ticks(d,17,"totality")
+	var stopped := d.boss
+	var shifts := 0
+	var cancelled := d.state=="wind" and d.left==1
+	for i in 88:
+		d.step()
+		for e in d.events:
+			if e.id=="shift": shifts+=1
+			if e.id=="strike": cancelled = false
+		cancelled = cancelled and d.state=="shift" and d.boss==stopped
+	check(cancelled and shifts==1 and d.bhp==575 and d.phase==2 and d.hits==0,"Q at tick 50 cancels the lance and stops the rush on phase change")
 
 func boundaries():
 	for guide in [false,true]:
@@ -275,6 +367,55 @@ func repeated_attacks():
 				if d.outcome=="won" and d.ticks<90*60: early+=1
 			check(active and early==0,"%s assist=%s wins before 90 s: %d/20" % [tactic,assist,early])
 
+func attack_markers():
+	# Independent of the authored resources. A reload must not move contact or the follow-up.
+	var expected := {"cleave":[54,52],"lance":[50,48],"fall":[68,59],"ring":[61,54],"twin":[43,9],"return":[34,68]}
+	var resources := Duel.Knight.MOVES.size()==expected.size()
+	for id in expected:
+		var spec = Duel.Knight.MOVES[id]
+		resources = resources and spec is Resource and spec.id==id
+		var valid := true
+		for guide in [false,true]:
+			var d := Duel.new(2578540292)
+			d.assist = guide
+			d.boss = Vector3.ZERO
+			d.hero = Vector3.BACK*4
+			d.telegraph(id)
+			var contact:int = expected[id][0]+(12 if guide else 0)
+			valid = valid and d.left==contact and d.events.size()==1 and d.events[0].id=="warn" and d.events[0].text==spec.title
+			for i in contact-1:
+				d.step()
+				valid = valid and d.state=="wind" and d.events.is_empty() and d.hits==0
+			d.step()
+			var cue := "quake" if id in ["fall","ring"] else "strike"
+			valid = valid and d.ticks==contact and d.hits==1 and d.events[0].id==cue and d.events[0].pos==d.end
+			valid = valid and d.state==("link" if id=="twin" else "recover") and d.left==expected[id][1]
+		check(valid,"warning, contact and recovery markers in both modes: "+id)
+	check(resources,"six boss attacks load as resources with stable IDs")
+
+func attack_validation():
+	var moves := Duel.Knight.MOVES.duplicate()
+	check(Duel.Knight.validate_moves(moves)=="","AttackSpec accepts all six authored moves")
+	# Mutate copies only. Preloaded resources are shared by duels and the presentation.
+	for field in ["id","title","warning_cue","animation","contact_tick","clip_ticks","travel_ticks","width","kind","follow_up"]:
+		var spec = Duel.Knight.MOVES.lance.duplicate()
+		moves.lance = spec
+		match field:
+			"id": spec.id = "cleave"
+			"title": spec.title = " "
+			"warning_cue": spec.warning_cue = ""
+			"animation": spec.animation = "missing"
+			"contact_tick": spec.contact_tick = 0
+			"clip_ticks": spec.clip_ticks = spec.contact_tick-1
+			"travel_ticks": spec.travel_ticks = spec.contact_tick+1
+			"width": spec.width = NAN
+			"kind": spec.kind = "circle"
+			"follow_up": spec.follow_up = "lance"
+		check(Duel.Knight.validate_moves(moves)!="","AttackSpec rejects invalid "+field)
+	moves = Duel.Knight.MOVES.duplicate()
+	moves.erase("return")
+	check(Duel.Knight.validate_moves(moves)!="","AttackSpec rejects a missing follow-up")
+
 func boss_patterns():
 	var sequences := {}
 	var valid := true
@@ -461,6 +602,173 @@ func stick_motion(axis:JoyAxis,value:float):
 	Input.parse_input_event(motion)
 	Input.flush_buffered_events()
 
+func send_button(code:int,device:=-1,point:=Vector2.ZERO,edges:=[true,false]):
+	for down in edges:
+		var event
+		if device>=0:
+			event = InputEventJoypadButton.new()
+			event.device = device
+			event.button_index = code
+		elif device==-2:
+			event = InputEventMouseButton.new()
+			event.button_index = code
+			# Synthetic pointer coordinates are in window pixels, even in the 64x64 headless window.
+			event.position = root.get_final_transform()*point
+		else:
+			event = InputEventKey.new()
+			event.keycode = code
+		event.pressed = down
+		Input.parse_input_event(event)
+		Input.flush_buffered_events()
+
+func remapping(a):
+	var b = a.controls.bindings
+	var path := "user://input-"+str(Time.get_ticks_usec())+".cfg"
+	a.change("title")
+	send_button(KEY_C)
+	send_button(KEY_ENTER)
+	send_button(KEY_R)
+	check(a.menu.capturing and a.mode=="title" and b.maps[0].light==KEY_J,"reserved rematch cannot be bound")
+	send_button(KEY_U)
+	check(a.menu.save_error and a.hud.button("light")=="U","failed controls write warns but keeps session binding")
+	b.load_for(path)
+	send_button(KEY_ENTER)
+	send_button(KEY_U)
+	for i in 4: send_button(KEY_DOWN)
+	send_button(KEY_ENTER)
+	send_button(KEY_SPACE)
+	check(a.hud.button("jump")=="F" and a.hud.button("parry")=="Space" and not a.menu.save_error,"key collision swaps both HUD hints")
+	send_button(KEY_ENTER)
+	send_button(MOUSE_BUTTON_MIDDLE,-2)
+	send_button(KEY_DOWN)
+	send_button(KEY_ENTER)
+	send_button(JOY_BUTTON_DPAD_LEFT,4)
+	check(a.hud.button("echo")=="D←" and a.menu.visible,"D-pad capture binds instead of navigating")
+	send_button(MOUSE_BUTTON_LEFT,-2,Vector2(932,534))
+	send_button(MOUSE_BUTTON_LEFT,-2,Vector2(1006,567))
+	var loaded := Bindings.new()
+	loaded.load_for(path)
+	check(loaded.maps==b.maps and loaded.zones==[15,25] and loaded.maps[1].parry==MOUSE_BUTTON_MIDDLE,"reload all devices and independent mouse-adjusted zones")
+	send_button(KEY_ESCAPE)
+	send_button(KEY_T)
+	send_button(KEY_J)
+	a.drive()
+	check(a.duel.action=="idle" and a.duel.ticks==1,"old binding and menu presses never reach gameplay")
+	send_button(KEY_U)
+	for i in 14: a.drive()
+	send_button(JOY_BUTTON_X,4)
+	for i in 4: a.drive()
+	check(a.duel.action=="light2" and a.hud.pad_hints,"remapped key continues into pad combo")
+	send_button(KEY_R)
+	send_button(MOUSE_BUTTON_MIDDLE,-2,Vector2.ZERO,[true])
+	for i in 10: a.drive()
+	check(a.duel.guard and a.hud.button("parry",true).contains("Chuột giữa"),"mouse shortcut holds guard and appears in pause hint")
+	send_button(KEY_ESCAPE)
+	send_button(JOY_BUTTON_X,4)
+	send_button(JOY_BUTTON_A,4)
+	a.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+	send_button(KEY_K)
+	a.notification(Node.NOTIFICATION_APPLICATION_FOCUS_IN)
+	a._physics_process(1.0/60)
+	check(a.menu.visible and not a.menu.capturing and b.maps[0].light==KEY_U and a.duel.ticks==10,"focus loss cancels capture without resuming")
+	send_button(JOY_BUTTON_A,4)
+	Input.joy_connection_changed.emit(4,false)
+	check(not a.menu.capturing and a.menu.visible and a.mode=="pause","controller loss cancels capture and stays paused")
+	send_button(KEY_ESCAPE)
+	send_button(KEY_ESCAPE)
+	a.drive()
+	check(not a.duel.guard and a.press=="","pause drops mouse guard even before release")
+	send_button(MOUSE_BUTTON_MIDDLE,-2,Vector2.ZERO,[false])
+	send_button(KEY_R)
+	a.duel.echoes.append("ring")
+	send_button(JOY_BUTTON_DPAD_LEFT,5)
+	check(a.hud.echo_key(a.duel)=="D←","ready seal names the remapped pad button")
+	a.drive()
+	check(a.duel.action=="echo" and a.duel.echoes.is_empty(),"remapped pad spends one seal")
+	var cfg := ConfigFile.new()
+	cfg.load(b.path)
+	var duplicate:Dictionary = cfg.get_value("controls","keyboard")
+	duplicate.light = duplicate.heavy
+	cfg.set_value("controls","keyboard",duplicate)
+	cfg.save(b.path)
+	loaded.load_for(path)
+	check(loaded.maps==b.maps and loaded.zones==[15,20],"duplicate binding falls back to the last good save")
+	var partial := ConfigFile.new()
+	partial.set_value("controls","version",1)
+	partial.save(b.path+".bak")
+	loaded.load_for(path)
+	check(loaded.maps==Bindings.DEFAULTS and loaded.zones==[20,20],"incomplete backup and bad main file restore defaults")
+	send_button(KEY_ESCAPE)
+	send_button(KEY_C)
+	send_button(MOUSE_BUTTON_LEFT,-2,Vector2(320,597))
+	check(a.menu.capturing and b.zones==[15,25],"reset waits for confirmation")
+	send_button(MOUSE_BUTTON_LEFT,-2,Vector2(320,597))
+	loaded.load_for(path)
+	check(not a.menu.capturing and not a.menu.save_error and b.maps==Bindings.DEFAULTS and loaded.zones==[20,20],"second click confirms and persists defaults")
+	send_button(KEY_ESCAPE)
+	for suffix in ["",".bak"]: DirAccess.remove_absolute(ProjectSettings.globalize_path(b.path+suffix))
+	b.load_for(a.profile.path)
+
+func stick_limits(a):
+	var b = a.controls.bindings
+	var boundary := true
+	var response := true
+	for zone in range(5,51,5):
+		b.zones = [zone,55-zone]
+		a.launch(true,186)
+		var pos:Vector3 = a.duel.hero
+		var pitch:float = a.cam.pitch
+		stick_motion(JOY_AXIS_LEFT_X,zone*0.01)
+		stick_motion(JOY_AXIS_RIGHT_Y,(55-zone)*0.01)
+		a.drive()
+		boundary = boundary and pos==a.duel.hero and pitch==a.cam.pitch
+		stick_motion(JOY_AXIS_LEFT_X,zone*0.01+0.001)
+		stick_motion(JOY_AXIS_RIGHT_Y,(55-zone)*0.01+0.001)
+		a.drive()
+		response = response and a.duel.walking and a.cam.pitch>pitch
+		send_button(KEY_SHIFT)
+		a.drive()
+		response = response and a.duel.dash_dir.dot(a.cam.relative(1,0))>0.999
+		stick_motion(JOY_AXIS_LEFT_X,0)
+		stick_motion(JOY_AXIS_RIGHT_Y,0)
+	check(boundary and response,"all ten deadzones include the boundary and preserve walking, aim and dash just outside")
+	b.reset()
+	for unplug in [false,true]:
+		a.launch(true,186)
+		stick_motion(JOY_AXIS_LEFT_Y,-0.8)
+		stick_motion(JOY_AXIS_RIGHT_Y,0.7)
+		a.drive()
+		var pitch:float = a.cam.pitch
+		if unplug: Input.joy_connection_changed.emit(4,false)
+		else:
+			a.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+			a.notification(Node.NOTIFICATION_APPLICATION_FOCUS_IN)
+		send_button(JOY_BUTTON_START,5)
+		if unplug: Input.joy_connection_changed.emit(4,true)
+		send_button(JOY_BUTTON_RIGHT_STICK,4)
+		a.drive()
+		check(a.mode=="play" and not a.duel.walking and a.cam.pitch==pitch,"no stale sticks on pad return, unplug="+str(unplug))
+		stick_motion(JOY_AXIS_LEFT_Y,0)
+		stick_motion(JOY_AXIS_LEFT_Y,-0.8)
+		a.drive()
+		check(a.duel.walking and a.cam.pitch==pitch,"left recovers without reactivating right, unplug="+str(unplug))
+		stick_motion(JOY_AXIS_LEFT_Y,0)
+		stick_motion(JOY_AXIS_RIGHT_Y,0)
+
+func frame_history(a):
+	a.launch(true,186)
+	send_button(KEY_F5)
+	send_button(KEY_K)
+	send_button(KEY_J)
+	a.drive()
+	var frames:Array = a.controls.history
+	check(frames[0].pressed_edges==["heavy","light"] and a.duel.action=="light1","debug retains press order and consumes only last attack")
+	for i in 300: a.drive()
+	check(frames.size()==300 and frames.front().tick==2 and frames.back().tick==301 and frames.front().pressed_edges.is_empty(),"debug keeps the last 300 ticks only")
+	send_button(KEY_F5)
+	a.drive()
+	check(frames.is_empty(),"turning debug off clears and stops recording")
+
 func interruptions(a):
 	var pad := InputEventJoypadButton.new()
 	pad.device = 2
@@ -599,6 +907,211 @@ func interruptions(a):
 	stick_motion(JOY_AXIS_LEFT_Y,0)
 	stick_motion(JOY_AXIS_RIGHT_Y,0)
 
+func pair_skin(actor,clip:String,ticks:int,recovery:Duel=null):
+	var rig:Skeleton3D = actor.pair.bones
+	# The plates have one rigid influence per vertex. Reconstruct their positions
+	# from the imported skin, including the soles and the phase-two wings.
+	var points := {}
+	var valid := true
+	for mesh in rig.find_children("*","MeshInstance3D",true,false):
+		var skin:Skin = mesh.skin
+		for surface in mesh.mesh.get_surface_count():
+			var arrays:Array = mesh.mesh.surface_get_arrays(surface)
+			var vertices:PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+			var weights:PackedFloat32Array = arrays[Mesh.ARRAY_WEIGHTS]
+			var joints:PackedInt32Array = arrays[Mesh.ARRAY_BONES]
+			valid = valid and weights.size()==4*vertices.size()
+			for i in vertices.size():
+				var bind:int = joints[i*4]
+				var index := rig.find_bone(skin.get_bind_name(bind))
+				valid = valid and index>=0 and is_equal_approx(weights[i*4],1.0)
+				if not points.has(index): points[index] = PackedVector3Array()
+				points[index].append(skin.get_bind_pose(bind)*vertices[i])
+	var floor_y := INF
+	var drift := 0.0
+	var feet := {}
+	for t in ticks+1:
+		if recovery:
+			recovery.left = ticks-t
+			actor.pose(recovery,0)
+		else:
+			actor.pair.sample(clip,t)
+		for index in points:
+			var pose := rig.get_bone_global_pose(index)
+			for vertex in points[index]:
+				var position:Vector3 = pose*vertex
+				floor_y = minf(floor_y,position.y)
+		for id in ["foot_L","foot_R"]:
+			var sole := rig.get_bone_global_pose(rig.find_bone(id)).origin
+			if t==0: feet[id] = sole
+			drift = maxf(drift,feet[id].distance_to(sole))
+		valid = valid and rig.get_bone_global_pose(rig.find_bone("root")).is_equal_approx(Transform3D.IDENTITY)
+	print(clip," frames=",ticks+1," floor_y=",floor_y," foot_drift=",drift)
+	check(valid and floor_y>=0 and floor_y<0.01 and drift<0.05,"in-place skin and grounded feet: "+clip)
+
+func pair_contact(a):
+	var ready := true
+	for actor in [a.knight,a.hero]:
+		var bones = actor.find_children("*","Skeleton3D",true,false)
+		var players = actor.find_children("*","AnimationPlayer",true,false)
+		if bones.size()!=1 or players.size()!=1:
+			ready = false
+			continue
+		for socket in ["root","pelvis","spine","grip_R","fx_tip","fx_base","chest_lock","foot_L","foot_R"]:
+			ready = ready and bones[0].find_bone(socket)>=0
+		var clip := "cleave" if actor==a.knight else "parry"
+		var ticks:int = Duel.Knight.MOVES.cleave.clip_ticks if actor==a.knight else 19
+		ready = ready and players[0].has_animation(clip) and is_equal_approx(players[0].get_animation(clip).length*60,ticks)
+		if ready and actor==a.hero: pair_skin(actor,clip,ticks)
+	check(ready,"two imported skeletons carry the standard sockets and full clip lengths")
+	if not ready: return
+	var aligned := true
+	var released := true
+	for guide in [false,true]:
+		for sample in [[1,2.0],[5,2.8],[9,4.0],[10,4.0],[13,5.0],[14,5.0]]:
+			var age:int = sample[0]
+			var d := Duel.new()
+			d.assist = guide
+			d.boss = Vector3.ZERO
+			d.hero = Vector3.BACK*sample[1]
+			d.telegraph("cleave")
+			var limit := 13 if guide else 9
+			while d.state=="wind":
+				d.step(Vector3.ZERO,"parry" if d.left==age else "")
+				a.knight.pose(d,0)
+				a.hero.pose(d,0,a.knight)
+			var boss = a.knight.pair.bones
+			var hero = a.hero.pair.bones
+			aligned = aligned and boss.is_visible_in_tree() and hero.is_visible_in_tree()==(age<=limit)
+			if age<=limit:
+				var points := PackedVector3Array()
+				for rig in [boss,hero]:
+					for socket in ["fx_base","fx_tip"]:
+						points.append(rig.to_global(rig.get_bone_global_pose(rig.find_bone(socket)).origin))
+				var pair := Geometry3D.get_closest_points_between_segments(points[0],points[1],points[2],points[3])
+				aligned = aligned and pair[0].distance_to(pair[1])<0.05
+				aligned = aligned and points[1].is_equal_approx(a.knight.trail.history.front()[1])
+			d.begin("shift",88)
+			d.start("idle")
+			a.knight.pose(d,0)
+			a.hero.pose(d,0)
+			released = released and not boss.is_visible_in_tree() and not hero.is_visible_in_tree()
+	check(aligned,"cleave and successful parry meet in 3D at 2 to 5 m on early and late inputs in both modes")
+	check(released,"interrupting the pair releases both rigs immediately")
+
+func chest_clearance(a) -> float:
+	var rig:Skeleton3D = a.hero.pair.bones
+	var chest:Transform3D = a.hero.torso.global_transform
+	if rig.is_visible_in_tree():
+		chest = rig.global_transform*rig.get_bone_global_pose(rig.find_bone("spine"))
+	var local := chest.affine_inverse()
+	var base:Vector3 = local*a.knight.sword.to_global(Vector3.UP*0.33)
+	var tip:Vector3 = local*a.knight.sword.to_global(Vector3.UP*1.92)
+	# Match the tapered chest column in Vessel, including its local depth scale.
+	var clearance := INF
+	for i in 301:
+		var p := base.lerp(tip,i/300.0)
+		if p.y<0.03 or p.y>0.55: continue
+		var radius := lerpf(0.195,0.315,(p.y-0.03)/0.52)
+		clearance = minf(clearance,Vector2(p.x,p.z/0.69).length()-radius)
+	return clearance
+
+func parry_recovery(a):
+	var recoil:Duel = setup("cleave",1)
+	recoil.step(Vector3.ZERO,"parry")
+	pair_skin(a.knight,"cleave recoil",recoil.duration,recoil)
+	var clear := true
+	var steady := true
+	for gap in [2.0,2.8,4.0,5.0]:
+		for age in [1,5,9,13]:
+			var d := Duel.new()
+			d.assist = age==13
+			d.boss = Vector3.ZERO
+			d.hero = Vector3.BACK*gap
+			d.telegraph("cleave")
+			d.left = age
+			run_ticks(d,age,"parry")
+			clear = clear and d.parries==1
+			var last := Vector3.ZERO
+			while d.state=="recover":
+				a.knight.pose(d,0)
+				a.hero.pose(d,0,a.knight)
+				var tip:Vector3 = a.knight.sword.to_global(Vector3.UP*1.92)
+				clear = clear and chest_clearance(a)>0 and tip.y>0.05
+				if last!=Vector3.ZERO: steady = steady and tip.distance_to(last)<1.0
+				last = tip
+				d.step()
+	check(clear,"parried cleave clears the chest through both poses and the entire recovery")
+	check(steady,"parry recoil returns to rest without a one-metre jump")
+
+func rig_transitions(a):
+	var complete := true
+	for actor in [a.hero,a.knight]:
+		var trees = actor.find_children("*","AnimationTree",true,false)
+		complete = complete and trees.size()==1 and trees[0].active
+	for spec in Duel.Knight.MOVES.values():
+		var player:AnimationPlayer = a.knight.pair.player
+		complete = complete and player.has_animation(spec.animation) and is_equal_approx(player.get_animation(spec.animation).length*60,spec.clip_ticks)
+		if player.has_animation(spec.animation): pair_skin(a.knight,spec.animation,spec.clip_ticks)
+	check(complete,"manual AnimationTrees and six boss clips matching AttackSpec")
+	for state in ["break","shift","held"]:
+		var boss:bool = state!="held"
+		var actor = a.knight if boss else a.hero
+		var peak := 0.0
+		var frozen := true
+		var cleared := true
+		for guide in [false,true]:
+			var d := Duel.new()
+			d.assist = guide
+			d.hero = Vector3.BACK*2.8
+			d.boss = Vector3.ZERO
+			d.telegraph("cleave")
+			var contact := d.duration
+			var previous := Vector3.ZERO
+			var started := false
+			for i in range(1,contact+24):
+				var press := "parry" if i==contact-(4 if boss else 16) else ""
+				var stopped := d.freeze>0
+				d.step(Vector3.ZERO,press,not boss)
+				if boss and i==contact-2:
+					if state=="shift": d.phase = 2
+					d.begin(state,88 if state=="shift" else 86)
+					d.freeze = 3
+				a.knight.pose(d,0)
+				a.hero.pose(d,0,a.knight)
+				var tip:Vector3 = actor.sword.to_global(Vector3.UP*(1.92 if boss else 1.56))
+				if started and not actor.pair.model.visible:
+					peak = maxf(peak,tip.distance_to(previous))
+					if stopped: frozen = frozen and tip.is_equal_approx(previous)
+					cleared = cleared and actor.torso.visible and actor.trail.history.is_empty()
+				if actor.pair.model.visible: started = true
+				previous = tip
+			cleared = cleared and started and not actor.pair.model.visible
+		print("exit ",state," peak=",peak)
+		check(cleared and frozen and peak<1.0,"clip exit keeps every step below 1 m and holds through hit stop: "+state)
+	var above := true
+	var steady := true
+	var held := true
+	for spec in Duel.Knight.MOVES.values():
+		for left in [1,4,8,spec.contact_tick-13,spec.contact_tick]:
+			for state in ["shift","break"]:
+				var d = setup(spec.id,left)
+				a.knight.pose(d,0)
+				var last:Vector3 = a.knight.sword.to_global(Vector3.UP*1.92)
+				d.begin(state,88 if state=="shift" else 86)
+				d.freeze = 5
+				for frame in 30:
+					a.knight.pose(d,maxi(frame-5,0)/60.0)
+					var tip:Vector3 = a.knight.sword.to_global(Vector3.UP*1.92)
+					if frame>0 and frame<=5: held = held and last.distance_to(tip)<0.0001
+					above = above and tip.y>0.05
+					steady = steady and last.distance_to(tip)<1.0
+					last = tip
+					d.step()
+	check(above,"the tip stays above the floor after interruption of each boss clip")
+	check(steady,"early and late interruptions keep every step below 1 m for all six clips")
+	check(held,"a frozen transition does not drift after sampling the same pose repeatedly")
+
 func knight_signals(a):
 	a.launch(true)
 	var d = a.duel
@@ -612,7 +1125,7 @@ func knight_signals(a):
 		var span:float = knight.wings.scale.x if knight.wings.visible else 0.0
 		gradual = gradual and span>=opened and span-opened<0.08
 		opened = span
-		d.advance_knight()
+		d.advance_boss()
 	check(gradual and opened>0.99,"phase two unfolds the wings without popping into view")
 	var clear := true
 	var distinct := true
@@ -652,6 +1165,76 @@ func knight_signals(a):
 	a.launch(true)
 	check(not knight.wings.visible and knight.trail.history.is_empty(),"rematch clears wings and the previous windup")
 
+func knight_contact(a):
+	var knight = a.knight
+	var attached := true
+	var held := true
+	var linked := true
+	for id in ["cleave","lance","fall","ring","twin"]:
+		var aligned := true
+		for angle in 8:
+			var dir := Vector3.BACK.rotated(Vector3.UP,angle*PI/4)
+			var d := Duel.new()
+			d.phase = 2
+			d.hero = dir*(7.5 if id=="lance" else 1.4)
+			d.boss = -d.hero
+			d.telegraph(id)
+			knight.pose(d,0)
+			for swing in (2 if id=="twin" else 1):
+				for i in d.left-1:
+					d.step()
+					knight.pose(d,0)
+				var dodge:bool = id=="twin" and swing==0
+				var command := "parry" if id=="cleave" else ""
+				d.step(dir.cross(Vector3.UP),"dash" if dodge else command)
+				knight.pose(d,0)
+				var tip:Vector3 = knight.sword.to_global(Vector3.UP*1.92)
+				if d.origin!=d.end:
+					# The line ends on the floor. Compare the projected edge, not the 3D tip.
+					var base:Vector3 = knight.sword.to_global(Vector3.UP*0.19)
+					var edge := Geometry3D.get_closest_point_to_segment(d.end,Duel.ground(base),Duel.ground(tip))
+					var axis := Geometry3D.get_closest_point_to_segment(Duel.ground(tip),d.origin,d.end)
+					aligned = aligned and edge.distance_to(d.end)<=Duel.HERO_RADIUS
+					aligned = aligned and axis.distance_to(Duel.ground(tip))<=d.width+Duel.HERO_RADIUS
+				var trail:Array = knight.trail.history
+				if id!="lance":
+					attached = attached and d.freeze>0 and trail.size()>1 and tip.is_equal_approx(trail.front()[1])
+				var arc := trail.duplicate()
+				for i in d.freeze-1:
+					d.step()
+					knight.pose(d,0)
+					held = held and trail==arc and tip.is_equal_approx(knight.sword.to_global(Vector3.UP*1.92))
+				if dodge:
+					for i in d.freeze+d.left:
+						d.step()
+						knight.pose(d,0)
+					linked = linked and d.move=="return" and d.left==d.duration and d.face.dot(dir)<0.99 and trail.is_empty()
+		if id in ["cleave","lance","twin"]:
+			check(aligned,"contact follows the locked line in eight directions: "+id+(" and return" if id=="twin" else ""))
+	check(attached,"the last ribbon sample meets the blade at contact during damage, dodge and parry")
+	check(held,"hit stop holds the contact pose without replacing the arc with repeated samples")
+	check(linked,"a side dodge gives return its own locked direction and a clean ribbon")
+
+func knight_interruption(knight):
+	for hp in [2,577,578,1150]:
+		knight.clear_trail()
+		var d = setup("twin",7 if hp==1150 else 5)
+		d.bhp = hp
+		d.stagger = 0 if hp==1150 else 98
+		for i in 4:
+			d.step(Vector3.ZERO,"light" if i==0 else "")
+			knight.pose(d,0)
+		var active:bool = knight.trail.strip.get_surface_count()>0
+		d.step()
+		knight.pose(d,0)
+		var trail:Array = knight.trail.history
+		if hp==1150:
+			var attached:bool = not trail.is_empty() and trail.front()[1].is_equal_approx(knight.sword.to_global(Vector3.UP*1.92))
+			check(active and d.state=="wind" and d.freeze>0 and attached,"a light hit holds the current windup even before boss contact")
+		else:
+			var cleared:bool = trail.is_empty() and knight.trail.strip.get_surface_count()==0
+			check(active and d.freeze>0 and d.hits==0 and cleared,"an interrupted swing has no ribbon on the cancellation tick, hp="+str(hp))
+
 func warning_area(a):
 	var single := true
 	var aligned := true
@@ -680,6 +1263,31 @@ func warning_area(a):
 				if node is MeshInstance3D and node.visible: clears = false
 	check(single and aligned,"one floor warning covers both caps and the side at the last windup tick in eight directions")
 	check(clears,"floor warning clears on the contact tick for all six moves")
+
+func boss_hud(hud):
+	# Bounds of visible helmet pixels above y=170 in the 720p totality captures.
+	var helmet := Rect2(627,11,276,159)
+	check(not hud.BOSS_HEADER.intersects(helmet) and not hud.BOSS_CUE.intersects(helmet),"boss meters and warnings clear the helmet during totality")
+	var fits := true
+	var grounded := true
+	var airborne := true
+	var outside := true
+	var clears := true
+	for id in Duel.Knight.MOVES:
+		var d = setup(id,1)
+		var title:String = Duel.Knight.MOVES[id].title
+		fits = fits and hud.font.get_string_size(title,HORIZONTAL_ALIGNMENT_LEFT,-1,hud.CUE_SIZE).x<=160
+		grounded = grounded and hud.boss_hint(d)==("NHẢY HOẶC NÉ" if id=="ring" else "PHẢN HOẶC NÉ")
+		d.hero.y = 1.35
+		fits = fits and hud.font.get_string_size(hud.boss_hint(d),HORIZONTAL_ALIGNMENT_LEFT,-1,hud.CUE_SIZE).x<=hud.BOSS_TRACK.size.x
+		airborne = airborne and hud.boss_hint(d)==("SÓNG SÁT ĐẤT" if id=="ring" else "CÓ THỂ TRÚNG TRÊN KHÔNG")
+		d.hero.x += 8
+		outside = outside and hud.boss_hint(d)=="NGOÀI TẦM"
+		d.step()
+		clears = clears and hud.boss_hint(d)==""
+	check(fits,"move names and long airborne hints fit their columns at 720p")
+	check(grounded and airborne and outside,"all six warnings follow height and range on the last windup tick")
+	check(clears,"boss hint clears on contact including the gap between twin swings")
 
 func impact_cues(a):
 	var aligned := true
@@ -789,6 +1397,79 @@ func impact_cues(a):
 	a.settings()
 	a.launch(true)
 	check(not seal.root.visible and not a.fx.warning.visible,"rematch clears frozen seal and floor cue")
+
+func cinematic_cues(a):
+	var f:Dictionary = a.profile.fields
+	var saved := [f.reduced,f.low,f.sound,f.assist]
+	f.sound = false
+	f.assist = false
+	var contact := true
+	var charge := true
+	var finish := true
+	var clean := true
+	for preset in ["normal","reduced","low"]:
+		f.reduced = preset=="reduced"
+		f.low = preset=="low"
+		a.settings()
+		for angle in 8:
+			a.launch(true)
+			var d:Duel = a.duel
+			d.hero = Vector3.BACK.rotated(Vector3.UP,angle*PI/4)*2.0
+			d.boss = -d.hero
+			d.facing = d.toward()
+			d.echoes.assign(["fall","ring","lance"])
+			d.telegraph("cleave")
+			d.left = 5
+			a.handle(KEY_F)
+			for tick in 5: a._physics_process(1.0/60)
+			var pair := Geometry3D.get_closest_points_between_segments(
+				a.hero.sword.to_global(Vector3.UP*0.33),a.hero.sword.to_global(Vector3.UP*1.56),
+				a.knight.sword.to_global(Vector3.UP*0.33),a.knight.sword.to_global(Vector3.UP*1.92))
+			contact = contact and d.echoes==["ring","lance","cleave"] and a.hud.seal_age(d)==0
+			contact = contact and a.fx.seal_mark!=null and a.fx.seal_mark.global_position.distance_to(pair[0])<0.001
+			for tick in 28: a._physics_process(1.0/60)
+			clean = clean and a.hud.seal_age(d)==-1
+		for lethal in [false,true]:
+			a.launch(true)
+			var d:Duel = a.duel
+			clean = clean and a.fx.seal_mark==null and not a.fx.gathering.visible
+			d.energy = 100
+			d.bhp = 1 if lethal else 420
+			d.phase = 2
+			d.telegraph("lance")
+			var slot = a.fx.pool[a.fx.cursor]
+			a.handle(KEY_Q)
+			for tick in 17:
+				a._physics_process(1.0/60)
+				charge = charge and a.fx.gathering.visible and a.fx.warning.visible and not slot.root.visible
+				charge = charge and is_equal_approx(a.fx.gather_ink.get_shader_parameter("age"),(tick+1)/18.0)
+			a.change("pause")
+			f.reduced = not f.reduced
+			a.settings()
+			charge = charge and a.fx.gather_ink.get_shader_parameter("reduced")==a.fx.reduced and d.age==17
+			f.reduced = not f.reduced
+			a.settings()
+			a.change("play")
+			a._physics_process(1.0/60)
+			charge = charge and d.age==18 and d.freeze==5 and not a.fx.gathering.visible
+			if not lethal:
+				charge = charge and slot.id=="totality" and slot.root.visible and a.fx.warning.visible
+				continue
+			var visible:int = a.fx.pool.filter(func(item): return item.root.visible).size()
+			finish = finish and visible==1 and slot.id=="finish" and slot.ring.mesh==a.fx.plane
+			finish = finish and not a.fx.warning.visible and a.mode=="ending"
+			for tick in 53: a._physics_process(1.0/60)
+			clean = clean and a.mode=="result" and not slot.root.visible
+	check(contact,"a fourth seal at parry contact starts on the crossed blades in all eight directions")
+	check(charge,"Q gathers for 17 ticks, follows paused presets and gives way to the hit on tick 18")
+	check(finish,"lethal Q replaces overlapping bursts with one breaking halo on every preset")
+	check(clean,"seal, windup and finisher clear on expiry, rematch and results")
+	f.reduced = saved[0]
+	f.low = saved[1]
+	f.sound = saved[2]
+	f.assist = saved[3]
+	a.settings()
+	a.launch(true)
 
 func empty_echo(a):
 	for pad_mode in [false,true]:
@@ -911,11 +1592,385 @@ func echo_hud(a):
 	a.launch(false)
 	check(hud.echo_tip(a.duel)=="" and hud.echo_key(a.duel)=="","training hints clear on a normal rematch")
 
+func observatory(stage):
+	var sectors := 0
+	var valid := true
+	var lights := 0
+	for piece in stage.find_children("*","MeshInstance3D",true,false):
+		if piece.material_override!=stage.porcelain: continue
+		sectors += 1
+		var arrays:Array = piece.mesh.surface_get_arrays(0)
+		var vertices:PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var normals:PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+		var colors:PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+		var indices:PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+		valid = valid and piece.cast_shadow==GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		valid = valid and vertices.size()==normals.size() and vertices.size()==colors.size()
+		valid = valid and not indices.is_empty() and indices.size()%3==0
+		for index in indices:
+			valid = valid and index>=0 and index<vertices.size()
+		for i in vertices.size():
+			var p:Vector3 = piece.to_global(vertices[i])
+			valid = valid and p.is_finite() and Vector2(p.x,p.z).length()>Duel.RADIUS
+			valid = valid and absf(normals[i].length()-1.0)<0.001
+		for sibling in piece.get_parent().get_children():
+			if sibling is MeshInstance3D and sibling.material_override.emission_enabled:
+				lights += 1
+	check(sectors==18 and lights==10 and stage.relics.size()==8,"ten piers and eight island groups retain separate lights and moving relics")
+	check(valid and stage.porcelain.vertex_color_use_as_albedo,"colored sector meshes keep valid indices and unit normals outside the arena")
+
+func dragon_combat():
+	var bad = Duel.DRAGON.duplicate()
+	bad.selector = Duel.KNIGHT.selector
+	check(Duel.DRAGON.validation_error()=="" and Duel.KNIGHT.validation_error()=="" and bad.validation_error()!="","EncounterSpec rejects a mismatched selector")
+	var bad_cone = Duel.DRAGON.selector.MOVES.breath.duplicate()
+	bad_cone.width = bad_cone.reach
+	check(bad_cone.validation_error()!="","the outer half-chord must fit the fire cone")
+	var d := Duel.new(98,Duel.DRAGON)
+	d.boss = Vector3.ZERO
+	d.hero = Vector3.BACK*6
+	d.telegraph("breath")
+	var left := d.left
+	check(left==98 and d.furnace.sectors==1 and d.caught() and not d.covered(Vector3.RIGHT*3,0.35) and not d.covered(Vector3.BACK*8.36,0.35),"breath locks a bounded cone and one sector")
+	run_ticks(d,left-1)
+	check(d.hp==100 and d.furnace.burning==0,"fire is harmless through the last windup tick")
+	d.step(Vector3.ZERO,"parry")
+	check(d.parry_open and d.echoes==["breath"] and d.furnace.burning==66,"fire seal is collectible on the contact tick")
+	run_ticks(d,6)
+	check(d.furnace.burning==66,"hit stop freezes the lava timer")
+	run_ticks(d,18)
+	run_ticks(d,6,"echo")
+	var f := d.furnace
+	check(not f.hot(Vector3(1.04,0,6),0.35) and f.hot(Vector3(1.06,0,6),0.35),"returning the fire seal opens a 2.10 metre corridor after player radius")
+	run_ticks(d,12)
+	check(d.hp==100,"the cooled path prevents a burn")
+	d.hero = Vector3(1.8,0,6)
+	run_ticks(d,30)
+	check(d.hp==91 and d.hits==1,"uncool ground burns on the second pulse")
+	run_ticks(d,16)
+	check(f.sectors==0 and f.cool==Vector3.ZERO,"expiry removes lava and the old cool lane")
+	d.telegraph("breath")
+	d.damage_boss(600,0)
+	check(d.phase==2 and d.state=="shift" and f.sectors==0,"phase shift cancels an impending pour")
+	d.telegraph("breath")
+	check(f.sectors==2 and f.axis.x<0,"the second sector follows the reversed wind")
+	d.damage_boss(5,100)
+	check(d.state=="break" and f.sectors==0,"stagger cancels the paired pour")
+	var wave := Duel.new(48,Duel.DRAGON)
+	wave.telegraph("landing")
+	wave.hero = wave.boss+Vector3.BACK*3
+	run_ticks(wave,wave.left-20)
+	run_ticks(wave,20,"jump")
+	check(wave.hp==100 and wave.echoes==["landing"],"jump over the dragon landing to collect the low wave")
+	var around := true
+	for id in Duel.DRAGON.selector.MOVES:
+		var pinned := Duel.new(42,Duel.DRAGON)
+		pinned.hero = Vector3.FORWARD*12.0
+		pinned.boss = Vector3.FORWARD*10.90
+		pinned.phase = 2
+		pinned.telegraph(id)
+		around = around and pinned.furnace.lead!=Vector3.ZERO and DragonReplay.run_to_exit(pinned)
+	check(around,"run along the rim first when the dragon stands 1.1 metres in front")
+	check(DragonReplay.sweep(80),"240 reachable clearings including rim starts and both phases")
+	for guide in [false,true]:
+		check(DragonReplay.fight(2088,guide),"dragon full fight and input replay, assist="+str(guide))
+
+func dragon_scene(a):
+	var normal:int = a.profile.fields.normal
+	a.handle(KEY_2)
+	a.handle(KEY_ENTER)
+	check(a.duel.encounter==Duel.DRAGON and a.dragon.visible and not a.knight.visible and a.stage.caldera.visible and not a.stage.ruins.visible,"select the dragon and its six-sector arena")
+	a.duel.telegraph("breath")
+	a.refresh(0,true)
+	check(a.fx.warning.visible and is_equal_approx(a.fx.warning_ink.get_shader_parameter("cone_sine"),3.76/8.0),"the floor cone uses the same half-angle as contact")
+	a.handle(KEY_ESCAPE)
+	a.handle(KEY_R)
+	check(a.duel.furnace!=null and a.duel.furnace.sectors==0 and not a.fx.warning.visible and a.duel.ticks==0,"retry from pause keeps the encounter and clears the furnace")
+	a.duel.bhp=1
+	a.duel.energy=100
+	a.handle(KEY_Q)
+	for i in 80: a._physics_process(1.0/60)
+	check(a.mode=="result" and a.duel.outcome=="won" and a.profile.fields.normal==normal and not a.save_error,"dragon victory cannot write the knight's record")
+	a.handle(KEY_M)
+	a.handle(KEY_1)
+	check(a.mode=="title" and a.duel.encounter==Duel.KNIGHT and a.knight.visible and not a.dragon.visible and a.stage.ruins.visible,"return to the observatory without stale furnace geometry")
+
+func empress_combat():
+	var d := Duel.new(9,Duel.EMPRESS)
+	check(Duel.EMPRESS.validation_error()=="" and d.moves.size()==3 and d.furnace==null,"the empress uses the existing encounter and attack specs")
+	d.telegraph("prism")
+	var pivot := d.end
+	var tip := d.mirrors.tip
+	check(d.left==84 and d.caught() and EmpressReplay.distance(d.hero,d.origin,d.end)>1.0,"the first return crosses the player outside the incident ray")
+	d.hero = pivot
+	run_ticks(d,83)
+	check(d.hp==100 and d.end==pivot and d.mirrors.tip==tip and d.left==1,"the two warning segments stay fixed until contact")
+	d.step()
+	check(d.hits==1 and d.hp==78 and d.state=="recover","only one hit at the mirror joint")
+	var overlap := Duel.new(9,Duel.EMPRESS)
+	overlap.assist = true
+	overlap.mirrors.cursor = 0
+	overlap.telegraph("prism")
+	check(overlap.left==96 and overlap.mirrors.tip.is_equal_approx(Vector3.FORWARD*12),"assist adds twelve ticks even for collinear rays")
+	run_ticks(overlap,92)
+	run_ticks(overlap,4,"parry")
+	check(overlap.parries==1 and overlap.echoes==["prism"],"one seal for a parry on overlapping segments")
+	run_ticks(overlap,25)
+	run_ticks(overlap,6,"echo")
+	check(overlap.mirrors.closed==1,"return the stolen ray to close the next intact mirror")
+	overlap.telegraph("prism")
+	check(overlap.mirrors.index==1 and not overlap.mirrors.reflected,"a closed mirror retains the incident ray only")
+	run_ticks(overlap,overlap.left+5)
+	check(overlap.duration==85 and overlap.mirrors.closed==-1,"the seal grants thirty more recovery ticks and expires")
+	var seal := Duel.new(9,Duel.EMPRESS)
+	seal.telegraph("prism")
+	seal.echoes.append("frost")
+	seal.left = 6
+	run_ticks(seal,6,"echo")
+	check(not seal.mirrors.reflected and seal.end==pivot and seal.hp==100 and seal.duration==85,"an ice echo on contact cancels the return before the hit test")
+	var smash := Duel.new(9,Duel.EMPRESS)
+	smash.boss = Vector3(6,0,-10)
+	smash.telegraph("prism")
+	smash.hero = smash.end+Vector3(-0.45,0,1.85)
+	smash.left = 17
+	run_ticks(smash,17,"heavy")
+	check(smash.mirrors.broken[2] and not smash.mirrors.reflected and smash.end==pivot and smash.duration==55,"heavy destroys the targeted pillar on the strike tick without redirecting")
+	check(smash.hp==100 and EmpressReplay.distance(smash.hero,pivot,smash.mirrors.tip)<1.0 and not smash.caught(),"the removed return cannot hurt a player standing in its former path")
+	smash.telegraph("prism")
+	check(smash.mirrors.index==3 and smash.mirrors.reflected,"the next cast skips shattered glass")
+	smash.mirrors.broken.fill(true)
+	smash.telegraph("prism")
+	check(smash.mirrors.index==-1 and not smash.mirrors.reflected and smash.caught() and is_equal_approx(smash.end.length(),12.0),"no pillars leaves a direct line to the rim")
+	var second := Duel.new(9,Duel.EMPRESS)
+	second.telegraph("prism")
+	second.damage_boss(580,0)
+	check(second.phase==2 and second.state=="shift" and not second.mirrors.reflected and second.patterns.choose(2,4)=="prism","phase change interrupts the old cast and opens on a mirror")
+	second.mirrors.cursor=2
+	second.telegraph("prism")
+	check(is_equal_approx((tip-pivot).angle_to(second.mirrors.tip-pivot),PI/10.0),"phase II tilts the outgoing path by eighteen degrees")
+	var rim := Duel.new(9,Duel.EMPRESS)
+	rim.hero = pivot+Vector3(-0.005,0,-0.005)
+	rim.telegraph("prism")
+	check((rim.mirrors.tip-pivot).normalized().distance_to((rim.hero-pivot).normalized())<0.001,"aim within one centimetre of the mirror still follows the player")
+	rim.hero = pivot
+	rim.mirrors.cursor = 2
+	rim.telegraph("prism")
+	check(rim.mirrors.tip.is_equal_approx(-pivot),"exactly at the pivot the ray returns through the centre")
+	var ground := Duel.new(9,Duel.EMPRESS)
+	ground.telegraph("frost")
+	ground.hero = Vector3(0,0,-2)
+	run_ticks(ground,66)
+	check(ground.origin==Vector3(0,0,4) and ground.hp==100 and ground.state=="recover","the delayed footprint stays where it was announced")
+	ground.telegraph("snow")
+	run_ticks(ground,45)
+	run_ticks(ground,23,"jump")
+	check(ground.hp==100 and ground.echoes==["snow"],"jumping over the low wave earns its seal")
+	check(EmpressReplay.sweep(256),"mirror masks and both phases agree with independent floor probes")
+	for guide in [false,true]:
+		check(EmpressReplay.fight(2088,guide),"empress full fight and input replay, assist="+str(guide))
+
+func empress_scene(a):
+	var records:Dictionary = a.profile.fields.duplicate()
+	var pad := InputEventJoypadButton.new()
+	pad.pressed = true
+	pad.button_index = JOY_BUTTON_DPAD_UP
+	a._input(pad)
+	check(a.duel.encounter==Duel.EMPRESS and a.empress.visible and a.stage.hall.visible and not a.stage.ruins.visible and not a.dragon.visible and not a.knight.visible,"select the mirror hall via D-pad up")
+	a.select_pad(-1)
+	a.handle(KEY_3)
+	a.handle(KEY_T)
+	var d = a.duel
+	d.telegraph("prism")
+	a.refresh(0,true)
+	var hall = a.stage.hall
+	var ice = hall.ice
+	check(d.training and not a.fx.warning.visible and ice.get_shader_parameter("tracing") and ice.get_shader_parameter("reflected"),"the mirror floor owns the full warning in training")
+	check(ice.get_shader_parameter("caster")==d.origin and ice.get_shader_parameter("pivot")==d.end and ice.get_shader_parameter("target")==d.mirrors.tip and is_equal_approx(ice.get_shader_parameter("radius"),d.width+d.HERO_RADIUS),"shader endpoints and radius come directly from Duel")
+	d.left = 1
+	a._physics_process(1.0/60)
+	check(hall.beams[0].visible and hall.beams[1].visible and d.hits==1,"both beam meshes fire on the actual damage tick")
+	d.mirrors.broken[2] = true
+	a.handle(KEY_ESCAPE)
+	a.handle(KEY_R)
+	check(a.duel.training and not a.duel.mirrors.broken.has(true) and not hall.beams[0].visible and not ice.get_shader_parameter("tracing"),"retry restores all pillars and clears the old warning")
+	a.handle(KEY_ESCAPE)
+	a.handle(KEY_M)
+	a.handle(KEY_ENTER)
+	a.duel.bhp=1
+	a.duel.energy=100
+	a.handle(KEY_Q)
+	for i in 80: a._physics_process(1.0/60)
+	check(a.mode=="result" and a.duel.outcome=="won" and a.profile.fields==records and not a.save_error,"the empress leaves version one records alone")
+	a.handle(KEY_M)
+	a.handle(KEY_2)
+	check(not hall.visible and not a.empress.visible and a.stage.caldera.visible and a.dragon.visible,"switching to the dragon hides the entire hall")
+	a.handle(KEY_1)
+
+func skills_combat():
+	for weapon in 2:
+		for id in range(1,13):
+			check(SkillMatrix.probe(weapon,id)==[true,true],"benefit and limit for skill %02d with weapon %d"%[id,weapon])
+	var d := Duel.new(2088)
+	var valid := true
+	for slots in [[],[0,1,1,0,0],[1,0,0,8,8],[0,7,0,0,0],[1,0,0,1,0],[0,1,2,7,13],[2,1,2,7,8]]:
+		if d.equip(slots): valid = false
+	check(valid and d.weapon==0 and d.skills.active==[0,0],"invalid choices leave gear unchanged")
+	var slots := [1,1,3,7,8]
+	d.equip(slots)
+	slots[1] = 6
+	d.step()
+	check(not d.equip([0,0,0,0,0]) and d.weapon==1 and d.skills.active[0]==1,"copy the loadout before combat and reject changes during a duel")
+	for side in [-1,1]:
+		var air := Duel.new(2088)
+		air.equip([1,0,0,0,0])
+		air.left = 180
+		air.dash_cd = 40
+		air.step(Vector3.ZERO,"jump")
+		run_ticks(air,11,"light")
+		SkillMatrix.ticks(air,5,"light",Vector3.RIGHT*side)
+		check(air.action=="air2" and is_equal_approx(air.hero.x,1.25*side) and air.dash_cd==23 and air.invul==0,"second aerial cut shifts once and keeps the dodge clock, side="+str(side))
+		run_ticks(air,7)
+		air.step(Vector3.RIGHT*side,"light")
+		check(air.action=="idle" and air.air_count==2,"a third air press cannot extend the side change")
+	var blocked := SkillMatrix.sample(0,1,Duel.KNIGHT)
+	blocked.step(Vector3.ZERO,"jump")
+	blocked.hero.x += 3
+	blocked.boss = blocked.skills.takeoff
+	blocked.step(Vector3.ZERO,"skill1")
+	check(blocked.hero.x>2 and blocked.hero.y>0,"a boss occupying the recorded takeoff blocks recall")
+	var hover := SkillMatrix.sample(1,3,Duel.KNIGHT)
+	run_ticks(hover,14,"jump")
+	hover.telegraph("fall")
+	hover.left = 1
+	hover.step(Vector3.ZERO,"skill1")
+	check(hover.hits==1 and hover.skills.hover_left==0,"a high strike interrupts hovering")
+	var rim := SkillMatrix.sample(1,4,Duel.KNIGHT)
+	rim.hero = Vector3.RIGHT*12
+	rim.echoes.append("cleave")
+	rim.telegraph("fall")
+	rim.left = 1
+	rim.step(Vector3.BACK,"skill1")
+	check(rim.hits==1 and rim.hero.length()<=12.001 and rim.echoes.is_empty(),"slip cannot evade a hit by invulnerability or pass the arena rim")
+	var pier := SkillMatrix.sample(1,6,Duel.EMPRESS)
+	pier.hero = pier.mirrors.sites[0]*0.75
+	pier.telegraph("frost")
+	pier.left = 2
+	run_ticks(pier,12,"skill1")
+	check(pier.hits==1 and not pier.mirrors.broken.has(true),"interrupting the pillar strike before tick eight leaves it intact")
+	var witness := SkillMatrix.sample(1,12,Duel.KNIGHT)
+	witness.phase = 2
+	witness.hero = witness.boss+Vector3.BACK*2
+	witness.telegraph("twin")
+	witness.left = 1
+	witness.step()
+	witness.hero = Vector3.BACK*10
+	run_ticks(witness,13)
+	witness.left = 1
+	witness.step()
+	check(witness.move=="return" and witness.hits==1 and not witness.skills.heal_ready,"taking the first hit disqualifies the full twin sequence")
+	var hot := SkillMatrix.sample(1,5,Duel.DRAGON)
+	hot.furnace.sectors = 1
+	hot.furnace.axis = Vector3.BACK
+	hot.furnace.burning = 7
+	hot.step(Vector3.ZERO,"skill1")
+	check(hot.hp==100 and hot.furnace.burning==6 and hot.furnace.cool!=Vector3.ZERO,"quench underfoot wins the tie with a burn pulse")
+
+func gear_scene(a):
+	var b = a.controls.bindings
+	check(b.skill_label(false,0)=="Z" and b.skill_label(false,1)=="X" and b.skill_label(true,0)=="D←" and b.skill_label(true,1)=="D→","both active skills have keyboard and pad shortcuts")
+	b.bind(Bindings.KEYBOARD,"dash",KEY_Z)
+	b.bind(Bindings.PAD,"jump",JOY_BUTTON_DPAD_LEFT)
+	check(b.skill_label(false,0)=="X" and b.skill_label(false,1)=="V" and b.skill_label(true,0)=="D→" and b.skill_label(true,1)=="D↓","active skill prompts leave custom dash and jump mappings intact")
+	b.reset()
+	send_button(KEY_B)
+	send_button(KEY_RIGHT)
+	check(a.gear.visible and a.hero.dual and a.hero.twins.size()==2 and not a.hero.procedural_grip.visible,"the gear preview equips two distinct grips")
+	var pose := Duel.new(2088)
+	pose.equip([1,0,0,0,0])
+	var clear := true
+	var tips := true
+	var traced := 0
+	for action in ["idle","light1","light2","light3","heavy","air1","air2","plunge","parry","counter","echo","totality","hurt","dash"]:
+		pose.start(action)
+		var timing := pose.attack_data(action) if pose.ATTACKS.has(action) else [0,19]
+		for tick in timing[1]:
+			pose.age = tick+1
+			a.hero.pose(pose,float(tick)/60)
+			for grip in a.hero.twins:
+				for point in [Vector3(0.13,1.13,0),Vector3(0,-0.22,0),Vector3.ZERO]:
+					if grip.to_global(point).y<0: clear = false
+			if pose.age==timing[0]-1:
+				var grip = a.hero.twins[0 if action in ["light2","air2"] else 1]
+				tips = tips and a.hero.sword==grip
+				if not a.hero.trail.history.is_empty():
+					traced += 1
+					tips = tips and a.hero.trail.history[0][1].is_equal_approx(grip.to_global(Vector3(0.13,1.13,0)))
+	check(clear,"both tips and grips stay above the floor in fourteen dual poses")
+	check(tips and traced>0,"the swing alternates grips and the ribbon reaches the curved tip")
+	send_button(KEY_DOWN)
+	send_button(KEY_RIGHT)
+	send_button(KEY_DOWN)
+	send_button(KEY_RIGHT)
+	check(a.gear.draft==[1,1,2,0,0] and a.gear.equipped==[0,0,0,0,0],"draft skills skip duplicate slots without overwriting equipped gear")
+	send_button(KEY_ESCAPE)
+	check(not a.gear.visible and not a.hero.dual and a.hero.procedural_grip.visible and not a.hero.twins[0].visible,"cancel restores the old silhouette")
+	send_button(JOY_BUTTON_B,4)
+	send_button(JOY_BUTTON_DPAD_RIGHT,4)
+	send_button(JOY_BUTTON_DPAD_UP,4)
+	send_button(JOY_BUTTON_DPAD_LEFT,4)
+	send_button(JOY_BUTTON_A,4)
+	check(not a.gear.visible and a.mode=="title" and a.gear.equipped==[1,0,0,0,12],"pad applies a passive and dual grips without leaving the title")
+	send_button(KEY_B)
+	send_button(MOUSE_BUTTON_LEFT,-2,Vector2(445,190))
+	send_button(MOUSE_BUTTON_LEFT,-2,Vector2(448,425))
+	send_button(MOUSE_BUTTON_LEFT,-2,Vector2(261,520))
+	check(not a.gear.visible and a.gear.equipped==[0,0,0,0,0] and not a.hero.dual,"pointer selection restores the base loadout")
+	send_button(KEY_3)
+	send_button(KEY_B)
+	for code in [KEY_RIGHT,KEY_DOWN,KEY_RIGHT,KEY_DOWN,KEY_LEFT,KEY_DOWN,KEY_RIGHT,KEY_DOWN,KEY_LEFT,KEY_LEFT,KEY_ENTER]:
+		send_button(code)
+	send_button(KEY_T)
+	check(a.duel.weapon==1 and a.duel.echoes==["breath"] and a.duel.echo_cap()==2 and a.duel.skills.active==[1,6],"menu choices reach the new duel, including the carried fire seal")
+	var home:Vector3 = a.duel.hero
+	send_button(KEY_SPACE)
+	a.drive()
+	a.duel.hero.x += 2
+	send_button(KEY_Z)
+	a.drive()
+	check(a.duel.hero==home and a.duel.skills.recall_left==0,"the first keyboard skill recalls through the actual input queue")
+	a.duel.hero = a.duel.mirrors.sites[2]*0.72
+	a.duel.telegraph("prism")
+	send_button(JOY_BUTTON_DPAD_RIGHT,4)
+	for i in 8: a._physics_process(1.0/60)
+	check(a.duel.mirrors.broken[2] and not a.stage.hall.ice.get_shader_parameter("reflected"),"the second pad skill breaks a live ray and updates the floor")
+	send_button(KEY_R)
+	a.duel.telegraph("frost")
+	send_button(KEY_E)
+	for i in 6: a._physics_process(1.0/60)
+	check(a.hero.dual and not a.duel.mirrors.broken.has(true) and a.stage.hall.ice.get_shader_parameter("mist") and a.duel.left==84,"retry retains gear and resets the pillars, then mist delays only the footprint")
+	send_button(KEY_ESCAPE)
+	send_button(KEY_M)
+	send_button(KEY_1)
+	send_button(KEY_ENTER)
+	a.duel.bhp=1
+	a.duel.energy=100
+	send_button(KEY_Q)
+	for i in 80: a._physics_process(1.0/60)
+	check(a.mode=="result" and a.duel.outcome=="won" and a.profile.fields.normal==0 and not a.save_error,"the classic v1 record excludes a custom loadout")
+	send_button(KEY_M)
+	a.gear.equipped = [0,0,0,0,0]
+	a.hero.equip_twins(false)
+	a.select_pad(-1)
+
 func integration():
 	var a = load("res://game/arena.tscn").instantiate()
 	a.profile.path = "user://suite-"+str(Time.get_ticks_usec())+"/missing/profile.cfg"
 	root.add_child(a)
 	a.set_physics_process(false)
+	observatory(a.stage)
+	gear_scene(a)
+	dragon_scene(a)
+	empress_scene(a)
 	a.handle(KEY_T)
 	a.handle(KEY_TAB)
 	var forward = a.cam.relative(0,-1)
@@ -955,12 +2010,22 @@ func integration():
 	check(a.mode=="result" and a.duel.outcome=="lost","scene to results")
 	a.handle(KEY_M)
 	check(a.mode=="title","return to title")
+	pair_contact(a)
+	parry_recovery(a)
+	rig_transitions(a)
 	knight_signals(a)
+	knight_contact(a)
+	knight_interruption(a.knight)
 	warning_area(a)
+	boss_hud(a.hud)
 	impact_cues(a)
+	cinematic_cues(a)
 	empty_echo(a)
 	echo_hud(a)
 	interruptions(a)
+	remapping(a)
+	stick_limits(a)
+	frame_history(a)
 	a.launch(true)
 	a.duel.hp=99
 	a.duel.stagger=90
@@ -988,6 +2053,12 @@ func integration():
 	check(a.mode=="result" and a.save_error and a.profile.fields.normal==18 and a.profile.fields.guide==0,"failed write keeps local result and warns")
 	camera_motion(a)
 	jump_framing(a)
+	# The simulated ticks above all run in one frame. Let the mixer finish the
+	# last sounds before destroying the arena, including the slower Q cue.
+	var deadline := Time.get_ticks_msec()+2000
+	while a.sound.voices.any(func(voice): return voice.playing) and Time.get_ticks_msec()<deadline:
+		await process_frame
+	check(not a.sound.voices.any(func(voice): return voice.playing),"the final audio voices drain before arena teardown")
 	a.queue_free()
 
 func _initialize():
@@ -995,14 +2066,20 @@ func _initialize():
 
 func run():
 	windows()
+	lance_rush()
 	boundaries()
 	combat_feedback()
 	abilities()
 	repeated_attacks()
+	attack_markers()
+	attack_validation()
 	boss_patterns()
+	dragon_combat()
+	empress_combat()
+	skills_combat()
 	persistence()
 	stress()
-	integration()
+	await integration()
 	await process_frame
 	await create_timer(0.35).timeout
 	print("RESULT ",checks-fails,"/",checks," failed=",fails)

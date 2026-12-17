@@ -1,0 +1,18 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://game/core/attack_spec.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "return"
+title = "Hồi kiếm"
+kind = "line"
+contact_tick = 34
+recover = 68
+clip_ticks = 102
+power = 15
+width = 1.65
+step = 1.1
+reach = 2.7
+animation = "return"
+warning_cue = "warn"

@@ -15,6 +15,19 @@ Các con số dưới đây là tham số thử trong game/core/duel.gd, 60 tick
 | E | 6 / 28 | Tự tìm boss | Theo ấn |
 | Q | 18 / 52 | Toàn đài | 64 / 64 |
 
+## Song Nhận
+
+Đổi ở sảnh bằng B. Các hàng trên áp dụng cho Kiếm Đơn. Song Nhận thay sáu đòn dưới đây, giữ nhịp bổ xuống, phản kích, E và Q. Khi bắt đầu nhát thứ hai trên không, giữ hướng ngang để đi thêm tối đa 1,25 m trong 5 tick. Mỗi lần nhảy chỉ có một nhát thứ hai, không thêm miễn thương và không đổi hồi né. Xem [bảng kỹ năng và điều kiện](../art_source/M03.md).
+
+| Đòn | Contact / tổng tick | Tầm m | HP / thế |
+|---|---:|---:|---:|
+| J1 | 4 / 13 | 1,87 | 2 / 1 |
+| J2 | 4 / 14 | 1,96 | 2 / 2 |
+| J3 | 7 / 22 | 2,26 | 4 / 3 |
+| K | 14 / 33 | 2,41 | 6 / 5 |
+| Không J1 | 3 / 11 | 2,12 | 3 / 2 |
+| Không J2 | 5 / 12 | 2,26 | 4 / 3 |
+
 ## Cửa sổ và ưu tiên
 
 - Buffer một lệnh mới nhất, tối đa 8 tick hoạt động. Combo J nối trong 44 tick từ lúc bắt đầu nhát trước. Có thể ngắt phần hồi bằng lướt/phản từ contact + 2 tick đã trôi, kiểm trước khi tăng tuổi đòn. Không ngắt E hoặc Q. Tránh spam nút khi chờ đòn.

@@ -16,13 +16,13 @@ func _ready():
 	material.vertex_color_use_as_albedo = true
 	material.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 
-func trace(blade:Node3D,length:float,col:Color,active:bool,reduce:bool):
+func trace(blade:Node3D,length:float,col:Color,active:bool,reduce:bool,tip_x:=0.0):
 	strip.clear_surfaces()
 	if reduce:
 		history.clear()
 		return
 	if active:
-		history.push_front([blade.to_global(Vector3.UP*0.33),blade.to_global(Vector3.UP*length)])
+		history.push_front([blade.to_global(Vector3.UP*0.33),blade.to_global(Vector3(tip_x,length,0))])
 	if history.size()>7 or (not active and history.size()>0):
 		history.pop_back()
 	if history.size()<2: return

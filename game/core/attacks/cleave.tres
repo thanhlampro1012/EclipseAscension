@@ -1,0 +1,18 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://game/core/attack_spec.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "cleave"
+title = "Trảm nguyệt"
+kind = "line"
+contact_tick = 54
+recover = 52
+clip_ticks = 106
+power = 17
+width = 1.6
+step = 1.1
+reach = 2.65
+animation = "cleave"
+warning_cue = "warn"

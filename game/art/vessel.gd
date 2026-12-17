@@ -1,5 +1,7 @@
 extends "res://game/art/forge.gd"
 
+const PairRig = preload("res://game/art/pair_rig.gd")
+
 # Local forward is -Z. Animation pivots are independent of the hurt volumes.
 var enemy := false
 var torso:Node3D
@@ -7,6 +9,10 @@ var mantle:Node3D
 var arms:Array[Node3D] = []
 var legs:Array[Node3D] = []
 var sword:Node3D
+var procedural_grip:Node3D
+var twins:Array[Node3D] = []
+var dual := false
+var pair:PairRig
 var crown:Node3D
 var wings:Node3D
 var strips:Array[Node3D] = []
@@ -117,6 +123,7 @@ func _ready():
 		shard(arm,Vector3(s*0.065,-0.05,-0.149),0.104,0.182,plate).rotation.z = PI+s*0.34
 		shard(arm,Vector3(s*0.128,0.024,0),0.101,0.29 if enemy else 0.145,plate).rotation.z = -s*0.59
 	sword = joint(arms[1],Vector3(0,-0.62,0))
+	procedural_grip = sword
 	column(sword,Vector3.ZERO,0.038,0.038,0.51,dark)
 	shard(sword,Vector3(0,0.21,0),0.291,0.089,gold)
 	var blade_length := 1.92 if enemy else 1.56
@@ -147,6 +154,39 @@ func _ready():
 	glow.position = Vector3(0,1.26,-0.6)
 	add_child(glow)
 
+func equip_twins(enabled:bool):
+	if enemy or dual==enabled: return
+	clear_trail()
+	dual = enabled
+	procedural_grip.visible = not enabled
+	if enabled and twins.is_empty():
+		for i in 2:
+			var grip := joint(arms[i],Vector3(0,-0.62,0))
+			twins.append(grip)
+			var tint := rune if i else "+ffb353"
+			column(grip,Vector3.ZERO,0.037,0.037,0.39,"101024")
+			shard(grip,Vector3(0,0.145,0),0.22,0.078,"eaba70")
+			facet(grip,Vector3.ZERO,[-0.058,0.15,-0.109,0.39,0.13,1.13,0.117,0.42,0.052,0.15],0.043,"cedfe5")
+			for side in [-1,1]:
+				facet(grip,Vector3(0,0,side*0.044),[-0.053,0.32,0.099,0.96,0.054,0.37,0.0,0.19],0.006,tint)
+			shard(grip,Vector3(0,-0.18,0),0.063,0.093,tint)
+	for grip in twins: grip.visible = enabled
+
+func pose_twins(action:String,lift:float,swing:float,defend:bool,down:bool):
+	var lead := 0 if action in ["light2","air2"] else 1
+	var both := action in ["heavy","plunge","totality","counter","shatter"]
+	for i in 2:
+		var side := -1.0 if i==0 else 1.0
+		var weight := 1.0 if both or i==lead else 0.16
+		var ready := lift*weight
+		var cut := swing*weight
+		arms[i].basis = Basis.from_euler(Vector3(1.12 if defend else 0.37+ready*1.87+cut,side*cut*0.51,side*(0.43+ready*0.85)))
+		var tilt := 0.82 if defend else -0.87+cut*1.28
+		twins[i].basis = Basis.from_euler(Vector3(-2.21+ready*0.51,side*0.32,side*tilt))
+		if down: twins[i].basis = (torso.basis*arms[i].basis).inverse()*Basis(Vector3.RIGHT,-1.86)
+	if lead==0: torso.rotation.y *= -1.0
+	sword = twins[lead]
+
 func unfold(d, time:float):
 	var progress:float = 1.0-float(d.left)/d.duration if d.state=="shift" else 1.0
 	var spread := smoothstep(0.13,0.84,progress)
@@ -160,70 +200,8 @@ func unfold(d, time:float):
 	arms[0].rotation.z -= pulse*(0.26+1.34*spread)
 	arms[1].rotation.z += pulse*(0.26+1.34*spread)
 
-# Pose the blade in the knight's frame so a turn of the shoulders doesn't hide its cue.
-func knight_motion(id:String, load:float, cut:float):
-	var body := Vector3.ZERO
-	var offhand := Vector3.ZERO
-	var arm := Vector3.ZERO
-	var cant := 0.0
-	var pitch := 0.0
-	match id:
-		"cleave":
-			body = Vector3(-0.12,0.69,0.09)
-			offhand = Vector3(0.67,0,-0.6)
-			arm = Vector3(0.62,0,1.46)
-			cant = 1.31
-			pitch = 0.12
-		"lance":
-			body = Vector3(-0.18,0.57,0.36)
-			offhand = Vector3(1.66,0,-0.41)
-			arm = Vector3(-0.62,0,0.39)
-			cant = 1.32
-			pitch = 1.25
-		"fall":
-			body = Vector3(0.16,-0.12,0)
-			offhand = Vector3(2.17,0,-0.52)
-			arm = Vector3(2.69,0,0.17)
-			cant = -0.27
-			pitch = -0.38
-		"ring":
-			body = Vector3(-0.19,-0.32,-0.17)
-			offhand = Vector3(0.37,0,-1.68)
-			arm = Vector3(0.77,0,1.09)
-			cant = 2.03
-			pitch = 0.27
-		"twin":
-			body = Vector3(-0.18,0.46,0.23)
-			offhand = Vector3(1.31,0,-0.27)
-			arm = Vector3(1.86,0,0.91)
-			cant = 0.68
-			pitch = 0.26
-		"return":
-			body = Vector3(-0.17,-0.76,-0.16)
-			offhand = Vector3(-0.68,0,-0.97)
-			arm = Vector3(1.36,0,-0.58)
-			cant = -1.14
-			pitch = 0.36
-	var ready := smoothstep(0.0,0.74,load)
-	var rest := torso.basis*arms[1].basis*sword.basis
-	torso.rotation = torso.rotation.lerp(body,ready)
-	arms[0].rotation = arms[0].rotation.lerp(offhand,ready)
-	arms[1].rotation = arms[1].rotation.lerp(arm,ready)
-	var raised := Basis(Vector3.FORWARD,cant)*Basis(Vector3.RIGHT,-pitch)
-	var blade := rest.slerp(raised,ready)
-	if cut>0.0:
-		var side := -1.0 if id=="return" else 1.0
-		var sweep := 0.52*side if id in ["cleave","twin","return"] else 0.0
-		var drop := 0.41 if id in ["fall","ring"] else 0.17
-		torso.rotation = torso.rotation.lerp(Vector3(-0.28,-sweep,0),cut)
-		arms[0].rotation = arms[0].rotation.lerp(Vector3(-0.35,0,-0.87),cut)
-		arms[1].rotation = arms[1].rotation.lerp(Vector3(1.62,0,0.3-sweep),cut)
-		var contact := Basis(Vector3.UP,sweep)*Basis(Vector3.RIGHT,-PI/2-drop)
-		blade = blade.slerp(contact,cut)
-	sword.basis = (torso.basis*arms[1].basis).inverse()*blade
-	wings.rotation.x += ready*(1.0-cut)*(0.42 if id=="lance" else -0.25)
-
-func pose(d, time:float):
+func pose(d, time:float, opponent:Node3D=null):
+	if not pair: pair = PairRig.new(self)
 	position = d.boss if enemy else d.hero
 	var f:Vector3 = d.face if enemy else d.facing
 	rotation.y = atan2(-f.x,-f.z)
@@ -239,34 +217,49 @@ func pose(d, time:float):
 			cut = 1.0-smoothstep(0,8,d.left)
 		if d.state in ["recover","link"]:
 			cut = 1.0-smoothstep(0,mini(21,d.duration),d.duration-d.left)
-	elif d.ATTACKS.has(d.action):
-		var at:float = d.ATTACKS[d.action][0]
+	elif d.ATTACKS.has(d.action) or d.action=="shatter":
+		var at:float = 8.0 if d.action=="shatter" else d.attack_data(d.action)[0]
 		if d.age < at: load = d.age/at
 		else: cut = maxf(0,1.0-(d.age-at)/12.0)
 	var defend:bool = not enemy and (d.action=="parry" or d.guard)
-	var lean:bool = not enemy and d.action=="dash"
-	torso.position.y = 0.96 + 0.017*sin(time*3) - (0.21 if down else 0.0)
+	var lean:bool = not enemy and d.action in ["dash","slip"]
+	torso.position = Vector3(0,0.96 + 0.017*sin(time*3) - (0.21 if down else 0.0),0)
 	var lift := 0.0 if enemy else load
 	var swing := 0.0 if enemy else cut
-	torso.rotation = Vector3(-0.85 if down else (-0.62 if lean else -0.08-0.18*swing),0.68*lift-0.78*swing,0)
+	# These pivots also receive blended transforms. Rebuild unit bases so a frozen
+	# frame cannot inherit numerical scale from the previous sample.
+	torso.basis = Basis.from_euler(Vector3(-0.85 if down else (-0.62 if lean else -0.08-0.18*swing),0.68*lift-0.78*swing,0))
 	legs[0].rotation.x = 0.22+stride*0.48+(0.64 if flying else 0.0)
 	legs[1].rotation.x = -0.22-stride*0.48
-	arms[0].rotation = Vector3(0.94 if defend else 0.26-stride*0.38,0,-0.26-swing*0.64)
-	arms[1].rotation = Vector3(1.23 if defend else 0.34+lift*2.23+swing*0.96,0,0.28+lift*0.8)
-	sword.rotation = Vector3(-2.04 if defend else -2.22+lift*0.61-swing*0.33,0.34,0.92 if defend else -0.91)
-	if enemy:
-		unfold(d,time)
-		if (wind or cut>0.0) and not down: knight_motion(d.move,load,cut)
+	arms[0].basis = Basis.from_euler(Vector3(0.94 if defend else 0.26-stride*0.38,0,-0.26-swing*0.64))
+	arms[1].basis = Basis.from_euler(Vector3(1.23 if defend else 0.34+lift*2.23+swing*0.96,0,0.28+lift*0.8))
+	sword = procedural_grip
+	sword.basis = Basis.from_euler(Vector3(-2.04 if defend else -2.22+lift*0.61-swing*0.33,0.34,0.92 if defend else -0.91))
+	if down:
+		# Keep the resting edge above the floor while the torso pitches forward.
+		var resting := Basis(Vector3.UP,-0.78)*Basis(Vector3.RIGHT,-PI/2-0.13)
+		sword.basis = (torso.basis*arms[1].basis).inverse()*resting
+	if enemy: unfold(d,time)
+	if dual: pose_twins(d.action,lift,swing,defend,down)
 	mantle.rotation.x = -0.32-absf(stride)*0.38-(0.61 if flying or lean else 0.0)
 	for i in strips.size(): strips[i].rotation.x = -0.125*sin(time*4+i*0.67)
 	glow.light_energy = 0.27+load*1.65*(1.0-cut)+cut*0.62+(1.0 if defend else 0.0)
-	# Clear the old world-space arc on the contact tick, including during hit stop.
-	if enemy and d.left==d.duration and (wind or d.state in ["shift","break"] or (d.move=="lance" and d.state=="recover")):
-		clear_trail()
-	if not enemy and (down or cut==1.0 or (d.action=="echo" and cut>0.0)):
+	pair.pose(d,self,opponent)
+	if pair.model.visible: sword = pair.socket
+	if enemy:
+		# Break and shift can already be one tick old when the arena first draws them.
+		# The lunge uses its own streak across the locked segment.
+		var reset:bool = d.left==d.duration and (wind or (d.move=="lance" and d.state=="recover"))
+		if reset or down or d.state=="shift":
+			clear_trail()
+			return
+	elif down or cut==1.0 or (d.action=="echo" and cut>0.0):
 		clear_trail()
 		return
-	if not d.freeze or d.outcome!="":
+	# On the first hit-stop tick the pose has advanced. Frozen steps clear the events.
+	if not d.freeze or d.outcome!="" or (enemy and not d.events.is_empty()):
 		# A new swing must not bridge the previous arc across the boss.
-		if not enemy and d.age==1 and d.ATTACKS.has(d.action): trail.history.clear()
-		trail.trace(sword,1.92 if enemy else 1.56,Color(rune.substr(1)),(load>0.38 or cut>0.26) and d.outcome=="",reduced)
+		if not enemy and d.age==1 and (d.ATTACKS.has(d.action) or d.action=="shatter"): trail.history.clear()
+		var reach := 1.13 if dual else (1.92 if enemy else 1.56)
+		var tint := Color("ffb353") if dual and sword==twins[0] else Color(rune.substr(1))
+		trail.trace(sword,reach,tint,(load>0.38 or cut>0.26) and d.outcome=="",reduced,0.13 if dual else 0.0)

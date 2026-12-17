@@ -1,0 +1,12 @@
+[gd_resource type="Resource" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://game/core/encounter_spec.gd" id="1"]
+[ext_resource type="Script" path="res://game/core/empress.gd" id="2"]
+
+[resource]
+script = ExtResource("1")
+id = "empress"
+title = "NỮ HOÀNG BĂNG"
+arena = "Điện Gương"
+shift = "Gương chuyển hướng"
+selector = ExtResource("2")

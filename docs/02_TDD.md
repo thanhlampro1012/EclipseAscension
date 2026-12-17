@@ -6,9 +6,12 @@ Godot Standard 4.7.2, GDScript, Forward+, Windows x86_64. Một đơn vị thế
 
 | Module đang chạy | Hợp đồng |
 |---|---|
-| game/arena.tscn và arena.gd | Khởi tạo stage, actor, HUD, nhận input, trạng thái title/play/pause/ending/result. Reset bằng Duel mới |
+| game/arena.tscn và arena.gd | Khởi tạo stage, actor, HUD, định tuyến sự kiện theo màn hình, quản lý title/play/pause/ending/result. Reset bằng Duel mới |
+| input/commands.gd và input/bindings.gd | Đọc nút và hai cần, tạo lệnh cho từng tick, lưu cấu hình từng loại thiết bị |
+| ui/control_menu.gd | Nhận nút mới, đổi chỗ, chỉnh vùng chết và khôi phục mặc định ở sảnh hoặc khi tạm dừng |
 | core/duel.gd | RefCounted không đọc thiết bị, gọi step(axis, press, holding) đúng 60 Hz. Nguồn chuẩn về phase, hit, tuổi đòn, năng lượng, trạng thái |
-| core/knight.gd | Bảng chiêu và chọn đòn theo khoảng cách, pha, lượt. Không mạng hoặc LLM |
+| core/knight.gd | Nạp và kiểm tra sáu chiêu, chọn đòn theo khoảng cách, pha, lượt |
+| core/attack_spec.gd và core/attacks/*.tres | Mỗi AttackSpec là một [Resource của Godot](https://docs.godotengine.org/en/stable/tutorials/scripting/resources.html) lưu mốc chạm, hồi hoặc nối, vùng trúng, sát thương, dáng và cue báo |
 | core/profile.gd | ConfigFile phiên bản 1, bool cài đặt và số tick kỷ lục cho hai độ khó |
 | art/forge.gd, sanctum.gd, celestial.gdshader | Mesh và material dùng lại trong từng builder, đấu trường, ánh sáng, shader trời, hạt |
 | art/vessel.gd, ribbon.gd | Node3D khớp thủ tục, dáng chiến đấu suy từ state, vệt kiếm từ điểm gốc và ngọn trong world space |
@@ -19,7 +22,28 @@ Một tick lấy lệnh cuối, xử lý hit stop, giảm cooldown, thử tiêu 
 
 `tools/playtest.gd` ghi `action` theo từng sự kiện. Các cột `boss`, `phase`, `seals`, `hp` và `bhp` phản ánh cuối tick. `hit` ghi HP thực trừ của boss, `hurt` ghi HP thực trừ của người chơi và `heal` ghi phần máu hồi được. `perfect` chỉ dùng cho né chuẩn hoặc vượt sóng. Mỗi trận kết thúc có một dòng `P01 result` tổng hợp. Xem [ADR 002](adr/002_SIMULATION.md).
 
-Trong log P01, `echo_press` ghi lần bấm E/RB khi game đang nhận điều khiển. `after_tick` là tick vừa xử lý xong, có thể bằng 0 ở trận mới. `echo_start` ghi tick bắt đầu dùng ấn, kể cả khi bị ngắt ngay tick đó. `event=echo` ghi thời điểm phát hiệu ứng trả ấn. Đối chiếu `event=hit action=echo` để xác nhận sát thương. Một lệnh có thể hết hạn trong buffer hoặc bị lệnh mới thay thế. Xem [đối chiếu P01](../planning/reports/P01-0.1.1.md).
+### Điều khiển S01
+
+`Commands.input_frame()` đóng gói `tick`, `move_world`, `pressed_edges` theo thứ tự bấm đòn, `press` là đòn cuối, `held` là giữ đỡ và `lock` là trạng thái khóa. Khi F5 bật, giữ tối đa 300 tick trong RAM. Tắt F5 hoặc vào trận mới sẽ xóa lịch sử. `change()` xóa phím giữ, đỡ, lệnh chờ và bộ đệm của Duel. Khi tiếp tục hoặc kết nối lại, từng cần đang lệch phải về vùng chết trước khi nhận tín hiệu. Mỗi tay cầm có trạng thái chờ riêng.
+
+Vùng chết tròn bao gồm biên, từ 5% đến 50% theo bước 5 điểm phần trăm. Cần trái ở ngưỡng tùy chỉnh ánh xạ độ lớn ngoài vùng chết sang khoảng (0,2 đến 1] để khớp ngưỡng đi bộ và chọn hướng né của Duel. Cần phải dùng độ lệch gốc bên ngoài ngưỡng. Xem [ADR 004](adr/004_CONTROLS.md) về bảng nút và tệp cài đặt.
+
+### Đọc log thử P01
+
+Các nút trong bảng là mặc định. `Trace` đọc thao tác từ cùng bảng nút với HUD và Arena. Khi đang mở Điều khiển, bấm nút trong menu không tạo mốc hay lệnh chiến đấu trong log.
+
+Đối chiếu trong cùng `match`. `Trace` ghi số trận khi gặp lệnh cần theo dõi đầu tiên hoặc khi quan sát trận ở bước vật lý, kể cả khi đấu lại trước tick đầu. `after_tick` là tick vừa xử lý xong, bằng 0 nếu chưa chạy bước nào. Chỉ ghi lần bấm khi đang chơi, cửa sổ có focus và phím không tự lặp. Một lệnh có thể hết hạn trong bộ đệm hoặc bị lệnh mới thay thế.
+
+| Thao tác | Lúc bấm | Bắt đầu thực hiện | Kết quả cần đối chiếu |
+|---|---|---|---|
+| Phản F/LB | `defense_press` với `command=parry` | `parry_start` | `event=parry` khi đoạt ấn. Khi đỡ được, `event=hurt` có chữ Đỡ |
+| Lướt Shift/B | `defense_press` với `command=dash` | `event=dash` | `event=perfect` khi né chuẩn |
+| Nhảy Space/A | `defense_press` với `command=jump` | `event=jump` | `event=perfect` khi vượt sóng |
+| Trả ấn E/RB | `echo_press` | `echo_start` | `event=echo` khi phát hiệu ứng, `event=hit action=echo` khi gây sát thương |
+
+`defense_press` chụp trạng thái lúc bấm. `freeze` là số tick khựng còn lại. `cooldown` là thời gian hồi phản hoặc lướt, bằng 0 với nhảy. `left` đếm số tick hoạt động còn lại của chiêu khi `state=wind`, ngoài lúc đó ghi 0. Khựng hoặc hủy đòn có thể làm thay đổi thời điểm chạm dự kiến. So với `event=strike` hoặc `event=quake` của chiêu đó. Nếu bị đánh ngắt ngay tick đầu, `parry_start` và `echo_start` vẫn được ghi nhờ `action` ở sự kiện `hurt`. Xem [đối chiếu P01](../planning/reports/P01-0.1.1.md).
+
+Trong lượt thử P01, `Trace` nhận riêng F6 và nút nhấn cần trái (L3) trước khi phím đến Arena. `P01 mark` ghi trận, tick vừa xử lý, nút và trạng thái màn hình tại lúc đánh dấu. `wind` là chiêu đang báo. `contact` là tên và tick của `strike` hoặc `quake` gần nhất trong trận, kể cả khi người chơi tránh được. Đối chiếu `hurt` để biết có nhận đòn hay không. Khi game đóng, `tools/playtest.py` thêm các mốc vào cuối `phieu.md` theo thứ tự bấm. Hai mốc cùng tick vẫn có số riêng.
 
 ## Camera và chuyển động
 
@@ -29,11 +53,12 @@ Trong log P01, `echo_press` ghi lần bấm E/RB khi game đang nhận điều k
 
 ## Hướng phát triển không làm vỡ prototype
 
-1. Tách adapter InputMap hỗ trợ remap và deadzone. Chuyển raw input thành InputFrame gồm tick, move_world, pressed_edges, held, lock. Lưu 300 tick gần nhất trong RAM cho debug tùy chọn. Không thu dữ liệu cá nhân.
-2. Khi hoàn tất timing trận 1, chuyển từng dòng chiêu thành AttackSpec Resource có id, startup, active, recovery, shape, tracking_cutoff, costs, cancel, telegraph, animation và audio cue. Validator từ chối ID trùng, sát thương không có tín hiệu hoặc contact vượt độ dài clip. Giữ test cũ cho đến khi replay hai phiên bản tương đương.
+1. Tiếp tục kiểm [S01](../planning/reports/S01-0.1.1.md) với tay cầm thật, đặc biệt lúc đổi thiết bị giữa combo và đưa từng cần về giữa.
+2. [S02](../planning/reports/S02-0.1.1.md) dùng một AttackSpec Resource cho mỗi chiêu. `contact_tick` đếm từ 1. [S03](../art_source/S03.md) đối chiếu `clip_ticks` với độ dài clip GLB ở 60 Hz. Sáu chiêu hiện khóa hướng ngay lúc báo, xét trúng đúng một tick, không tốn tài nguyên và cùng quy tắc hủy đòn của Duel. Nếu cần thay đổi riêng theo chiêu, xem lại các trường active, tracking_cutoff, costs và cancel trong [ADR 002](adr/002_SIMULATION.md).
 3. Giữ positional model hiện tại cho sàn phẳng. Thêm sweep giữa vị trí cũ và mới của capsule khi mở rộng hurtbox. Với dốc, chỉ một adapter CharacterBody3D phụ trách chuyển động và phản hồi ground normal. Không để cả root motion và script cùng dịch nhân vật.
 4. Authoring đích là GLB → Skeleton3D → AnimationPlayer → AnimationTree với locomotion blend, lớp phần thân trên và transition theo phase. Socket lưỡi, tay và chân đối chiếu tick. Resource animation có thể gọi FX, không đổi health.
-5. Sau S, tách EncounterSpec, WeaponSpec, SkillSpec và ArenaSpec bằng composition. Boss thứ hai triển khai bộ chọn đòn riêng cùng contract. Thêm save v2 với ID ổn định, migration giữ kỷ lục v1 và rollback khi file không hợp lệ. Không dựng ECS, plugin bắt buộc hay hệ máy chủ.
+5. [M01](../art_source/M01.md) tách EncounterSpec. Mỗi Resource trỏ đến bộ chọn chiêu có cùng hàm `choose(phase,gap)`. Mỗi Duel giữ RNG và trạng thái sàn riêng. Gọi `Duel.new(seed)` cho Kỵ Sĩ, `Duel.new(seed,Duel.DRAGON)` cho Rồng Lửa và `Duel.new(seed,Duel.EMPRESS)` cho [Nữ Hoàng Băng](../art_source/M02.md). M02 dùng lại schema hiện có. `Duel.origin`, `Duel.end`, `mirrors.tip` và `mirrors.reflected` xác định cả vùng trúng lẫn hình tia.
+6. [M03](adr/005_LOADOUT.md) dùng WeaponSpec cho thông số đòn và SkillSpec cho hai chủ động, hai nội tại. Duel nhận bản sao lựa chọn trước tick đầu. V1 chỉ ghi kỷ lục trận 01 với Kiếm Đơn và bốn ô trống. Save v2 cùng migration thuộc M04.
 
 ## Lưu và lỗi
 

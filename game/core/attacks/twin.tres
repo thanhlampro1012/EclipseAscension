@@ -1,0 +1,19 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://game/core/attack_spec.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "twin"
+title = "Song trảm"
+kind = "line"
+contact_tick = 43
+recover = 9
+clip_ticks = 52
+power = 13
+width = 1.45
+step = 1.25
+reach = 2.6
+follow_up = "return"
+animation = "twin"
+warning_cue = "warn"

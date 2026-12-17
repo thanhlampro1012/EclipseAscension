@@ -14,7 +14,7 @@ Chạy python tools/check.py từ gốc. Bộ này kiểm tra phiên bản, impo
 | T04 | F vào nhát đầu, né thay F, ép ngưỡng 575 HP trong lúc boss chuẩn bị đánh, Q cùng tick | Nhát nối có báo riêng, phản cắt chuỗi, chuyển pha đúng một lần và không còn hit cũ |
 | T05 | Nhảy qua sóng, lấy 4 ấn, dùng E ba lần. Phản rồi J | Đẩy ấn cũ nhất, tiêu ấn mới nhất, hồi không vượt trần, Q chỉ ở 100 |
 | T06 | Tab, xoay liên tục, khóa lại, dash xuyên, đứng sát 8 đá, nhảy lúc boss lao | Mục tiêu giữ trong vùng nhìn, kể cả lúc đổi chiều. Không kẹt mô hình, ghi clip 60 fps |
-| T07 | Chạy 30 rematch, lặp focus out/in, Esc, thay tay cầm, đổi thiết bị giữa combo | Không tự đánh, không giữ phím cũ, pause không trôi tick, input phục hồi |
+| T07 | Chạy 30 rematch, lặp focus out/in, Esc, thay tay cầm, đổi thiết bị giữa combo. Đổi nút ở sảnh và khi tạm dừng, chỉnh hai cần riêng, mở lại game | Không tự đánh, không giữ phím cũ, pause không trôi tick. Từng cần hoạt động sau khi về giữa. HUD, thao tác và log khớp nút đã lưu |
 | T08 | Lưu hai kỷ lục, đổi ngôn ngữ hệ thống, phá file chính trong hồ sơ thử, thư mục chỉ đọc | Khôi phục backup, không lẫn trợ lực hoặc training. Cảnh báo mà không crash |
 | T09 | So clip ở 720p, 1080p, cửa sổ 16:10, F1–F4, ảnh xám và tắt âm | Không mất chữ/dấu tiếng Việt. Vòng nguy hiểm vẫn đọc được và Q không rung khi giảm FX |
 | T10 | Quay J1, K, parry, Q, shift ở 60 fps, xem 0,25× | Lệch contact ≤2 tick, không xuyên sàn, cue âm và VFX bám hit. So đầu vào đến pose bằng video tốc độ cao |
@@ -22,6 +22,10 @@ Chạy python tools/check.py từ gốc. Bộ này kiểm tra phiên bản, impo
 | T12 | Export release, giải nén máy Windows sạch, tắt mạng, di chuyển thư mục có dấu | Chạy không editor, không yêu cầu admin, save/reload, đóng mở lại và chơi đủ trận |
 | T13 | Thử người mới không có hướng dẫn miệng từ tác giả | Người chơi tự nhận ra cơ chế, thấy công bằng và muốn thử lại |
 | T14 | Sau S, ma trận 3 boss × 2 vũ khí × 2 khó, 12 kỹ năng và save migration | Mỗi tổ hợp hoàn thành được, mở khóa không kẹt, không nhân tài nguyên khi tải lại |
+
+### T14 · Tự kiểm M03
+
+[Skill matrix](../tests/skill_matrix.gd) thử tác dụng và giới hạn của mỗi kỹ năng trên cả hai vũ khí. Sau đó chạy riêng 12 trận nền với bốn ô trống và phát lại từng tick. Đối chiếu CSV Kiếm Đơn với M02. [Hồ sơ M03](../art_source/M03.md) ghi các tình huống và cách dựng lại. Kiểm mở khóa và migration khi có M04.
 
 ## Playtest mù
 

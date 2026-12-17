@@ -25,7 +25,11 @@ Vòm thiên văn đổ nát trên biển mây. Đồng bị oxy hóa, sứ chàm
 
 ## Bộ animation tối thiểu trước S
 
+[Mẫu A02](../art_source/A02.md) dùng hai GLB có xương trong `game/assets/`. [S03](../art_source/S03.md) đã đưa cả sáu chiêu Kỵ sĩ và clip phản mẫu qua AnimationTree. Khi rời clip, game chuyển dần tư thế thân và tay về các khớp thủ tục. Dùng `art_source/bake_pair.gd` để xuất lại. Sau khi thay đổi timing, chạy `python -B tools/check.py` để đối chiếu độ dài cả sáu clip với AttackSpec.
+
 Người chơi cần idle, start, stop, chạy 8 hướng hoặc blend tương đương, pivot, cất nhảy, đỉnh, rơi, đáp, 4 lướt, guard, phản hụt/trúng, counter, J1–3, K, không J1–2, bổ, E ba biến thể, Q, hurt, defeat. Boss cần idle, bước, xoay, 6 chiêu có đầu–thân–hồi phân biệt, break, shift, recover, defeat. Ưu tiên một cặp trảm / phản đạt chuẩn hoàn chỉnh để làm mẫu, đo thời gian thực rồi mới chia phần còn lại.
+
+[A03](../art_source/A03.md) dùng sứ chàm và đồng ở ba vành mặt đài. Trụ và đảo xa dùng màu đỉnh theo cụm. Khe hổ phách tách riêng để giữ hình khi tắt glow. Khi chỉnh độ bóng hoặc nét khảm, so Trảm nguyệt và Vỡ vành nhật trên ảnh màu và xám ở tám hướng.
 
 ## Vật liệu đích
 
