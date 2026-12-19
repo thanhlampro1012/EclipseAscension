@@ -1,0 +1,4 @@
+THA FILE AM THANH THU AM THAT (.wav, .ogg, .mp3) VAO THU MUC NAY!
+- Kiem/Chien dau: slash.wav, sword_light.wav, sword_heavy.wav, parry.wav, hit.wav, block.wav, break.wav, dash.wav, haki_clash.wav
+- Nguyen to: elem_fire.wav, elem_water.wav, elem_lightning.wav, elem_ice.wav, elem_wind.wav, elem_earth.wav, elem_light.wav, elem_void.wav, elem_nature.wav
+- Quai & Nhac nen: roar_dragon.wav, screech_spider.wav, bgm_knight.ogg, bgm_dragon.ogg, bgm_empress.ogg, bgm_default.ogg

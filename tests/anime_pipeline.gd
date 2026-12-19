@@ -1,0 +1,628 @@
+extends SceneTree
+
+# Comprehensive Direction-1 Verification Suite:
+# Verifies Runtime .vrm/.glb loading, VRoid J_Bip_* bone mapping, Mixamo -> VRoid skeletal retargeting,
+# Cel-Toon + Tinted Outline material conversion, Verlet SpringBone hair/skirt physics,
+# VRM facial BlendShapes, BoneAttachment3D hand weapon mounts, Asset Studio UI, and Real .wav Audio Override.
+
+const AnimeAssets = preload("res://game/art/anime_assets.gd")
+const AnimeAvatar = preload("res://game/art/anime_avatar.gd")
+const ArenaScene = preload("res://game/arena.tscn")
+
+var checks := 0
+var failures := 0
+
+func expect(cond:bool,msg:String):
+	checks += 1
+	if not cond:
+		failures += 1
+		printerr("FAIL: ",msg)
+
+func _write_test_wav(path:String):
+	# Minimal valid 16-bit mono 44.1 kHz PCM WAV (0.1s sine burst)
+	var rate := 44100
+	var count := 4410
+	var data_size := count * 2
+	var f := FileAccess.open(path,FileAccess.WRITE)
+	f.store_buffer("RIFF".to_utf8_buffer())
+	f.store_32(36 + data_size)
+	f.store_buffer("WAVE".to_utf8_buffer())
+	f.store_buffer("fmt ".to_utf8_buffer())
+	f.store_32(16)
+	f.store_16(1) # PCM
+	f.store_16(1) # Mono
+	f.store_32(rate)
+	f.store_32(rate * 2)
+	f.store_16(2)
+	f.store_16(16)
+	f.store_buffer("data".to_utf8_buffer())
+	f.store_32(data_size)
+	for i in count:
+		var s := int(round(sin(TAU * 440.0 * float(i) / float(rate)) * 12000.0))
+		f.store_16(s)
+	f.close()
+
+func _initialize():
+	call_deferred("run")
+
+func run():
+	# 1. Verify folder setup & .gdignore
+	var root := AnimeAssets.ensure_folders(true)
+	expect(DirAccess.dir_exists_absolute(root.path_join("heroes")),"heroes folder created")
+	expect(DirAccess.dir_exists_absolute(root.path_join("bosses")),"bosses folder created")
+	expect(DirAccess.dir_exists_absolute(root.path_join("maps")),"maps folder created")
+	expect(DirAccess.dir_exists_absolute(root.path_join("animations")),"animations folder created")
+	expect(DirAccess.dir_exists_absolute(root.path_join("audio")),"audio folder created")
+	expect(FileAccess.file_exists(root.path_join(".gdignore")),".gdignore created inside custom_assets")
+
+	# 2. Verify runtime .vrm extension loading via GLTFDocument buffer fallback
+	var sample_glb := ProjectSettings.globalize_path("res://game/assets/custom/samples/demo_anime_rig.glb")
+	var sample_anims := ProjectSettings.globalize_path("res://game/assets/custom/samples/demo_combat_anims.glb")
+	expect(FileAccess.file_exists(sample_glb),"demo_anime_rig.glb exists")
+	expect(FileAccess.file_exists(sample_anims),"demo_combat_anims.glb exists")
+
+	var tmp_dir := ProjectSettings.globalize_path("res://_temp")
+	DirAccess.make_dir_recursive_absolute(tmp_dir)
+	var vrm_copy := tmp_dir.path_join("test_vroid_hero.vrm")
+	var raw_bytes := FileAccess.get_file_as_bytes(sample_glb)
+	var vf := FileAccess.open(vrm_copy,FileAccess.WRITE)
+	vf.store_buffer(raw_bytes)
+	vf.close()
+	var vrm_scene := AnimeAssets.load_gltf_scene(vrm_copy)
+	expect(vrm_scene != null,"Runtime GLTFDocument loads .vrm extension cleanly")
+	if vrm_scene: vrm_scene.free()
+
+	# 3. Verify AnimeAvatar full VRoid skeleton, Cel-Toon shaders, SpringBones, BlendShapes & Hand Weapons
+	var host := Node3D.new()
+	self.root.add_child(host)
+	var av := AnimeAvatar.new()
+	var test_reg := AnimeAssets.new()
+	test_reg.use_demo_humanoid = true
+	av.assets = test_reg
+	host.add_child(av)
+	var ok := av.load_from_path(vrm_copy,false,1.72)
+	expect(ok,"AnimeAvatar loaded .vrm model successfully")
+	expect(av.bones.size() >= 18,"VRoid J_Bip_* mapped >= 18 humanoid bones (got %d)" % av.bones.size())
+	for req in ["hips","spine","chest","neck","head","upper_arm_l","lower_arm_l","hand_l","upper_arm_r","lower_arm_r","hand_r","upper_leg_l","lower_leg_l","foot_l","upper_leg_r","lower_leg_r","foot_r"]:
+		expect(av.bones.has(req),"Mapped canonical bone: " + req)
+	expect(av.spring_chains.size() >= 8,"Discovered >= 8 hair/skirt SpringBone chains (got %d)" % av.spring_chains.size())
+	expect(av.cel_mats.size() >= 5,"Converted >= 5 mesh surfaces to AAA Cel-Toon shader (got %d)" % av.cel_mats.size())
+	expect(av.outline_mats.size() >= 5,"Attached Tinted Ink Outline next_pass to surfaces (got %d)" % av.outline_mats.size())
+	var textured_cnt := 0
+	for cm in av.cel_mats:
+		if cm.get_shader_parameter("has_albedo_tex") == true:
+			textured_cnt += 1
+	expect(textured_cnt >= 3,"Preserved packed real Albedo textures on >= 3 surfaces (got %d)" % textured_cnt)
+	expect(av.face_meshes.size() >= 1,"Detected VRM facial BlendShape mesh")
+	expect(av.hand_attach_r != null and av.weapon_root_r != null,"Created RightHand BoneAttachment3D weapon mount")
+	expect(av.hand_attach_l != null and av.weapon_root_l != null,"Created LeftHand BoneAttachment3D weapon mount")
+	expect(av.get_blade_segment().size() == 2,"Weapon blade segment ready for slash ribbon")
+
+	# 4. Verify Cross-Skeleton Mixamo (mixamorig:*) -> VRoid (J_Bip_*) Retargeting
+	expect(av.loaded_anim_count >= 6,"Retargeted >= 6 Mixamo skeletal animation clips onto VRoid skeleton (got %d)" % av.loaded_anim_count)
+	for st in ["idle","run","attack_1","heavy","dash","parry"]:
+		expect(av.anim_clips.has(st),"Retargeted animation state: " + st)
+
+	# 5. Live Arena Integration + Studio UI + SpringBone Motion + Clean Fallback
+	var arena := ArenaScene.instantiate()
+	self.root.add_child(arena)
+	arena.assets.use_demo_humanoid = true
+	arena.assets.revision += 1
+	arena.hero.star.sync_custom_avatar(arena.duel)
+	expect(arena.hero.star.active_avatar != null,"Arena Hero activated smooth Humanoid AnimeAvatar")
+	expect(not arena.hero.star.visual.body.visible,"Legacy rigid-segment body hidden when AnimeAvatar is active")
+
+	# Step motion across combat states & verify SpringBone physics moves without NaN
+	var av_live:AnimeAvatar = arena.hero.star.active_avatar
+	var tip_before:Vector3 = av_live.spring_chains[0].tip
+	for step_i in 12:
+		arena.duel.action = "light" if step_i < 4 else ("dash" if step_i < 8 else "idle")
+		arena.duel.combo = 1
+		arena.duel.hero.x = float(step_i) * 0.35
+		arena.time += 1.0 / 60.0
+		arena.refresh(1.0 / 60.0)
+	var tip_after:Vector3 = av_live.spring_chains[0].tip
+	expect(tip_after.is_finite() and tip_after.distance_to(tip_before) > 0.05,"SpringBone hair chain moved smoothly without NaN")
+
+	# Test Studio UI [U] toggle & shader preset switch
+	arena.handle(KEY_U)
+	expect(arena.studio.open,"Pressing U opens 3D Anime Asset Studio")
+	arena.assets.shader_preset = 1
+	arena.assets.outline_width = 1.4
+	arena.refresh(0,true)
+	av_live = arena.hero.star.active_avatar
+	expect(av_live != null and int(av_live.cel_mats[0].get_shader_parameter("style_preset")) == 1,"Live Shader Preset switched to Wuthering Cinematic")
+	expect(av_live != null and is_equal_approx(float(av_live.outline_mats[0].get_shader_parameter("outline_width")),1.4),"Live Outline Width updated to 1.4x")
+	arena.handle(KEY_U)
+	expect(not arena.studio.open,"Pressing U again closes Asset Studio")
+
+	# Reset back to default legacy mode (clearing scanned disk heroes in this isolated test) & verify clean restore
+	arena.assets.shader_preset = 0
+	arena.assets.outline_width = 1.0
+	arena.assets.use_demo_humanoid = false
+	arena.assets.catalog.heroes.clear()
+	arena.assets.catalog.hero_files.clear()
+	arena.assets.catalog.hero_default = ""
+	arena.assets.catalog.audio.clear()
+	arena.sound.reload_custom_audio()
+	arena.assets.revision += 1
+	arena.refresh(0,true)
+	expect(arena.hero.star.active_avatar == null,"Toggling custom avatar off cleanly restores fallback")
+	expect(arena.hero.star.visual.body.visible,"Legacy body visibility restored cleanly")
+
+	# 6. Verify Real External .wav Audio Hot-Override in Chime
+	var wav_path := tmp_dir.path_join("slash_test.wav")
+	_write_test_wav(wav_path)
+	var orig_slash = arena.sound.bank["slash"]
+	arena.assets.catalog.audio["slash"] = wav_path
+	var loaded_n:int = arena.sound.reload_custom_audio()
+	expect(loaded_n == 1,"Chime loaded 1 external real WAV override")
+	expect(arena.sound.bank["slash"] != orig_slash,"bank['slash'] replaced by real external WAV stream")
+	expect(arena.sound.bank["sword_light"] == arena.sound.bank["slash"],"bank['sword_light'] inherited custom slash WAV")
+	arena.assets.catalog.audio.clear()
+	arena.sound.reload_custom_audio()
+	expect(arena.sound.bank["slash"] == orig_slash,"Clearing custom audio restores default procedural stream")
+
+	# 7. Verify Volumetric Fog, Custom Map GLB, Distinct VFX Flipbooks/Distortion, 360 Photo Mode & Sword Clash!
+	arena.stage.set_floor_radius(12.0)
+	expect(not arena.stage.air.volumetric_fog_enabled,"Volumetric fog stays off on classic 12m arena")
+	arena.stage.set_floor_radius(35.0)
+	expect(arena.stage.air.volumetric_fog_enabled,"Volumetric fog activates cleanly on wide 35m arena")
+	arena.assets.catalog.maps.clear()
+	arena.assets.catalog.map_default = sample_glb
+	arena.assets.revision += 1
+	arena.stage.sync_custom_map(arena.assets,0,"knight")
+	expect(arena.stage.custom_map_root != null,"Custom GLB arena map loaded cleanly at runtime")
+	expect(not arena.stage.perimeter.visible,"Procedural low-poly perimeter hidden when custom GLB map is active")
+	arena.assets.catalog.map_default = ""
+	arena.assets.revision += 1
+	arena.stage.sync_custom_map(arena.assets,0,"knight")
+	expect(arena.stage.custom_map_root == null and arena.stage.perimeter.visible,"Clearing custom map restores perimeter cleanly")
+
+	# Distinct elemental VFX rigs (Fire flipbook, Ice glacier, Lightning curtain, Cross-Slash, Distortion)
+	var sp = arena.fx.spectacle
+	expect(sp.fire_plumes.size() == 6 and sp.bolt_curtains.size() == 6 and sp.slash_arcs.size() == 8 and sp.distorts.size() == 3 and sp.dust_rings.size() == 4,"All 5 distinct VFX pools initialized")
+	sp.on_event({"id":"tech_meteor","pos":Vector3(0,0,-4)},arena.duel)
+	sp.on_event({"id":"tech_frost","pos":Vector3(2,0,-4)},arena.duel)
+	sp.on_event({"id":"tech_thunder","pos":Vector3(-2,0,-4)},arena.duel)
+	sp.on_event({"id":"tech_dimslash","pos":Vector3(0,0,-3)},arena.duel)
+	sp.advance(0.08)
+	expect(sp.ice_glacier_rig.visible,"Ice skill spawns dedicated 14-spire glacial iceberg rig")
+	expect(sp.fire_plumes[0].node.visible,"Fire skill spawns 4x4 animated fire+smoke flipbook plume")
+	expect(sp.bolt_curtains[0].node.visible,"Lightning skill spawns 4x4 forked lightning curtain")
+	expect(sp.slash_arcs[0].node.visible,"Slash skill spawns calligraphic cross-slash arc")
+	expect(sp.distorts[0].node.visible,"Heavy skill activates Forward+ screen-space distortion lens")
+
+	# 360-degree Lobby Photo Mode
+	arena.handle(KEY_I)
+	expect(arena.inspect_mode,"Pressing I activates 360-degree Character Photo Mode")
+	arena.inspect_pose = 2
+	arena.refresh(0.016,true)
+	expect(arena.duel.action == "heavy","Photo Mode live pose preview drives combat stance")
+	arena.handle(KEY_I)
+	expect(not arena.inspect_mode,"Pressing I exits Photo Mode cleanly")
+
+	# Interactive Shonen Sword Clash
+	arena.mode = "play"
+	var hp_before:int = arena.duel.bhp
+	arena.start_sword_clash()
+	expect(arena.clash_timer > 0.5,"Shonen Sword Clash started cleanly")
+	arena.clash_power = 0.98
+	arena.step_sword_clash(0.02)
+	expect(arena.clash_timer == 0.0 and arena.duel.bhp < hp_before,"Winning Sword Clash damages and blasts Boss back")
+
+	# 8. Verify Direction A (Real CC0 VRoid .vrm + UAL1/Sword Combo Retargeting + Kenney CC0 SFX) & Direction D (Pillars, Hitstop, Recoil, Finisher)
+	var real_reg := AnimeAssets.new()
+	real_reg.scan(false,true)
+	expect(real_reg.catalog.hero_files.size() >= 5,"Discovered >= 5 real CC0 VRoid .vrm hero models (got %d)" % real_reg.catalog.hero_files.size())
+	expect(real_reg.catalog.animations.size() >= 2,"Discovered >= 2 real animation .glb packs (UAL1 + Sword Combos, got %d)" % real_reg.catalog.animations.size())
+	expect(real_reg.catalog.audio.size() >= 8,"Discovered >= 8 real Kenney CC0 .ogg audio files (got %d)" % real_reg.catalog.audio.size())
+	expect(real_reg.hero_path_for(4) != "" and real_reg.hero_path_for(7) != "","All 8 hero slots auto-assign real VRM avatars without falling back to robot")
+
+	var vrm_av := AnimeAvatar.new()
+	vrm_av.assets = real_reg
+	host.add_child(vrm_av)
+	var ok_real := vrm_av.load_from_path(real_reg.hero_path_for(0),false,1.72)
+	expect(ok_real,"Loaded real Pixiv VRoid Vita.vrm successfully at runtime")
+	expect(vrm_av.bones.size() >= 19,"Vita.vrm mapped >= 19 canonical humanoid bones (got %d)" % vrm_av.bones.size())
+	expect(vrm_av.overlay_mats.size() >= 3,"Vita.vrm applied crisp alpha-blended face overlay shader to lashes/brows/eye-highlights (got %d)" % vrm_av.overlay_mats.size())
+	expect(vrm_av.finger_bones_r.size() >= 12,"Vita.vrm discovered >= 12 right-hand finger bones for real sword grip (got %d)" % vrm_av.finger_bones_r.size())
+	expect(vrm_av.anim_clips.size() >= 13,"Retargeted >= 13 real UAL1 + Eclipse Sword Combo animations onto Vita.vrm (got %d)" % vrm_av.anim_clips.size())
+	for st_r in ["idle","run","dash","jump","attack_1","attack_2","attack_3","heavy","parry","guard","clash","finisher","ultimate","hurt","victory"]:
+		expect(vrm_av.anim_clips.has(st_r),"Real Vita.vrm retargeted animation state: " + st_r)
+	vrm_av.apply_hit_recoil(Vector3.BACK,0.9)
+	expect(vrm_av.hit_recoil_mag > 0.5,"Direction-D Hit-Reaction Recoil impulse registered on VRM avatar")
+
+	# Direction-D Destructible Pillars & Execution Finisher
+	arena.live_wide_default = true
+	arena.fx.destruction.setup_pillars(24.0,true)
+	expect(arena.fx.destruction.intact_pillar_count() == 6,"Direction-D spawned 6 destructible ancient pillars on wide arena")
+	var p0_pos:Vector3 = arena.fx.destruction.pillars[0].pos
+	var p_crack:Dictionary = arena.fx.destruction.hit_pillar_near(p0_pos,2.5,Vector3.FORWARD,false)
+	expect(bool(p_crack.hit) and not bool(p_crack.broken),"First non-charge strike cracks pillar")
+	var p_brk:Dictionary = arena.fx.destruction.hit_pillar_near(p0_pos,2.5,Vector3.FORWARD,false)
+	expect(bool(p_brk.hit) and bool(p_brk.broken) and arena.fx.destruction.intact_pillar_count() == 5,"Second strike shatters pillar into falling physics")
+	arena.fx.destruction.advance(0.6)
+	expect(float(arena.fx.destruction.pillars[0].fall_ang) > 0.3,"Broken pillar shaft topples cleanly under gravity")
+	arena.duel.state = "break"
+	arena.duel.stagger = 100
+	arena.duel.hero = arena.duel.boss + Vector3(0,0,3.0)
+	expect(arena.can_execute_finisher(),"Direction-D Execution Finisher prompt activates when Boss is staggered")
+	var hp_pre_fin:int = arena.duel.bhp
+	arena.start_finisher()
+	expect(arena.finisher_timer > 0.8,"Execution Finisher started cleanly")
+	for fi in 70:
+		arena.step_finisher(1.0 / 60.0)
+		if arena.finisher_timer <= 0.0: break
+	expect(arena.finisher_timer == 0.0 and arena.duel.bhp < hp_pre_fin,"Execution Finisher completes 3-stage cinematic and deals massive finisher damage")
+
+	# 9. Verify Waves 1 + 2 + 3 (7 Weapons, 3 Maps, Weather, Dark Boss, Squad 3-VRM, 4 Reactions, 4-Way Dodge/Air, VRM Afterimages, 2-Phase BGM, Style Rank SSS, Eclipse Tower)
+	expect(real_reg.catalog.get("weapons",{}).size() == 7,"Wave-1 discovered all 7 sculpted Blender 3D weapon GLBs (got %d)" % real_reg.catalog.get("weapons",{}).size())
+	expect(real_reg.catalog.get("maps",{}).size() >= 3,"Wave-1 discovered >= 3 sculpted Blender 3D arena map GLBs (got %d)" % real_reg.catalog.get("maps",{}).size())
+	expect(real_reg.boss_path_for("knight").ends_with("knight.glb") or real_reg.boss_path_for("knight").ends_with("boss_default.glb"),"Wave-1/6A knight maps to rigged Dark Fantasy Boss GLB")
+	expect(real_reg.boss_path_for("duelist").to_lower().ends_with("duelist.glb") or real_reg.boss_path_for("duelist").to_lower().ends_with(".vrm"),"Wave-7B duelist rival boss maps to bespoke sculpted GLB or VRM avatar")
+	expect(real_reg.boss_path_for("fox").to_lower().ends_with("fox.glb") or real_reg.boss_path_for("fox").to_lower().ends_with(".vrm"),"Wave-7B fox Kitsune boss maps to bespoke sculpted GLB or VRM avatar")
+	expect(vrm_av.custom_weapons_loaded >= 7,"Wave-1 loaded all 7 sculpted GLB weapons onto real VRM avatar (got %d)" % vrm_av.custom_weapons_loaded)
+	for st_w2 in ["dodge_fwd","dodge_back","dodge_left","dodge_right","air_1","air_2","plunge"]:
+		expect(vrm_av.anim_clips.has(st_w2),"Wave-2 retargeted 4-way evade / air-combo animation state: " + st_w2)
+	var boss_av := AnimeAvatar.new()
+	boss_av.assets = real_reg
+	host.add_child(boss_av)
+	expect(boss_av.load_from_path(real_reg.boss_path_for("knight"),true,1.38),"Wave-1 loaded rigged Dark Fantasy Boss GLB cleanly")
+	expect(boss_av.bones.size() >= 19,"Dark Fantasy Boss mapped >= 19 canonical humanoid bones (got %d)" % boss_av.bones.size())
+	expect(boss_av.spring_chains.size() >= 3,"Dark Fantasy Boss discovered >= 3 dynamic tattered-cape spring chains (got %d)" % boss_av.spring_chains.size())
+	boss_av.apply_boss_theme("shogun")
+	expect(boss_av.applied_boss_id == "shogun","Dark Fantasy Boss theme switches cleanly per boss ID")
+
+	# Wave-1 3D Map & Dynamic Weather Phase II
+	arena.assets = real_reg
+	arena.sound.assets = real_reg
+	var n_aud:int = arena.sound.reload_custom_audio()
+	expect(n_aud >= 16,"Wave-3 loaded >= 16 real CC0 audio + 2-phase BGM files (got %d)" % n_aud)
+	expect(arena.sound.custom_bgm.has("default") and arena.sound.custom_bgm_p2.has("default"),"Wave-3 loaded sample-aligned 2-Phase Boss BGM layers")
+	arena.stage.set_floor_radius(24.0)
+	arena.stage.sync_custom_map(real_reg,0,"knight")
+	expect(arena.stage.custom_map_root != null and arena.stage.custom_map_root.visible,"Wave-1 mounted 3D Ruined Temple + Shattered Planet map cleanly")
+	arena.stage.sync_custom_map(real_reg,3,"storm")
+	expect(arena.stage.custom_map_path.ends_with("map_3.glb"),"Wave-1 switched cleanly to DMC5 Volcanic Crater 3D map")
+	arena.stage.sync_custom_map(real_reg,6,"kirin")
+	expect(arena.stage.custom_map_path.ends_with("map_6.glb"),"Wave-1 switched cleanly to Wukong Snow Lightning Summit 3D map")
+	arena.stage.weather.configure(6,false,true,24.0)
+	arena.stage.weather.advance(0.1,2,true)
+	expect(arena.stage.weather.visible and arena.stage.weather.last_phase == 2,"Wave-1 Phase-II dynamic blizzard & horizon lightning active")
+
+	# Wave-2 Squad 3-VRM Quick-Swap + 4 Elemental Reactions + VRM Ghost Afterimage
+	arena.squad.setup_for_lead(0)
+	expect(arena.squad.squad_ids.size() == 3,"Wave-2 initialized 3-Hero elemental squad")
+	arena.hero.star.assets = real_reg
+	arena.hero.star.prewarm_hero_avatars(arena.squad.squad_ids)
+	arena.hero.star.sync_custom_avatar(arena.duel)
+	arena.hero.star.active_avatar.update_avatar(arena.hero,arena.duel,0.1,true)
+	var hp_pre_sw:int = arena.duel.bhp
+	arena.duel.outcome = ""
+	arena.mode = "play"
+	expect(arena.perform_squad_swap(1),"Wave-2 quick-swap tag-in executed cleanly")
+	expect(arena.duel.bhp < hp_pre_sw and arena.afterimages.size() >= 1,"Wave-2 quick-swap dealt Intro Assist Slash damage and spawned true VRM ghost afterimage")
+	# Test all 4 elemental reactions deterministically
+	arena.squad.reset_combat()
+	arena.squad.apply_element("FIRE")
+	var rx_melt:Dictionary = arena.squad.apply_element("ICE")
+	expect(bool(rx_melt.get("triggered",false)) and String(rx_melt.id) == "melt","Wave-2 Elemental Reaction 1/4: Fire+Ice triggers MELT")
+	arena.squad.reaction_cd = 0.0
+	arena.squad.apply_element("FIRE")
+	var rx_over:Dictionary = arena.squad.apply_element("LIGHTNING")
+	expect(bool(rx_over.get("triggered",false)) and String(rx_over.id) == "overload","Wave-2 Elemental Reaction 2/4: Fire+Lightning triggers OVERLOAD")
+	arena.squad.reaction_cd = 0.0
+	arena.squad.apply_element("ICE")
+	var rx_sc:Dictionary = arena.squad.apply_element("LIGHTNING")
+	expect(bool(rx_sc.get("triggered",false)) and String(rx_sc.id) == "superconduct" and arena.squad.is_shredded(),"Wave-2 Elemental Reaction 3/4: Ice+Lightning triggers SUPERCONDUCT + Armor Shred")
+	arena.squad.reaction_cd = 0.0
+	arena.squad.apply_element("VOID")
+	var rx_eb:Dictionary = arena.squad.apply_element("FIRE")
+	expect(bool(rx_eb.get("triggered",false)) and String(rx_eb.id) == "eclipse_burst","Wave-2 Elemental Reaction 4/4: Void+Any triggers ECLIPSE BURST")
+	arena.step_afterimages(1.0)
+	expect(arena.afterimages.is_empty(),"Wave-2 VRM ghost afterimages fade out and free with zero leaks")
+
+	# Wave-3 DMC Style Rank (D -> SSS) & Eclipse Tower 5-Floor Roguelite Gauntlet
+	arena.style_rank.reset()
+	for tag_i in ["light1","heavy","air_air1","plunge","parry","perfect_dodge","squad_swap_1","reaction_melt","clash_win","finisher"]:
+		arena.style_rank.add_action(tag_i,115.0)
+	expect(arena.style_rank.rank_idx == 6 and arena.style_rank.peak_rank_code() == "SSS","Wave-3 DMC Style Rank climbs to SSS on varied combat actions (got %s)" % arena.style_rank.peak_rank_code())
+	arena.style_rank.on_hurt(false)
+	expect(arena.style_rank.rank_idx < 6,"Wave-3 taking unblocked damage drops Style Rank cleanly")
+	arena.tower.start_run(777)
+	expect(arena.tower.active and arena.tower.current_boss_id() == "knight","Wave-3 Eclipse Tower starts cleanly on Floor 1 (knight)")
+	for fl in 4:
+		var fin_all:bool = arena.tower.on_floor_cleared(1800,3,6)
+		expect(not fin_all and arena.tower.picking_card and arena.tower.current_choices.size() == 3,"Wave-3 Tower Floor %d victory presents 3 Roguelite Blessing Cards" % (fl + 1))
+		var picked_c:Dictionary = arena.tower.pick_card(0)
+		expect(not picked_c.is_empty(),"Wave-3 picked Tower Blessing Card and advanced to Floor %d" % (fl + 2))
+	var final_clear:bool = arena.tower.on_floor_cleared(2100,4,6)
+	expect(final_clear and arena.tower.completed and arena.tower.owned_cards.size() == 4,"Wave-3 conquering Floor 5 completes Eclipse Tower cleanly")
+
+	# 10. Verify Phase 4 (Wave 4A UltDirector + PostFX + Weapon Ribbons/SFX, Wave 4B Sculpted Rigged Monsters + Phase-II Arena, Wave 4C TowerMeta + Custom 3-VRM + Endless Tower)
+	# Wave 4A: 8-Hero Ult Director + VRM facial expressions + PostFX + Wave-4A WAV audio
+	expect(n_aud >= 21,"Wave-4A loaded >= 21 total CC0/original audio files incl. ult & phase2 SFX (got %d)" % n_aud)
+	for hid_u in 8:
+		arena.ult_director.start_ult(hid_u,1.55)
+		arena.ult_director.update_stage(0.28,Vector3.ZERO,Vector3.FORWARD,Vector3(0,1.5,2.5),1.2,true)
+		arena.cam.follow_ult_cutin(arena.duel,1.0 / 60.0,0.52,hid_u)
+		expect(arena.ult_director.stage_root.visible and arena.ult_director.current_face_expression() != "","Wave-4A Hero %d Ult Director backdrop & face expression active" % hid_u)
+	arena.ult_director.stop_ult()
+	expect(not arena.ult_director.stage_root.visible,"Wave-4A Ult Director cleans up backdrop cleanly on stop")
+
+	arena.post_fx.enabled = true
+	arena.post_fx.pulse_chromatic(0.85,Color("ffd670"),0.35)
+	arena.post_fx.pulse_speedlines(0.90,Color("5ef4ff"))
+	arena.post_fx.set_dof_target(0.75)
+	arena.post_fx.advance(0.05,true)
+	expect(arena.post_fx.visible and arena.post_fx.chromatic > 0.5 and arena.post_fx.speedlines > 0.5,"Wave-4A PostFX overlay activates Chromatic, Speedlines and DoF cleanly")
+	arena.post_fx.advance(0.05,false)
+	expect(not arena.post_fx.visible and arena.post_fx.chromatic == 0.0,"Wave-4A PostFX auto-disables cleanly in low/reduced mode")
+
+	expect(vrm_av.weapon_aura_r != null,"Wave-4A 3D Elemental Weapon Ribbon mounted on VRM hero right hand")
+	vrm_av.set_weapon_aura(4)
+	expect(vrm_av.weapon_aura_id == 4,"Wave-4A Legendary Weapon Aura ID propagates cleanly to VRM weapon ribbon")
+
+	# Wave 4B: 3 Sculpted Rigged 3D Monster Bosses (sky_wyvern, arachnid, eldritch) + Phase-II Arena Rupture
+	var monsters = load("res://game/art/monstrosities.gd").new()
+	monsters.assets = real_reg
+	monsters.use_custom_models = true
+	host.add_child(monsters)
+	for m_pair in [["sky_wyvern",15],["arachnid",29],["eldritch",30]]:
+		var m_id:String = String(m_pair[0])
+		var min_b:int = int(m_pair[1])
+		monsters.set_creature(m_id)
+		var has_rig:bool = monsters.custom_rigs.has(m_id)
+		expect(has_rig,"Wave-4B loaded sculpted rigged 3D monster GLB: " + m_id)
+		if has_rig:
+			var cr_m:Dictionary = monsters.custom_rigs[m_id]
+			var sk_m:Skeleton3D = cr_m.get("skel",null)
+			expect(sk_m != null and sk_m.get_bone_count() >= min_b,"Wave-4B %s has Skeleton3D with >= %d bones (got %d)" % [m_id,min_b,sk_m.get_bone_count() if sk_m else 0])
+			arena.duel.phase = 2
+			monsters.pose(arena.duel,2.4,0.0)
+			expect((cr_m.root as Node3D).visible,"Wave-4B %s rigged 3D model animates cleanly in Phase II" % m_id)
+
+	arena.stage.set_floor_radius(24.0)
+	arena.stage.phase2_fx.configure(3,false,false,24.0)
+	var p2_e:float = arena.stage.phase2_fx.advance(0.8,3.2,2,true)
+	expect(p2_e > 0.4 and arena.stage.phase2_fx.visible,"Wave-4B Phase-II Arena Transformation levitates shards & fissures cleanly")
+	arena.stage.phase2_fx.reset()
+	expect(not arena.stage.phase2_fx.visible and arena.stage.phase2_fx.intensity == 0.0,"Wave-4B Phase-II Arena Transformation resets cleanly for rematch")
+
+	# Wave 4C: Separate tower_meta.cfg persistence, 4 Legendary Aura unlocks, Custom 3-VRM Squad, Endless Tower Floor 6+
+	var meta_path:String = vrm_copy.get_base_dir().path_join("test_tower_meta.cfg")
+	var tm = load("res://game/art/tower_meta.gd").new()
+	tm.load_meta(meta_path)
+	expect(tm.unlocked_aura_ids().size() == 1,"Wave-4C fresh tower_meta starts with 1 default aura unlocked")
+	tm.set_squad_slots([4,1,7])
+	var u3:Array[String] = tm.record_floor(3,4800,4,false)
+	expect(u3.size() == 1 and tm.is_aura_unlocked(1),"Wave-4C clearing Floor 3 unlocks Legendary Aura 1 (Hỏa Ngục Nhật Thực)")
+	var u5:Array[String] = tm.record_floor(5,7200,5,true)
+	expect(u5.size() == 1 and tm.is_aura_unlocked(2) and tm.total_clears == 1,"Wave-4C conquering Floor 5 unlocks Legendary Aura 2 (Băng Nguyệt Tinh Vân)")
+	var u10:Array[String] = tm.record_floor(10,14500,6,false)
+	expect(u10.size() == 2 and tm.is_aura_unlocked(3) and tm.is_aura_unlocked(4),"Wave-4C Endless Floor 10 + SSS unlocks Legendary Auras 3 & 4 (Lôi Đình + Chí Tôn)")
+	tm.cycle_aura(1)
+	var tm_reload = load("res://game/art/tower_meta.gd").new()
+	expect(tm_reload.load_meta(meta_path),"Wave-4C tower_meta.cfg persists independently of game/core/profile.gd")
+	expect(tm_reload.custom_squad == [4,1,7] and tm_reload.best_floor == 10 and tm_reload.best_style_idx == 6 and tm_reload.equipped_aura == 1,"Wave-4C tower_meta reloads custom 3-VRM squad, records & equipped aura accurately")
+	DirAccess.remove_absolute(meta_path)
+
+	arena.squad.set_custom_squad([4,1,7])
+	arena.squad.cycle_slot(1,1)
+	expect(arena.squad.squad_ids.size() == 3 and arena.squad.squad_ids[0] != arena.squad.squad_ids[1] and arena.squad.squad_ids[1] != arena.squad.squad_ids[2],"Wave-4C cycling custom 3-VRM squad slot keeps 3 distinct heroes")
+
+	# Endless Tower continuation from Floor 5 victory -> Floor 6+ with HP scaling
+	expect(arena.tower.enter_endless_mode() and arena.tower.endless and arena.tower.picking_card,"Wave-4C Endless Tower enters seamlessly from Floor 5 victory")
+	arena.tower.pick_card(0)
+	expect(arena.tower.current_floor_num() == 6 and arena.tower.boss_hp_scale() > 1.1,"Wave-4C Endless Floor 6 activates Boss HP scaling (x%.2f)" % arena.tower.boss_hp_scale())
+
+	# 11. Verify Phase 5 Big Update 2.0 (5A Synergy/Matrix/Core/4-Theme BGM/Studio Pro, 5B 5 Bosses + 7/7 Maps, 5C 12 Relics/Modifiers/Training Lab)
+	expect(n_aud >= 31,"Wave-5A loaded >= 31 audio files incl. 4-theme 2-phase BGM & synergy SFX (got %d)" % n_aud)
+	for b_pair in [["shogun","crimson"],["kirin","storm"],["eldritch","void"],["knight","default"]]:
+		expect(arena.sound._bgm_theme_key(String(b_pair[0])) == String(b_pair[1]),"Wave-5A BGM theme routes %s -> %s" % [String(b_pair[0]),String(b_pair[1])])
+	expect(arena.sound.custom_bgm_paths.size() >= 4 and arena.sound.custom_bgm_p2_paths.size() >= 4,"Wave-5A registered all 4 sample-aligned 2-Phase Boss BGM themes")
+
+	# Wave-5A Team Synergy: Matrix Slow-Mo, 3-VRM Joint Assist Burst [G], Boss Phase-II Core Break
+	arena.synergy.reset_combat()
+	expect(arena.synergy.trigger_matrix(0.70) and arena.synergy.is_matrix_active() and arena.synergy.matrix_max > 2.2,"Wave-5A Matrix Slow-Mo activates cleanly with Relic bonus duration")
+	arena.synergy.add_gauge(100.0)
+	expect(arena.synergy.can_trigger_burst(),"Wave-5A 3-VRM Joint Assist Burst becomes ready at 100% gauge")
+	arena.duel.outcome = ""
+	arena.mode = "play"
+	expect(arena.trigger_joint_burst() and arena.synergy.burst_t > 1.0,"Wave-5A 3-VRM Joint Assist Burst summons both reserve VRM squadmates onto arena")
+	var w_evt1:Dictionary = arena.synergy.advance(0.42,arena.duel,4.0,true)
+	var w_evt2:Dictionary = arena.synergy.advance(0.45,arena.duel,4.5,true)
+	expect(int(w_evt1.wave) == 1 and int(w_evt2.wave) == 2,"Wave-5A Joint Assist Burst delivers both synchronized elemental partner strike waves")
+	arena.synergy.advance(0.6,arena.duel,5.1,true)
+	arena.duel.phase = 2
+	arena.duel.state = "wind"
+	arena.duel.move = "cleave"
+	arena.duel.left = 18
+	arena.synergy.core_cd = 0.0
+	arena.synergy.advance(0.05,arena.duel,5.2,true)
+	expect(arena.synergy.core_active and arena.synergy.core_root.visible,"Wave-5A Boss Phase-II Weak-Point Core exposes during heavy wind-up")
+	arena.duel.action = "plunge"
+	expect(arena.synergy.try_break_core(arena.duel,false) and not arena.synergy.core_active,"Wave-5A Aerial/Plunge strike shatters Boss Weak-Point Core cleanly")
+
+	# Wave-5B 5 New Sculpted Rigged Bosses + Complete 7/7 Sculpted Blender Arena Maps
+	expect(real_reg.catalog.get("maps",{}).size() >= 7,"Wave-5B discovered all 7/7 sculpted Blender 3D arena maps (got %d)" % real_reg.catalog.get("maps",{}).size())
+	for m_th in 7:
+		var mp:String = real_reg.map_path_for(m_th,"knight")
+		expect(mp.ends_with("map_%d.glb" % m_th),"Wave-5B theme %d routes cleanly to bespoke map_%d.glb" % [m_th,m_th])
+	for b_id_5 in ["shogun","kirin","titan"]:
+		var bp:String = real_reg.boss_path_for(b_id_5)
+		expect(bp.ends_with(b_id_5 + ".glb"),"Wave-5B boss %s routes to bespoke sculpted GLB" % b_id_5)
+		var b_av := AnimeAvatar.new()
+		b_av.assets = real_reg
+		host.add_child(b_av)
+		expect(b_av.load_from_path(bp,true,1.38) and b_av.bones.size() >= 19 and b_av.spring_chains.size() >= 3,"Wave-5B %s loads with >= 19 humanoid bones & >= 3 spring cape chains" % b_id_5)
+	var drk_test = load("res://game/art/drake.gd").new()
+	drk_test.assets = real_reg
+	drk_test.use_custom_models = true
+	host.add_child(drk_test)
+	expect(drk_test._ensure_custom_dragon("dragon") and not drk_test.custom_rig.is_empty(),"Wave-5B sculpted Furnace Dragon GLB loads cleanly into Drake")
+	var emp_test = load("res://game/art/empress.gd").new()
+	emp_test.assets = real_reg
+	emp_test.use_custom_models = true
+	host.add_child(emp_test)
+	expect(emp_test._ensure_custom_empress("empress") and not emp_test.custom_rig.is_empty(),"Wave-5B sculpted Mirror Empress GLB loads cleanly into Empress")
+
+	# Wave-5C 12 Eclipse Relics Build, 3 Boss Modifiers & Live DPS Training Lab
+	var meta5_p:String = vrm_copy.get_base_dir().path_join("test_tower_meta_w5.cfg")
+	var tm5 = load("res://game/art/tower_meta.gd").new()
+	tm5.load_meta(meta5_p)
+	expect(tm5.RELICS.size() == 13 and tm5.equipped_relics.size() == 3,"Wave-5C initialized 12 Eclipse Relics catalog & 3 build slots")
+	tm5.record_floor(10,12000,6,true)
+	expect(tm5.unlocked_relic_ids().size() == 13,"Wave-5C Floor 10 + SSS unlocks all 12 Eclipse Relics cleanly")
+	tm5.equipped_relics.assign([1,9,12])
+	tm5.toggle_modifier("hyper")
+	tm5.toggle_modifier("phase2")
+	expect(tm5.modifier_style_mult() >= 1.74 and tm5.relic_burst_dmg_mult() > 1.5,"Wave-5C Relics & Boss Modifiers compute exact build & style multipliers")
+	tm5.save_meta()
+	var tm5_r = load("res://game/art/tower_meta.gd").new()
+	expect(tm5_r.load_meta(meta5_p) and tm5_r.equipped_relics == [1,9,12] and tm5_r.mod_hyper and tm5_r.mod_phase2,"Wave-5C tower_meta persists 3 Relic slots & Boss Modifiers cleanly")
+	DirAccess.remove_absolute(meta5_p)
+
+	arena.training_lab.reset()
+	arena.training_lab.record_input("LIGHT",Color.WHITE)
+	arena.training_lab.record_hit(45,"LIGHT3")
+	arena.training_lab.advance(1.0)
+	arena.training_lab.record_hit(85,"TAN CHẢY")
+	expect(arena.training_lab.total_damage == 130 and arena.training_lab.max_hit == 85 and arena.training_lab.rolling_dps() > 100.0 and arena.training_lab.input_history.size() == 1,"Wave-5C Live DPS Training Lab tracks rolling DPS, peak hit & input strip accurately")
+
+	# 12. Verify Phase 6 Cinematic Overdrive (DMC5 Crater Slabs, Fresnel Weapon Aura, 8-Elem VFX Rigs, Clash Starburst, Mirror Ult, AAA Tabbed Lobby & Motion Polish)
+	expect(arena.stage.phase2_fx.crater_slabs.size() == 14 and arena.stage.phase2_fx.crater_ring != null,"Phase-6 Step 1 built 14 DMC5 wet-obsidian crater slabs & caldera ring")
+	expect(arena.stage.weather.ground_mist != null and arena.stage.rim_accent != null,"Phase-6 Step 1 added blizzard ground mist & wide-arena anime rim light")
+	expect(arena.hero.star.active_avatar.weapon_aura_mat is ShaderMaterial,"Phase-6 Step 2 upgraded weapon edge aura to Fresnel ShaderMaterial")
+	expect(arena.fx.spectacle.sky_pillars.size() == 3 and arena.fx.spectacle.hydro_dome_rig != null and arena.fx.spectacle.nebula_web_rig != null,"Phase-6 Step 2 built 8-elemental Sky Pillars, Hydro Dome & Constellation Web")
+	expect(arena.fx.spectacle.clash_starburst_rig != null and arena.ult_director.mirror_pool != null and arena.ult_director.ult_motes != null,"Phase-6 Step 3 built Astral Chain Clash Starburst & Jingliu Mirror-Water Ult pool")
+	expect(arena.hud.click_lobby_tab(arena.hud.lobby_tab_rect(0).get_center()) == 0 and arena.hud.click_lobby_tab(arena.hud.lobby_tab_rect(2).get_center()) == 2,"Phase-6 Step 4 AAA 3-Tab Lobby switcher routes clicks accurately")
+	arena.hud.boss_hp_trail = 0.9
+	arena.duel.bhp = int(arena.duel.max_bhp * 0.5)
+	arena.hud.advance_floaters(0.1)
+	expect(arena.hud.boss_hp_trail < 0.9 and arena.hud.boss_hp_trail > 0.5,"Phase-6 Step 4 delayed Boss HP damage trail smoothly drains behind hits")
+	expect(arena.hero.star.active_avatar.smooth_lean is Vector2,"Phase-6 Step 5 velocity-driven torso banking state initialized cleanly")
+
+	# 13. Verify Big Update Phases 6A, 6B, 6C, 6D (Living 7 Maps, 4 New Boss GLBs + Phase II Halo, 7-Weapon Arts, Victory Finisher, 18 Stereo SFX + Ducking, 15-Boss Medals, 10 Tower Cards & Photo Mode)
+	arena.stage.set_floor_radius(24.0)
+	arena.stage.sync_custom_map(real_reg,0,"knight")
+	expect(arena.stage.custom_map_anim_nodes.size() >= 5,"Phase-6A-1 Map 0 caches animated Armillary & Sky Island nodes")
+	var arm_item:Dictionary = arena.stage.custom_map_anim_nodes[0]
+	for it_m in arena.stage.custom_map_anim_nodes:
+		if String(it_m.kind) == "armillary":
+			arm_item = it_m
+			break
+	var arm_r0:Vector3 = arm_item.node.rotation
+	var arm_p0:Vector3 = arm_item.node.position
+	arena.stage.animate(2.5,arena.duel)
+	expect(arm_item.node.rotation != arm_r0 or arm_item.node.position != arm_p0,"Phase-6A-1 living map landmarks actively animate every frame")
+	arena.stage.sync_custom_map(real_reg,6,"kirin")
+	expect(arena.stage.custom_map_anim_nodes.size() >= 2,"Phase-6A-1 Map 6 caches animated Bronze Thunder Bell hinge nodes")
+	for b_id_6a in ["knight","construct","behemoth","archon"]:
+		var bp6:String = real_reg.boss_path_for(b_id_6a)
+		expect(bp6.ends_with(b_id_6a + ".glb"),"Phase-6A-2 boss %s routes to new bespoke sculpted GLB" % b_id_6a)
+		var b6_av := AnimeAvatar.new()
+		b6_av.assets = real_reg
+		host.add_child(b6_av)
+		expect(b6_av.load_from_path(bp6,true,1.38) and b6_av.bones.size() >= 19 and b6_av.spring_chains.size() >= 3 and b6_av.boss_p2_crown != null,"Phase-6A-2 %s loads rigged bones, spring cape & Phase II Sovereign Halo" % b_id_6a)
+	expect(arena.hero.star.active_avatar.hero_crest_rig != null,"Phase-6A-2 hero back-crest silhouette rig attached cleanly")
+	var h_av = arena.hero.star.active_avatar
+	for wk in ["w0_victory","w1_idle","w2_idle","w2_heavy","w3_idle","w3_attack_1","w4_idle","w5_idle","w6_idle","w6_victory"]:
+		expect(h_av.anim_clips.has(wk),"Phase-6B-1 weapon-specific animation clip %s loaded from eclipse_weapon_arts.glb" % wk)
+	expect(arena.fx.spectacle.victory_shatter_rig != null and arena.fx.spectacle.victory_shards.size() == 36,"Phase-6B-2 Victory Finisher X-Slash & 36 light shards initialized")
+	arena.fx.spectacle.trigger_victory_shatter(Vector3(0,0,-3),Vector3(0,0,2),Color("42eaff"))
+	expect(arena.fx.spectacle.victory_shatter_age >= 0.0 and arena.cam.has_method("follow_victory_finisher"),"Phase-6B-2 Victory Finisher shatter VFX & camera activate cleanly")
+	arena.fx.spectacle.clear()
+	for s_key in ["elem_fire","elem_ice","elem_lightning","elem_water","elem_wind","elem_earth","elem_light","elem_void","elem_nature","sword_twin","weapon_greatsword","weapon_pole","weapon_chakram","roar_dragon","screech_spider","drone_eldritch","voice_boss","finisher_impact"]:
+		expect(arena.sound.custom_audio_loaded.has(s_key),"Phase-6C 44.1kHz stereo SFX %s loaded into chime bank" % s_key)
+	arena.sound.duck_bgm(-8.5,0.6)
+	expect(arena.sound.cine_duck_db <= -8.0 and arena.sound.cine_duck_hold >= 0.5,"Phase-6C Cinematic Audio Ducking activates cleanly")
+	var meta6_p:String = vrm_copy.get_base_dir().path_join("test_tower_meta_w6d.cfg")
+	var tm6 = load("res://game/art/tower_meta.gd").new()
+	tm6.load_meta(meta6_p)
+	var m_res:Dictionary = tm6.record_boss_victory("knight",2400,6,0,4)
+	expect(bool(m_res.new_best) and bool(m_res.new_no_hit) and bool(m_res.new_parry),"Phase-6D-1 boss record tracks Best Time, No-Hit & Parry Master medals")
+	var tm6_r = load("res://game/art/tower_meta.gd").new()
+	expect(tm6_r.load_meta(meta6_p) and bool(tm6_r.boss_record("knight").no_hit) and int(tm6_r.total_boss_medals().cleared_bosses) == 1,"Phase-6D-1 per-boss medals persist cleanly in tower_meta.cfg")
+	DirAccess.remove_absolute(meta6_p)
+	expect(arena.tower.CARDS.size() == 10,"Phase-6D-1 Eclipse Tower expanded to 10 Roguelike Elemental Blessings")
+	arena.tower.start_run(64)
+	arena.tower.owned_cards.assign(["frost_phantom","sky_bolt","crimson_siphon","eclipse_sovereign"])
+	expect(arena.tower.frost_phantom_damage() == 42 and arena.tower.sky_bolt_damage() == 38 and arena.tower.crimson_siphon_heal() == 4 and arena.tower.ult_refund_energy() == 28,"Phase-6D-1 all 4 new Roguelike Elemental Blessings compute exact bonuses")
+	arena.mode = "play"
+	var orig_sat:float = arena.stage.air.adjustment_saturation
+	arena.toggle_battle_photo_mode()
+	expect(arena.battle_photo_mode,"Phase-6D-2 Battle Photo Mode [F11] activates in combat")
+	arena._apply_photo_filter(4)
+	expect(arena.stage.air.adjustment_saturation < 0.25,"Phase-6D-2 Noir filter grades environment live")
+	arena.toggle_battle_photo_mode()
+	expect(not arena.battle_photo_mode and is_equal_approx(arena.stage.air.adjustment_saturation,orig_sat),"Phase-6D-2 exiting Battle Photo Mode restores environment cleanly")
+	arena.mode = "title"
+
+	# 17. Wave-7 ECLIPSE REFORGED Verification (7A Locomotion, 7B 15/15 PBR Bosses & Scales, 7C 15/15 Entrances, 7D 8 Skill Anims & VFX, 7E 7/7 PBR Maps, 7F UI Motion Engine)
+	for b_id_7 in ["knight","dragon","empress","shogun","archon","storm","construct","behemoth","kirin","fox","duelist","titan","sky_wyvern","arachnid","eldritch"]:
+		var bp7:String = real_reg.boss_path_for(b_id_7)
+		expect(bp7 != "" and bp7.to_lower().ends_with(b_id_7 + ".glb"),"Wave-7B boss %s has its own bespoke PBR GLB (%s)" % [b_id_7,bp7.get_file()])
+	# Verify double-scale fix: Fox (~1.86m), Duelist (~1.92m), Shogun (~2.52m), Titan (~4.66m) all exceed Hero (1.72m)!
+	var sp_cls = load("res://game/art/star_pose.gd")
+	var sp_tmp = sp_cls.new()
+	expect(sp_tmp._boss_local_height("fox") * 0.86 >= 1.80,"Wave-7B Fox world height fixed >= 1.80m (got %.2fm)" % (sp_tmp._boss_local_height("fox") * 0.86))
+	expect(sp_tmp._boss_local_height("duelist") * 0.94 >= 1.85,"Wave-7B Duelist world height fixed >= 1.85m (got %.2fm)" % (sp_tmp._boss_local_height("duelist") * 0.94))
+	expect(sp_tmp._boss_local_height("shogun") * 1.02 >= 2.45,"Wave-7B Shogun world height fixed >= 2.45m (got %.2fm)" % (sp_tmp._boss_local_height("shogun") * 1.02))
+	expect(sp_tmp._boss_local_height("titan") * 2.22 >= 4.50,"Wave-7B Titan world height colossal >= 4.50m (got %.2fm)" % (sp_tmp._boss_local_height("titan") * 2.22))
+	sp_tmp.free()
+	# Verify Storm bespoke dragon loads cleanly inside drake.gd
+	arena.select_encounter(arena.Duel.STORM)
+	arena.refresh(0,true)
+	expect(arena.dragon != null and arena.dragon.custom_rigs.has("storm"),"Wave-7B Storm Dragon routes to bespoke storm.glb instead of fallback Drake")
+	# Verify 7A 8-way locomotion & 7D 8 skill cast animations ingested on VRM avatar
+	for st_7a in ["run_fwd","run_back","strafe_l","strafe_r","jog_combat","w2_run_fwd"]:
+		expect(vrm_av.anim_clips.has(st_7a),"Wave-7A combat locomotion clip ingested: " + st_7a)
+	for st_7d in ["skill_wave","skill_blink","skill_spin","skill_slam","skill_summon","skill_flurry","skill_beam","skill_dragon"]:
+		expect(vrm_av.anim_clips.has(st_7d),"Wave-7D skill animation clip ingested: " + st_7d)
+	# Verify 7C 15/15 unique Boss Entrance styles (ZERO duplicates!)
+	var ent_styles := {}
+	for b_e in ["knight","dragon","empress","shogun","archon","storm","construct","behemoth","kirin","fox","duelist","titan","sky_wyvern","arachnid","eldritch"]:
+		var es:String = arena.entrance.style_for(b_e)
+		ent_styles[es] = true
+		expect(arena.entrance.rigs.has(es),"Wave-7C entrance rig built for %s -> %s" % [b_e,es])
+	expect(ent_styles.size() == 15,"Wave-7C all 15 bosses have 15 distinct 1-to-1 entrance styles (got %d)" % ent_styles.size())
+	# Verify 7D 8 sculptural VFX archetypes trigger and clear cleanly
+	arena.fx.spectacle.spawn_blade_wave(Vector3.ZERO,Vector3(0,0,-6),Color.CYAN,Color.WHITE)
+	arena.fx.spectacle.spawn_cascading_spires(Vector3.ZERO,Vector3(0,0,-6),Color.DARK_GRAY,Color.ORANGE)
+	arena.fx.spectacle.spawn_sky_weapon(Vector3(0,0,-6),Color.GOLD,Color.WHITE)
+	arena.fx.spectacle.spawn_spirit_dragon(Vector3.ZERO,Vector3(0,0,-6),Color.CYAN)
+	arena.fx.spectacle.spawn_shatter_lattice(Vector3(0,0,-6),Color.MAGENTA)
+	arena.fx.spectacle.spawn_vortex_funnel(Vector3(0,0,-6),Color.ORANGE)
+	arena.fx.spectacle.spawn_barrage_lances(Vector3.ZERO,Vector3(0,0,-6),Color.GOLD)
+	arena.fx.spectacle.spawn_domain_burst(Vector3(0,0,-6),Color.RED)
+	expect(arena.fx.spectacle.w7_wave_age >= 0.0 and arena.fx.spectacle.w7_spires_age >= 0.0 and arena.fx.spectacle.w7_skyblade_age >= 0.0 and arena.fx.spectacle.w7_dragon_age >= 0.0 and arena.fx.spectacle.w7_shatter_age >= 0.0 and arena.fx.spectacle.w7_funnel_age >= 0.0 and arena.fx.spectacle.w7_barrage_age >= 0.0 and arena.fx.spectacle.w7_domain_age >= 0.0,"Wave-7D all 8 sculptural 3D VFX archetypes activate cleanly")
+	arena.fx.spectacle.clear()
+	expect(arena.fx.spectacle.w7_wave_age < 0.0 and arena.fx.spectacle.w7_domain_age < 0.0,"Wave-7D all 8 VFX archetypes clear cleanly")
+	# Verify 7F HUD Motion Engine (hover spring, tab slide, HP shake)
+	arena.hud.mouse_pos = arena.hud.LOBBY_PLAY.get_center()
+	expect(arena.hud.ui_hover("test_btn",arena.hud.LOBBY_PLAY) > 0.1,"Wave-7F HUD hover spring responds to mouse over controls")
+	arena.hud.lobby_tab = 1
+	arena.hud.advance_floaters(0.016)
+	expect(arena.hud.tab_slide_t < 0.5,"Wave-7F HUD tab switch triggers smooth slide-in transition")
+	arena.hud.lobby_tab = 0
+
+	arena.tower.stop_run()
+	arena.fx.destruction.setup_pillars(12.0,false)
+	arena.stage.set_floor_radius(12.0)
+	arena.stage.sync_custom_map(real_reg,0,"knight")
+	arena.live_wide_default = false
+
+	# Cleanup temporary test files cleanly via deferred teardown
+	DirAccess.remove_absolute(vrm_copy)
+	DirAccess.remove_absolute(wav_path)
+	arena.sound.silence()
+	arena.queue_free()
+	host.queue_free()
+	await process_frame
+	await process_frame
+	await process_frame
+
+	print("ANIME_PIPELINE checks=%d failures=%d" % [checks,failures])
+	quit(0 if failures == 0 else 1)

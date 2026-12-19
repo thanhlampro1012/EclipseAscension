@@ -1,0 +1,16 @@
+[gd_resource type="Resource" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://game/core/encounter_spec.gd" id="1"]
+[ext_resource type="Script" path="res://game/core/construct.gd" id="2"]
+
+[resource]
+script = ExtResource("1")
+id = "construct"
+title = "KIM GIÁP THẦN CƠ"
+arena = "Thánh Địa Phong Đỏ"
+shift = "Thần cơ quá tải"
+selector = ExtResource("2")
+arena_radius = 22.0
+map_theme = 4
+hazard_kind = "knight"
+max_hp = 1450

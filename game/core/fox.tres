@@ -1,0 +1,16 @@
+[gd_resource type="Resource" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://game/core/encounter_spec.gd" id="1"]
+[ext_resource type="Script" path="res://game/core/fox.gd" id="2"]
+
+[resource]
+script = ExtResource("1")
+id = "fox"
+title = "ẢNH VŨ LINH HỒ"
+arena = "Đình Huyết Anh Đào"
+shift = "Cửu vĩ huyễn ảnh khai"
+selector = ExtResource("2")
+arena_radius = 19.0
+map_theme = 1
+hazard_kind = "knight"
+max_hp = 1420

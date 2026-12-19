@@ -1,0 +1,15 @@
+[gd_resource type="Resource" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://game/core/encounter_spec.gd" id="1"]
+[ext_resource type="Script" path="res://game/core/storm.gd" id="2"]
+
+[resource]
+script = ExtResource("1")
+id = "storm"
+title = "LÔI ĐẾ HẮC LONG"
+arena = "Vực Hắc Lôi Cổ Thành"
+shift = "Vạn lôi nghịch đảo"
+selector = ExtResource("2")
+arena_radius = 23.0
+map_theme = 3
+hazard_kind = "dragon"

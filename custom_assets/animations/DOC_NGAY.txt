@@ -1,0 +1,5 @@
+THA FILE ANIMATION XUONG KHUNG (.glb tu Mixamo / Blender) VAO THU MUC NAY!
+- Co the tha 1 goi mixamo_pack.glb chua nhieu animation, HOAC tung file le:
+  idle.glb, run.glb, dash.glb, jump.glb, attack_1.glb, attack_2.glb, attack_3.glb,
+  heavy.glb, parry.glb, guard.glb, hurt.glb, skill.glb, ultimate.glb, victory.glb
+- Neu tai .fbx tu Mixamo, chay: python tools/prepare_anime_assets.py <thu_muc_fbx>

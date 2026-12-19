@@ -459,7 +459,7 @@ func persistence():
 	var f := FileAccess.open(p.path,FileAccess.WRITE)
 	f.store_string("[profile]\nversion=2")
 	f.close()
-	check(p.load_profile() and p.fields.normal==44,"invalid version fallback")
+	check(p.load_profile() and p.fields.normal==44,"incomplete version two uses the backup")
 	for bad in ["version=1",'version="1"',"version=1\nassist=17"]:
 		f = FileAccess.open(p.path,FileAccess.WRITE)
 		f.store_string("[profile]\n"+bad)
@@ -471,6 +471,84 @@ func persistence():
 	var backup := ConfigFile.new()
 	check(backup.load(p.path+".bak")==OK and p.valid(backup) and backup.get_value("profile","guide")==0,"invalid primary never replaces valid backup")
 	for suffix in ["",".bak"]: DirAccess.remove_absolute(ProjectSettings.globalize_path(p.path+suffix))
+
+func migration():
+	var p := Profile.new()
+	check(p.controls_path()=="user://eclipse-v1.cfg" and p.path!=p.legacy_path(),"the real controls path stays on v1")
+	p.path = "user://migration-"+str(Time.get_ticks_usec())+".cfg"
+	var legacy := ConfigFile.new()
+	check(legacy.load("res://tests/fixtures/profile-v1.cfg")==OK and legacy.save(p.legacy_path())==OK,"stage v1 fixture")
+	var before := FileAccess.get_sha256(p.legacy_path())
+	var bindings := Bindings.new()
+	bindings.load_for(p.controls_path())
+	bindings.bind(Bindings.KEYBOARD,"dash",KEY_Z)
+	bindings.zones = [15,35]
+	check(bindings.store(),"stage custom input before migration")
+	var controls := FileAccess.get_sha256(bindings.path)
+	check(p.load_profile() and not FileAccess.file_exists(p.path) and p.cleared()==1 and p.classic() and p.unlocked("dragon") and not p.unlocked("empress"),"migration is lazy and awards exactly one knight clear")
+	var settings := p.fields.duplicate()
+	check(settings=={"assist":true,"reduced":true,"calm":false,"sound":false,"low":true,"normal":4261,"guide":3982},"v1 retains both records and every setting")
+	check(p.store() and FileAccess.get_sha256(p.path)==FileAccess.get_sha256(p.path+".bak") and p.load_profile() and p.fields==settings,"first v2 save has an independent validated backup")
+	bindings.reset()
+	bindings.load_for(p.controls_path())
+	check(bindings.action_for(Bindings.KEYBOARD,KEY_Z)=="dash" and bindings.zones==[15,35] and FileAccess.get_sha256(bindings.path)==controls and FileAccess.get_sha256(p.legacy_path())==before,"v1 and custom controls are unchanged on disk")
+	check(not p.record("empress",true,20) and not p.record("knight",true,3983) and p.record("dragon",true,4810) and p.cleared()==2,"no skipped boss or slower best, assist unlocks the next encounter")
+	p.kits[0] = [0,1,4,8,9]
+	check(p.record("knight",false,4070) and p.record("empress",false,5231) and p.cleared()==3 and p.fields==settings,"custom times never replace classic records")
+	p.kits[1] = [1,6,5,11,12]
+	p.oldest[1] = true
+	p.selected = 1
+	var fixture := ConfigFile.new()
+	check(fixture.load("res://tests/fixtures/profile-v2.cfg")==OK and p.valid(fixture) and p.store(),"the v2 fixture accepts two complete unlocked kits")
+	for i in 3:
+		check(p.load_profile() and p.cleared()==3 and p.fields==settings and p.selected==1 and p.kits==fixture.get_value("gear","kits") and p.oldest==[false,true] and p.times==fixture.get_value("progress","times") and not p.record("empress",false,5231),"idempotent v2 reload "+str(i))
+	for key in [["progress","times",[0,0,0,0,1,0]],["progress","times",[0,0,-1,0,0,0]],["progress","times",[0,true,0,0,0,0]],["progress","times",""],["gear","selected",2],["gear","selected",false],["gear","oldest",[false,1]],["gear","kits",[[1,6,6,11,12],Profile.EMPTY]],["gear","kits",[Profile.EMPTY,""]]]:
+		var good = fixture.get_value(key[0],key[1])
+		fixture.set_value(key[0],key[1],key[2])
+		check(not p.valid(fixture),"reject invalid "+key[1]+" "+str(key[2]))
+		fixture.set_value(key[0],key[1],good)
+	fixture.set_value("progress","times",[0,0,0,0,0,0])
+	check(not p.valid(fixture) and fixture.save(p.path)==OK and p.load_profile() and p.cleared()==1 and p.notice!="" and p.classic(),"locked gear rejects the entire save and restores the good backup")
+	fixture.set_value("profile","version",3)
+	fixture.save(p.path)
+	var future := FileAccess.get_sha256(p.path)
+	var safe := FileAccess.get_sha256(p.path+".bak")
+	check(p.load_profile() and p.read_only and not p.store() and FileAccess.get_sha256(p.path)==future and FileAccess.get_sha256(p.path+".bak")==safe,"a future primary is protected even when using a good backup")
+	legacy.set_value("profile","normal",0)
+	legacy.save(p.path)
+	check(p.load_profile() and not p.read_only and p.cleared()==1 and p.fields.normal==0 and p.fields.guide==3982,"an assist-only legacy win opens the dragon")
+	fixture.save(p.path+".bak")
+	check(not p.store() and p.read_only and FileAccess.get_sha256(p.path+".bak")==future and p.load_profile() and p.read_only,"a future backup arriving after load is protected too")
+	var bad := ConfigFile.new()
+	bad.set_value("profile","version",2)
+	for suffix in ["",".bak",".v1"]: bad.save(p.path+suffix)
+	legacy.save(p.legacy_path()+".bak")
+	check(p.load_profile() and p.cleared()==1 and p.fields.guide==3982 and not p.read_only and p.notice!="","the legacy backup is the last recovery source")
+	bad.save(p.legacy_path()+".bak")
+	check(not p.load_profile() and p.notice!="" and p.fields==Profile.DEFAULTS and p.cleared()==0 and p.selected==0 and p.classic(),"four bad files reset the entire in-memory profile with a warning")
+	check(p.store() and p.load_profile() and p.notice=="" and p.cleared()==0,"a fresh v2 can replace unusable data")
+	for suffix in ["",".bak",".v1",".v1.bak",".controls.cfg"]: DirAccess.remove_absolute(ProjectSettings.globalize_path(p.path+suffix))
+
+func unlocks():
+	var grants := [[1,2,7,8],[3,4,9],[5,10,11],[6,12]]
+	var unlocked := []
+	for stage in 4:
+		unlocked.append_array(grants[stage])
+		var ok := Profile.allowed([1,0,0,0,0],stage)==(stage>=2)
+		for id in range(1,13):
+			var kit := Profile.EMPTY.duplicate()
+			kit[1 if id<=6 else 3] = id
+			ok = ok and Profile.allowed(kit,stage)==(id in unlocked)
+		check(ok,"available weapon and all twelve skills after "+str(stage)+" clears")
+	for id in [0,2,4]:
+		var d := SkillMatrix.sample(0,id,Duel.KNIGHT)
+		d.oldest_first = true
+		d.echoes.assign(["cleave","fall","ring"])
+		d.step(Vector3.ZERO,"echo" if id==0 else "skill1")
+		if id==2:
+			check(d.echoes==["fall","cleave","ring"] and d.next_echo()=="fall","swap affects the next two oldest seals")
+		else:
+			check(d.echoes==["fall","ring"] and (d.held_echo=="cleave" if id==0 else d.action=="slip"),"oldest seal spent by "+("echo" if id==0 else "slip"))
 
 func stress():
 	var rng := RandomNumberGenerator.new()
@@ -495,6 +573,8 @@ func in_view(cam:Camera3D, point:Vector3) -> bool:
 	return not cam.is_position_behind(point) and uv.x>=0.05 and uv.x<=0.95 and uv.y>=0.1 and uv.y<=0.81
 
 func camera_motion(a):
+	var dash_clear := true
+	var revealed := false
 	for shot in ["dash","edge","lock"]:
 		var worst_loss := 0
 		var peak := 0.0
@@ -522,6 +602,9 @@ func camera_motion(a):
 					if tick==8 and shot=="lock": a.handle(KEY_TAB)
 					var prior:float = a.cam.yaw
 					a._physics_process(1.0/60)
+					var overlay:Material = a.hero.star.visual.body.material_overlay
+					if d.action!="dash" or tick==0: dash_clear = dash_clear and overlay==null
+					if shot=="dash" and tick==8 and overlay: revealed = true
 					if not d.locked: continue
 					peak = maxf(peak,absf(rad_to_deg(angle_difference(prior,a.cam.yaw))))
 					visible = visible and in_view(a.cam,d.hero+Vector3.UP)
@@ -535,6 +618,7 @@ func camera_motion(a):
 					if shot=="edge" and a.stage.relics[i].visible: visible = false
 		print("camera ",shot," peak_deg=%.3f loss_ticks=%d error_deg=%.3f" % [peak,worst_loss,error])
 		check(visible and crossed and peak<=8.01 and worst_loss<=21 and error<1.0,"24 dynamic camera cases: "+shot)
+	check(dash_clear and revealed,"Warden outline activates behind the Knight and clears on dash exit")
 
 func jump_framing(a):
 	var separation := 1.0
@@ -620,6 +704,54 @@ func send_button(code:int,device:=-1,point:=Vector2.ZERO,edges:=[true,false]):
 		event.pressed = down
 		Input.parse_input_event(event)
 		Input.flush_buffered_events()
+
+func sound_cues(a):
+	var s = a.sound
+	var saved:bool = s.enabled
+	s.enabled = true
+	for boss in ["knight","dragon","empress"]:
+		s.transition("play",true,"",boss)
+		var theme:AudioStreamWAV = s.score.get_sync_stream(0)
+		check(theme==s.THEMES[boss] and theme.loop_mode==AudioStreamWAV.LOOP_FORWARD and theme.get_length()>21.3,boss+" starts its own looping arrangement")
+		s.play("warn","cleave")
+		check(s.music.volume_db==-10 and s.ambient.volume_db==-16,boss+" warning ducks music and wind by 4 dB")
+		for i in 11: s.advance(1,1.0/60)
+		check(s.duck==0 and s.music.volume_db==-6 and s.ambient.volume_db==-12,boss+" recovers in eleven ticks")
+		var slot:int = s.index
+		s.play("shift")
+		for i in 6: s.advance(2,1.0/60)
+		check(s.voices[slot].stream==s.bank["shift_"+boss] and s.music.volume_db<=-18.9,boss+" distinct phase cue and brief dip")
+		s.transition("pause",false)
+		var held:float = s.breath
+		s.advance(2,1.0/60)
+		check(s.breath==held and s.music.stream_paused and s.ambient.stream_paused,boss+" pause holds music and phase clock")
+		s.transition("play",false)
+		for i in 34: s.advance(2,1.0/60)
+		check(is_equal_approx(s.wings,1) and s.breath==0 and s.music.volume_db==-6,boss+" phase II reaches full strength after one beat")
+		s.transition("play",true,"",boss)
+		check(s.wings==0 and s.charge==0 and s.duck==0 and s.breath==0,boss+" rematch resets all envelopes")
+	s.silence()
+	check(s.bank.dash.data!=s.bank.hit.data and s.bank.glass.data!=s.bank["break"].data and s.bank.quench.data!=s.bank[440].data,"movement, glass and cool lane have distinct PCM")
+	a.change("title")
+	send_button(KEY_C)
+	send_button(KEY_TAB)
+	send_button(KEY_LEFT)
+	check(a.menu.audio_page and s.mix.levels==[90,100,100,100] and s.mix.save_error,"failed audio write still applies the session level")
+	send_button(JOY_BUTTON_DPAD_DOWN,4)
+	send_button(JOY_BUTTON_DPAD_LEFT,4)
+	send_button(MOUSE_BUTTON_LEFT,-2,Vector2(690,380))
+	check(s.mix.levels==[90,90,50,100] and absf(s.ambient.volume_db+18.02)<0.02,"pad and mouse adjust independent groups")
+	var levels:Array = s.mix.levels.duplicate()
+	s.enabled = false
+	var index:int = s.index
+	s.play("hit")
+	check(s.index==index and not s.ui.playing and not s.music.playing and s.mix.levels==levels,"mute retains the four level choices")
+	send_button(KEY_TAB)
+	check(not a.menu.audio_page and not a.menu.capturing,"Tab returns to remapping")
+	send_button(KEY_ESCAPE)
+	s.mix.load_for(a.profile.path)
+	s.mix_layers()
+	s.enabled = saved
 
 func remapping(a):
 	var b = a.controls.bindings
@@ -1398,6 +1530,140 @@ func impact_cues(a):
 	a.launch(true)
 	check(not seal.root.visible and not a.fx.warning.visible,"rematch clears frozen seal and floor cue")
 
+func fracture_cues(a):
+	var f:Dictionary = a.profile.fields
+	var saved := [f.reduced,f.low,f.assist]
+	var stone = a.fx.fracture
+	for preset in ["normal","reduced","low"]:
+		f.reduced = preset=="reduced"
+		f.low = preset=="low"
+		for guide in [false,true]:
+			f.assist = guide
+			a.settings()
+			check(a.stage.dust.visible==(preset=="normal") and a.stage.dust.emitting==a.stage.dust.visible,preset+" clears old motes as well as emission")
+			a.launch(true,2088)
+			var d = a.duel
+			d.hero = Vector3.BACK*2.4
+			d.boss = -d.hero
+			d.telegraph("ring")
+			var contact := 73 if guide else 61
+			var label:String = "ring "+preset+" "+str(contact)
+			var clean := true
+			for t in contact-1:
+				a._physics_process(1.0/60)
+				clean = clean and not stone.visible and a.fx.warning.visible
+			a._physics_process(1.0/60)
+			check(clean and stone.visible and not a.fx.warning.visible and d.hits==1 and stone.position==d.end and stone.radius==d.width,label+" on contact only")
+			for t in 12: a._physics_process(1.0/60)
+			var flying := 0
+			for chip in stone.chips:
+				if chip.visible and chip.position.y>0.1: flying += 1
+			check((flying>0)==(preset=="normal"),label+" debris respects preset")
+			a.change("pause")
+			var age:float = stone.age
+			f.reduced = true
+			a.settings()
+			a._physics_process(1.0/60)
+			check(stone.age==age and not stone.chips.any(func(chip): return chip.visible),label+" paused F1")
+			f.reduced = preset=="reduced"
+			a.settings()
+			a.handle(KEY_ESCAPE)
+			if guide:
+				a.handle(KEY_R)
+				check(not stone.visible and a.duel.ticks==0,label+" retry clears live wave")
+			else:
+				for t in 29: a._physics_process(1.0/60)
+				var settled := true
+				for chip in stone.chips:
+					if chip.visible and chip.position.y>0.09: settled = false
+				for t in 6: a._physics_process(1.0/60)
+				check(settled and d.state=="recover" and not stone.visible,label+" settles and clears before recovery ends")
+		# Q changes phase on the same active tick that would have hit the floor.
+		a.launch(true,2088)
+		a.duel.telegraph("ring")
+		a.duel.left = 18
+		a.duel.energy = 100
+		a.duel.bhp = Duel.MAX_BOSS/2+1
+		a.handle(KEY_Q)
+		for t in 18: a._physics_process(1.0/60)
+		check(a.duel.state=="shift" and not stone.visible and a.duel.hits==0,preset+" interrupted ring leaves no fracture")
+	f.reduced = false
+	f.low = false
+	f.assist = false
+	a.settings()
+	a.launch(true,2088)
+	a.duel.boss = Vector3.RIGHT*11.7
+	a.duel.hero = Vector3.RIGHT*8.0
+	a.duel.telegraph("ring")
+	var confined := true
+	var airborne := false
+	for t in range(1,104):
+		if t==45: a.handle(KEY_SPACE)
+		a._physics_process(1.0/60)
+		if t==61: airborne = stone.visible and a.duel.dodges==1 and a.duel.hp==100
+		if stone.visible:
+			for chip in stone.chips:
+				if chip.visible and chip.global_position.length()>Duel.RADIUS: confined = false
+	check(airborne and confined,"a jump clears the wave and debris stays inside the rim")
+	a.select_encounter(Duel.DRAGON)
+	check(not stone.visible and not a.stage.air.sky.sky_material.get_shader_parameter("observatory"),"switching arenas clears debris and restores the furnace sky")
+	a.select_encounter(Duel.KNIGHT)
+	f.reduced = saved[0]
+	f.low = saved[1]
+	f.assist = saved[2]
+	a.settings()
+	a.launch(true,2088)
+	a.duel.telegraph("fall")
+	a.duel.left = 1
+	a._physics_process(1.0/60)
+	check(a.duel.hits==1 and not stone.visible,"other quakes do not fracture the dial")
+
+func phase_cues(a):
+	var fx = a.fx
+	var saved:bool = fx.reduced
+	fx.reduced = false
+	# A heavy strike can shatter glass and deplete armor in the same step.
+	var glass := Duel.new(2088,Duel.EMPRESS)
+	glass.effect("break",glass.mirrors.sites[0])
+	glass.damage_boss(8,100)
+	var pillar = fx.pool[fx.cursor]
+	fx.burst(glass.events[0],glass)
+	var armor = fx.pool[fx.cursor]
+	fx.burst(glass.events.back(),glass)
+	check(not pillar.ring.visible and armor.ring.visible and armor.glyph.get_shader_parameter("motif")==fx.Mark.ARMOR,"only the armor break discharges when glass also breaks")
+	fx.reduced = true
+	check(armor.glyph.get_shader_parameter("reduced"),"reducing FX cuts the live discharge")
+	fx.clear_fx()
+	fx.reduced = false
+	for spec in [Duel.KNIGHT,Duel.DRAGON,Duel.EMPRESS]:
+		var d := Duel.new(2088,spec)
+		d.boss = Vector3.RIGHT*11.7
+		d.damage_boss(600,0)
+		var rise := 0.0
+		var bounded := true
+		var landed := false
+		for tick in 98:
+			d.step()
+			fx.phase_stones(d)
+			if tick==37:
+				for stone in fx.rubble.get_children():
+					if not stone.visible: continue
+					rise = maxf(rise,stone.position.y)
+					if stone.global_position.length()>Duel.RADIUS: bounded = false
+				var pose:Transform3D = fx.rubble.get_child(0).transform
+				fx.reduced = true
+				check(not fx.rubble.visible,spec.id+" pause hides debris immediately")
+				fx.reduced = false
+				check(fx.rubble.visible and pose==fx.rubble.get_child(0).transform,spec.id+" resume preserves phase clock")
+			if tick==87: landed = d.state=="shift" and not fx.rubble.visible
+		check(rise>0.65 and bounded and landed and not fx.rubble.visible,spec.id+" debris rises within rim and settles before the next attack")
+		d.begin("shift",88)
+		d.left = 48
+		fx.phase_stones(d)
+		fx.clear_fx()
+		check(not fx.rubble.visible and not fx.levitating,spec.id+" reset clears suspended debris")
+	fx.reduced = saved
+
 func cinematic_cues(a):
 	var f:Dictionary = a.profile.fields
 	var saved := [f.reduced,f.low,f.sound,f.assist]
@@ -1443,15 +1709,19 @@ func cinematic_cues(a):
 				a._physics_process(1.0/60)
 				charge = charge and a.fx.gathering.visible and a.fx.warning.visible and not slot.root.visible
 				charge = charge and is_equal_approx(a.fx.gather_ink.get_shader_parameter("age"),(tick+1)/18.0)
+				charge = charge and a.fx.penumbra.is_visible_in_tree()==(preset=="normal")
+				charge = charge and is_equal_approx(a.fx.orbit_ink.get_shader_parameter("age"),(tick+1)/18.0)
 			a.change("pause")
 			f.reduced = not f.reduced
 			a.settings()
 			charge = charge and a.fx.gather_ink.get_shader_parameter("reduced")==a.fx.reduced and d.age==17
+			charge = charge and a.fx.penumbra.is_visible_in_tree()!=a.fx.reduced
 			f.reduced = not f.reduced
 			a.settings()
 			a.change("play")
 			a._physics_process(1.0/60)
 			charge = charge and d.age==18 and d.freeze==5 and not a.fx.gathering.visible
+			charge = charge and not a.fx.penumbra.is_visible_in_tree()
 			if not lethal:
 				charge = charge and slot.id=="totality" and slot.root.visible and a.fx.warning.visible
 				continue
@@ -1464,6 +1734,17 @@ func cinematic_cues(a):
 	check(charge,"Q gathers for 17 ticks, follows paused presets and gives way to the hit on tick 18")
 	check(finish,"lethal Q replaces overlapping bursts with one breaking halo on every preset")
 	check(clean,"seal, windup and finisher clear on expiry, rematch and results")
+	f.low = false
+	f.reduced = false
+	a.settings()
+	a.launch(true,2088)
+	a.duel.energy = 100
+	a.handle(KEY_Q)
+	a._physics_process(1.0/60)
+	var charging:bool = a.fx.penumbra.is_visible_in_tree()
+	a.duel.start("hurt")
+	a.refresh(0.0)
+	check(charging and not a.fx.gathering.visible and not a.fx.penumbra.is_visible_in_tree(),"interrupted windup removes the eclipse veil immediately")
 	f.reduced = saved[0]
 	f.low = saved[1]
 	f.sound = saved[2]
@@ -1505,6 +1786,127 @@ func empty_echo(a):
 	check(a.hud.empty_echo_label(a.duel).ends_with(" E") and a.hud.echo_tip(a.duel).contains("gần đầy"),"empty echo notice and parry timing are visible together")
 	a.handle(KEY_R)
 	check(a.hud.empty_echo_label(a.duel)=="Chưa có ấn","new match clears empty echo feedback")
+
+func lesson_ui(a):
+	var hud = a.hud
+	var b = a.controls.bindings
+	a.change("title")
+	a.select_encounter(Duel.KNIGHT)
+	send_button(JOY_BUTTON_RIGHT_SHOULDER,3)
+	var d:Duel = a.duel
+	check(hud.lesson and d.training and d.drill=="cleave" and a.press=="","lobby RB starts the optional lesson without spending a seal")
+	check(hud.lesson_lines(d)[2].begins_with("LB"),"lesson uses the current pad binding")
+	send_button(JOY_BUTTON_START,3)
+	send_button(JOY_BUTTON_BACK,3)
+	send_button(KEY_ENTER)
+	check(not hud.lesson and not a.duel.training and a.duel.drill=="","skipping the lesson enters a normal duel")
+	a.change("title")
+	b.bind(Bindings.KEYBOARD,"parry",KEY_P)
+	b.bind(Bindings.KEYBOARD,"echo",KEY_O)
+	send_button(KEY_H)
+	d = a.duel
+	for i in 95: a.drive()
+	check(hud.lesson_lines(d)[1].begins_with("P ") and d.left==9,"lesson signals the first legal parry tick with a remapped key")
+	send_button(KEY_P)
+	for i in 9: a.drive()
+	check(d.parries==1 and not hud.returned and hud.lesson_lines(d)[1].begins_with("O "),"lesson switches to remapped echo on actual capture")
+	send_button(KEY_J)
+	for i in 33: a.drive()
+	check(d.echoes==["cleave"] and d.landed==1 and not hud.returned,"lesson counter retains the seal")
+	send_button(KEY_O)
+	for i in 5: a.drive()
+	check(not hud.returned and d.echoes.is_empty(),"spending a seal alone does not complete the lesson")
+	a.drive()
+	check(hud.returned and d.landed==2 and a.profile.cleared()==0,"actual echo contact completes the lesson without a record")
+	send_button(KEY_R)
+	check(hud.lesson and not hud.returned and a.duel.ticks==0,"rematch restarts the lesson")
+	send_button(KEY_ESCAPE)
+	send_button(KEY_V)
+	send_button(KEY_ENTER)
+	check(not hud.lesson and a.duel.drill=="cleave","ordinary practice does not inherit lesson overlays")
+	b.reset()
+	a.change("title")
+	a.select_pad(-1)
+
+func seal_slots(hud):
+	var d := Duel.new()
+	d.echoes.assign(["fall","lance","ring"])
+	check(hud.seal_type(d,"fall")=="Hồi máu" and hud.seal_type(d,"lance")=="Kiếm" and hud.seal_type(d,"ring")=="Sóng","HUD distinguishes the three Knight seal effects")
+	check(hud.seal_role(d,0)=="Sắp mất" and hud.seal_role(d,2)=="Kế tiếp","next and displaced seals differ on newest first")
+	d.oldest_first = true
+	check(hud.seal_role(d,0).contains("Sắp mất") and hud.seal_role(d,0).contains("Kế") and hud.seal_role(d,2)=="","oldest can be both next and at risk")
+	check(hud.font.get_string_size(hud.seal_role(d,0),HORIZONTAL_ALIGNMENT_LEFT,-1,14).x<=90,"combined seal status fits at 720p")
+	d.spend_echo()
+	check(hud.seal_role(d,0)=="Kế tiếp" and hud.seal_role(d,2)=="","spending clears overflow warning and shifts queue")
+	d.equip([0,0,0,7,0])
+	d.echoes.assign(["twin","return"])
+	check(hud.seal_role(d,0).contains("Sắp mất"),"Vành mỏng warns at two seals")
+	d = Duel.new(2088,Duel.EMPRESS)
+	check(hud.seal_type(d,"breath")=="Lửa" and hud.seal_type(d,"frost")=="Băng" and hud.seal_type(d,"prism")=="Băng","borrowed fire and ice are distinct from healing and swords")
+
+func settings_ui(a):
+	var f = a.profile.fields
+	send_button(JOY_BUTTON_X,4)
+	send_button(JOY_BUTTON_LEFT_SHOULDER,4)
+	send_button(JOY_BUTTON_A,4)
+	check(a.menu.page==a.menu.Page.SETTINGS and f.assist and a.save_error,"pad changes assistance at lobby and reports failed save")
+	send_button(JOY_BUTTON_A,4)
+	send_button(MOUSE_BUTTON_LEFT,-2,Vector2(830,245))
+	check(f.reduced and a.cam.reduced and a.fx.reduced,"mouse uses the same reduced FX path as F1")
+	send_button(KEY_F2)
+	check(not f.calm and a.menu.setting_locked(a,2),"forced shake suppression cannot overwrite the stored preference")
+	send_button(KEY_F1)
+	send_button(KEY_F3)
+	check(not a.sound.enabled and not f.sound,"settings mute uses master switch")
+	send_button(KEY_F3)
+	send_button(KEY_TAB)
+	check(a.menu.audio_page,"settings can switch directly to audio")
+	send_button(KEY_ESCAPE)
+	send_button(KEY_T)
+	send_button(KEY_ESCAPE)
+	send_button(KEY_C)
+	send_button(KEY_F6)
+	send_button(KEY_ENTER)
+	check(a.mode=="pause" and a.duel.ticks==0 and not f.assist and not a.duel.assist,"paused settings lock difficulty without advancing the duel")
+	send_button(KEY_ESCAPE)
+	send_button(KEY_M)
+	a.save_error = false
+	a.select_pad(-1)
+
+func damage_ui(a):
+	a.profile.fields.normal = 4266
+	a.select_encounter(Duel.DRAGON)
+	a.launch(false,2088)
+	var d:Duel = a.duel
+	d.telegraph("breath")
+	d.begin("recover",60)
+	d.furnace.burning = 37
+	d.hp = 5
+	a.drive()
+	check(d.outcome=="lost" and a.hud.damage_source=="lava" and a.hud.damage_text=="−5","lethal lava reports actual HP lost instead of a direct breath hit")
+	for i in 56: a._physics_process(1.0/60)
+	send_button(JOY_BUTTON_LEFT_SHOULDER,3)
+	check(a.practice.visible and a.practice.choices[a.practice.row]=="breath","LB selects the lava-producing drill from a loss")
+	send_button(JOY_BUTTON_B,3)
+	check(a.mode=="result" and not a.practice.visible and a.duel==d,"cancel loss drill preserves the result")
+	send_button(KEY_V)
+	send_button(KEY_ENTER)
+	check(a.duel.training and a.duel.drill=="breath" and a.hud.damage_source=="" and a.profile.cleared()==1,"practice from loss clears damage and grants no progress")
+	d = a.duel
+	d.hp = 1
+	d.telegraph("breath")
+	d.left = 1
+	a.drive()
+	check(a.hud.damage_source=="breath" and a.hud.rescue_source=="breath","direct flame contact is distinct from the lingering floor")
+	d.freeze = 0
+	d.invul = 0
+	d.furnace.burning = 37
+	a.drive()
+	check(a.hud.damage_source=="lava" and a.hud.rescue_source=="breath","later lava damage cannot replace first training rescue")
+	a.change("title")
+	a.profile.fields.normal = 0
+	a.select_encounter(Duel.KNIGHT)
+	a.select_pad(-1)
 
 func echo_hud(a):
 	a.launch(true)
@@ -1618,6 +2020,196 @@ func observatory(stage):
 				lights += 1
 	check(sectors==18 and lights==10 and stage.relics.size()==8,"ten piers and eight island groups retain separate lights and moving relics")
 	check(valid and stage.porcelain.vertex_color_use_as_albedo,"colored sector meshes keep valid indices and unit normals outside the arena")
+	var meshes := {}
+	var outside := true
+	for island in stage.grove.get_children():
+		meshes[island.mesh] = true
+		var data:Array = island.mesh.surface_get_arrays(0)
+		for vertex in data[Mesh.ARRAY_VERTEX]:
+			var p:Vector3 = island.to_global(vertex)
+			outside = outside and p.is_finite() and Vector2(p.x,p.z).length()>Duel.RADIUS
+		for normal in data[Mesh.ARRAY_NORMAL]:
+			outside = outside and absf(normal.length()-1.0)<0.001
+	check(meshes.size()==2 and stage.grove.get_child_count()==8 and outside,"the grove reuses two meshes entirely beyond the playable circle")
+
+func fitted_skins(a):
+	var d := Duel.new(2088)
+	d.hero = Vector3.ZERO
+	d.boss = Vector3.FORWARD*2.2
+	for actor in [a.hero,a.knight]:
+		actor.pose(d,0.0)
+		var star = actor.star
+		var bound := true
+		for piece in star.visual.values():
+			bound = bound and piece.get_node(piece.skeleton)==actor.pair.bones
+			for i in piece.mesh.get_surface_count():
+				var arrays:Array = piece.mesh.surface_get_arrays(i)
+				bound = bound and arrays[Mesh.ARRAY_TEX_UV]!=null and arrays[Mesh.ARRAY_TEX_UV2]!=null
+				bound = bound and piece.get_surface_override_material(i) is ShaderMaterial
+				var skin:Skin = piece.skin
+				for bind in PackedInt32Array(arrays[Mesh.ARRAY_BONES]):
+					var id := String(skin.get_bind_name(bind))
+					bound = bound and actor.pair.bones.find_bone(id)>=0
+		check(bound,"live skin binds on the motion rig with both UV sets, enemy="+str(actor.enemy))
+		var base:Transform3D = actor.torso.transform
+		var rise:float = star.joints.head.position.y-(base*Vector3(0,0.752,-0.024)).y
+		print("Head rise in world metres ",rise*actor.scale.y)
+		check(rise>(0.28 if actor.enemy else 0.18),"longer legs and spine without scaling the sword, enemy="+str(actor.enemy))
+		for side in ["_L","_R"]:
+			var boot:Transform3D = actor.pair.bones.get_bone_global_pose(star.indices["foot"+side])
+			var sole := (boot*Vector3(0,-0.076,-0.066)).y
+			check(sole>=0 and sole<0.01,"rest sole on ground "+side+" enemy="+str(actor.enemy))
+	var variants := true
+	for phase in [2,1]:
+		d.phase = phase
+		a.hero.equip_twins(phase==2)
+		a.hero.pose(d,0)
+		a.knight.pose(d,0)
+		var view:Dictionary = a.hero.star.visual
+		var dual:bool = phase==2
+		variants = variants and view.twin_right.visible==dual and view.twin_left.visible==dual
+		variants = variants and view.single.visible!=dual and view.free_hand.visible!=dual
+		variants = variants and a.knight.star.visual.wings.visible==dual
+		variants = variants and a.hero.star.joints.grip_R.global_transform.is_equal_approx(a.hero.sword.global_transform)
+		if dual: variants = variants and a.hero.star.joints.grip_L.global_transform.is_equal_approx(a.hero.twins[0].global_transform)
+	check(variants,"single and dual grips, free hand and both wing phases follow the live pose")
+
+func twin_tip(piece:MeshInstance3D) -> Vector3:
+	var arrays:Array = piece.mesh.surface_get_arrays(0)
+	var vertices:PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var ids:PackedInt32Array = arrays[Mesh.ARRAY_BONES]
+	var center := Vector3.ZERO
+	var count := 0
+	for i in vertices.size():
+		var local := piece.skin.get_bind_pose(ids[4*i])*vertices[i]
+		if local.y<1.128: continue
+		center += local
+		count += 1
+	return center/count if count>0 else Vector3.ZERO
+
+func twin_flight(actor):
+	actor.equip_twins(true)
+	var view:Dictionary = actor.star.visual
+	var tips := [twin_tip(view.twin_left),twin_tip(view.twin_right)]
+	var worst := 0.0
+	var above := true
+	var chain := true
+	for side in [-1,1]:
+		var d := Duel.new(2088)
+		d.equip([1,0,0,0,0])
+		d.left = 180
+		var actions := []
+		for tick in range(1,57):
+			var cmd:String = {1:"jump",2:"light",13:"light",25:"heavy"}.get(tick,"")
+			d.step(Vector3.RIGHT*side if tick in range(13,18) else Vector3.ZERO,cmd)
+			actor.pose(d,tick/60.0)
+			if d.action not in actions: actions.append(d.action)
+			for i in 2:
+				var id := "grip_L" if i==0 else "grip_R"
+				var grip:Transform3D = actor.pair.bones.get_bone_global_pose(actor.star.indices[id])
+				var end:Vector3 = actor.to_global(grip*tips[i])
+				var goal:Vector3 = actor.twins[i].to_global(Vector3(0.13,1.13,0))
+				worst = maxf(worst,end.distance_to(goal))
+				above = above and end.y>=0.0
+		print("Twin flight ",side," ",actions," landing=",d.hero.y)
+		chain = chain and "air1" in actions and "air2" in actions and "plunge" in actions and d.hero.y==0
+	print("Dual mesh tip error ",worst)
+	check(chain and above and worst<0.001,"both imported blade tips match their ribbons through aerial side changes and plunge")
+	actor.equip_twins(false)
+
+func turn_support(a):
+	var worst := 0.0
+	var floor_y := INF
+	var samples := 0
+	for i in 8:
+		var direction := Vector3.RIGHT.rotated(Vector3.UP,i*PI/4.0)
+		for target in [-direction,direction.rotated(Vector3.UP,PI/2.0),Vector3.ZERO]:
+			var d := Duel.new(2088)
+			var stance := {}
+			for tick in range(1,24):
+				var movement:Vector3 = direction if tick<11 else target
+				d.ticks = tick
+				d.hero += movement*Duel.RUN_STEP
+				d.walking = not movement.is_zero_approx()
+				a.hero.pose(d,tick/60.0)
+				for foot in ["foot_L","foot_R"]:
+					var index:int = a.hero.star.indices[foot]
+					var boot:Transform3D = a.hero.global_transform*a.hero.pair.bones.get_bone_global_pose(index)
+					# Front and rear of the lowest ring in riding_boot, not just the ankle.
+					for z in [-0.2,0.068]:
+						var point:Vector3 = boot*Vector3(0,-0.076,z)
+						floor_y = minf(floor_y,point.y)
+						var key:String = foot+str(z)
+						if point.y>0.0022:
+							stance.erase(key)
+						elif not stance.has(key):
+							stance[key] = point
+						else:
+							worst = maxf(worst,point.distance_to(stance[key]))
+							samples += 1
+	print("Grounded sole samples=",samples," max drift=",worst," minimum y=",floor_y)
+	check(samples>200 and worst<0.05 and floor_y>=-0.0001,"eight-direction turns and stops keep planted toes and heels within 5 cm")
+
+func presentation(a):
+	var planted := true
+	var lifts := true
+	var drift := 0.0
+	for actor in [a.hero,a.knight]:
+		for axis in [Vector3.FORWARD,Vector3.RIGHT,Vector3.BACK]:
+			var d := Duel.new(72)
+			d.hero = Vector3.BACK*7
+			d.boss = Vector3.FORWARD*6
+			d.walking = true
+			var contacts := [null,null]
+			var steps := [0,0]
+			for tick in 78:
+				if actor.enemy: d.boss += axis*0.071
+				else: d.hero += axis*Duel.RUN_STEP
+				actor.pose(d,tick/60.0)
+				for i in 2:
+					var foot:Vector3 = actor.ankles[i].global_position
+					var height:float = actor.to_local(foot).y
+					planted = planted and height>=0.0779 and foot.is_finite()
+					if height>0.0781:
+						contacts[i] = null
+					elif contacts[i]==null:
+						contacts[i] = foot
+						steps[i] += 1
+					else:
+						drift = maxf(drift,foot.distance_to(contacts[i]))
+			lifts = lifts and mini(steps[0],steps[1])>=2
+	check(planted and lifts,"both feet lift and land above the floor in forward, lateral and backward runs")
+	check(drift<0.05,"straight runs keep planted ankles within 5 cm, maximum in metres "+str(drift))
+	var aligned := true
+	var swept := true
+	var attack := Duel.new(71)
+	for id in Duel.ATTACKS:
+		if id in ["echo","totality"]: continue
+		attack.start(id)
+		var data := attack.attack_data(id)
+		for tick in range(1,data[1]+1):
+			attack.age = tick
+			a.hero.pose(attack,tick/60.0)
+			var point:Vector3 = a.hero.sword.to_global(Vector3.UP*1.56)
+			aligned = aligned and point.is_finite() and point.y>0
+			if tick==data[0]:
+				var blade:Vector3 = a.hero.sword.global_basis.y
+				swept = swept and blade.dot(attack.facing)>0.7
+	check(aligned and swept,"eight single-blade attacks stay above ground and point forward on their contact tick")
+	var trail = a.hero.trail
+	a.hero.clear_trail()
+	for i in 9:
+		a.hero.sword.rotation.x = i*0.09
+		trail.trace(a.hero.sword,1.56,Color.WHITE,true,false)
+	var vertices:PackedVector3Array = trail.strip.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	check(trail.history.size()==7 and vertices[1].is_equal_approx(trail.history.front()[1]) and vertices[-1].is_equal_approx(trail.history.back()[1]),"the smoothed ribbon starts and ends on recorded sword tips")
+	var low:bool = a.profile.fields.low
+	a.profile.fields.low = true
+	a.settings()
+	check(not a.stage.grove.visible and trail.history.is_empty() and trail.strip.get_surface_count()==0,"low preset removes distant foliage and clears the active sword trail")
+	a.profile.fields.low = low
+	a.settings()
+	a.refresh(0,true)
 
 func dragon_combat():
 	var bad = Duel.DRAGON.duplicate()
@@ -1675,6 +2267,103 @@ func dragon_combat():
 	for guide in [false,true]:
 		check(DragonReplay.fight(2088,guide),"dragon full fight and input replay, assist="+str(guide))
 
+func furnace_cues(a):
+	var f:Dictionary = a.profile.fields
+	var saved := [f.reduced,f.low,f.assist]
+	var fire = a.dragon
+	var floor_ink = a.stage.furnace
+	for preset in ["normal","reduced","low"]:
+		f.reduced = preset=="reduced"
+		f.low = preset=="low"
+		for phase in [1,2]:
+			f.assist = phase==2
+			a.settings()
+			a.launch(true,2088)
+			var d:Duel = a.duel
+			d.phase = phase
+			d.hero = Vector3.BACK*6.0
+			d.boss = Vector3.ZERO
+			d.telegraph("breath")
+			a.refresh(0,true)
+			var label:String = "breath "+preset+" phase "+str(phase)
+			var span := 98 if phase==1 else 110
+			var foot:Vector3 = fire.feet[0].global_position
+			var loaded := false
+			var clean := true
+			for t in range(1,span):
+				if t==span-3: a.handle(KEY_F)
+				a._physics_process(1.0/60)
+				clean = clean and not fire.plume.visible and not floor_ink.get_shader_parameter("active") and a.fx.warning.visible
+				clean = clean and fire.feet[0].global_position.distance_to(foot)<0.001
+				if t==68: loaded = fire.ribs.scale.x>1.12 and fire.throat.scale.x>1.7
+			check(clean and loaded and absf(fire.wings[0].rotation.y)>0.65,label+" planted inhale and folded wings before contact")
+			a._physics_process(1.0/60)
+			check(d.ticks==span and d.parries==1 and fire.plume.visible and not a.fx.warning.visible and floor_ink.get_shader_parameter("active"),label+" plume on contact")
+			check(fire.flame.get_shader_parameter("reduced")==a.fx.reduced and floor_ink.get_shader_parameter("reduced")==a.fx.reduced,label+" reduced detail")
+			var wind:float = a.stage.dust.process_material.gravity.x
+			check(d.furnace.sectors==phase and (wind<0)==(phase==2) and is_equal_approx(floor_ink.get_shader_parameter("spread"),sin(phase*PI/6)),label+" ash and hot sectors")
+			for t in 6: a._physics_process(1.0/60)
+			check(d.furnace.burning==66 and is_equal_approx(floor_ink.get_shader_parameter("heat"),1.0) and fire.flame.get_shader_parameter("age")==0.0,label+" hit stop")
+			for t in 17: a._physics_process(1.0/60)
+			a.handle(KEY_E)
+			for t in 5: a._physics_process(1.0/60)
+			check(not fire.plume.visible and floor_ink.get_shader_parameter("cooled")==Vector2.ZERO,label+" lane waits for E contact")
+			a._physics_process(1.0/60)
+			var half_width:float = floor_ink.get_shader_parameter("lane")-floor_ink.get_shader_parameter("padding")
+			var aligned:bool = is_equal_approx(half_width,1.05) and floor_ink.get_shader_parameter("cooled")==Vector2.DOWN
+			for side in [-1,1]:
+				for delta in [-0.01,0.01]:
+					var p := Vector3((half_width+delta)*side,0,6.0)
+					aligned = aligned and d.furnace.hot(p,d.HERO_RADIUS)==(delta>0.0)
+			check(aligned,label+" both edges of 2.10 m lane agree with damage")
+			for t in 47: a._physics_process(1.0/60)
+			check(d.hp==100 and d.furnace.burning==1 and floor_ink.get_shader_parameter("active") and floor_ink.get_shader_parameter("heat")<0.02,label+" safe until last active tick")
+			a._physics_process(1.0/60)
+			check(floor_ink.get_shader_parameter("cooled")==Vector2.ZERO and floor_ink.get_shader_parameter("spread")==0.0 and not floor_ink.get_shader_parameter("active"),label+" no stale flow")
+		a.launch(true,2088)
+		a.duel.phase = 2
+		a.duel.telegraph("swoop")
+		var start:Vector3 = a.duel.origin
+		for t in a.duel.duration-a.duel.travel_ticks: a._physics_process(1.0/60)
+		var ready:bool = start==a.duel.boss and absf(fire.wings[0].rotation.y)>1.0
+		a._physics_process(1.0/60)
+		check(ready and a.fx.warning.visible and a.duel.boss!=start and not fire.wake.visible,preset+" first dive tick keeps the locked warning")
+		for t in a.duel.travel_ticks-1: a._physics_process(1.0/60)
+		check(a.duel.hits==1 and not fire.plume.visible and fire.wake.visible==(preset=="normal"),preset+" dive ash follows contact")
+		a.handle(KEY_R)
+		check(not fire.wake.visible,preset+" retry clears dive ash")
+	for move in ["breath","swoop"]:
+		for gap in [1.08,1.5,1.75,2.45]:
+			a.launch(true,2088)
+			var d:Duel = a.duel
+			d.hero = Vector3.BACK*gap
+			d.boss = Vector3.ZERO
+			d.telegraph(move)
+			var clearance := INF
+			for t in d.duration+7:
+				a._physics_process(1.0/60)
+				var nose:Vector3 = fire.head.to_global(Vector3(0,-0.13,-1.02))
+				var chin:Vector3 = fire.jaw.to_global(Vector3(0,-0.055,-0.94))
+				var foot := d.ground(d.hero)
+				clearance = minf(clearance,minf(foot.distance_to(d.ground(nose)),foot.distance_to(d.ground(chin))))
+			check(clearance>Duel.HERO_RADIUS and fire.position==d.boss,"%s nose and chin clear the hero at %.2f m by %.3f m"%[move,gap,clearance])
+	for interruption in ["shift","break","retry","won"]:
+		a.launch(true,2088)
+		a.duel.telegraph("breath")
+		a.duel.left = 1
+		if interruption=="shift": a.duel.damage_boss(600,0)
+		a._physics_process(1.0/60)
+		if interruption=="retry": a.handle(KEY_R)
+		if interruption=="break": a.duel.damage_boss(8,100)
+		if interruption=="won": a.duel.damage_boss(Duel.MAX_BOSS,0)
+		a.refresh(0,true)
+		check(not fire.plume.visible and not floor_ink.get_shader_parameter("active") and floor_ink.get_shader_parameter("spread")==0.0,"clear breath on "+interruption)
+	f.reduced = saved[0]
+	f.low = saved[1]
+	f.assist = saved[2]
+	a.settings()
+	a.launch(false,2088)
+
 func dragon_scene(a):
 	var normal:int = a.profile.fields.normal
 	a.handle(KEY_2)
@@ -1686,12 +2375,15 @@ func dragon_scene(a):
 	a.handle(KEY_ESCAPE)
 	a.handle(KEY_R)
 	check(a.duel.furnace!=null and a.duel.furnace.sectors==0 and not a.fx.warning.visible and a.duel.ticks==0,"retry from pause keeps the encounter and clears the furnace")
+	furnace_cues(a)
 	a.duel.bhp=1
 	a.duel.energy=100
 	a.handle(KEY_Q)
 	for i in 80: a._physics_process(1.0/60)
-	check(a.mode=="result" and a.duel.outcome=="won" and a.profile.fields.normal==normal and not a.save_error,"dragon victory cannot write the knight's record")
+	check(a.mode=="result" and a.duel.outcome=="won" and a.profile.fields.normal==normal and not a.save_error and a.profile.best("dragon",false)==18 and a.reward==Profile.REWARDS[1],"dragon victory opens the hall and dual blades without changing the knight record")
+	victory_award(a,2)
 	a.handle(KEY_M)
+	check(a.stage.daylight==1.0 and a.reward==Profile.REWARDS[1] and a.sound.ui.stream==a.sound.bank.ui,"dragon lobby retains the unlock and restores the menu cue")
 	a.handle(KEY_1)
 	check(a.mode=="title" and a.duel.encounter==Duel.KNIGHT and a.knight.visible and not a.dragon.visible and a.stage.ruins.visible,"return to the observatory without stale furnace geometry")
 
@@ -1769,6 +2461,93 @@ func empress_combat():
 	for guide in [false,true]:
 		check(EmpressReplay.fight(2088,guide),"empress full fight and input replay, assist="+str(guide))
 
+func mirror_cues(a):
+	var hall = a.stage.hall
+	var ice = hall.ice
+	var queen = a.empress
+	for phase in [1,2]:
+		for guide in [false,true]:
+			var tag := "mirrors phase %d assist=%s "%[phase,guide]
+			var extra := 12 if guide else 0
+			for mist in [false,true]:
+				var d := Duel.new(2088,Duel.EMPRESS)
+				d.assist = guide
+				d.phase = phase
+				if phase==2: d.bhp = 400
+				d.equip([0,0,0,0,Duel.SkillSpec.MIST if mist else 0])
+				d.telegraph("frost")
+				run_ticks(d,6)
+				run_ticks(d,6,"echo" if mist else "")
+				hall.animate(d,Vector3.ZERO)
+				var mark := tag+("delayed " if mist else "base ")
+				check(hall.prints.visible and hall.prints.position==d.origin and ice.get_shader_parameter("footprint") and hall.vapour.visible==mist and ice.get_shader_parameter("mist")==mist,mark+"print and steam on contact")
+				hall.animate(d,Vector3.ZERO,true)
+				check(not hall.vapour.visible and hall.prints.visible and ice.get_shader_parameter("mist")==mist,mark+"reduced keeps the floor signal")
+				var active := 66+extra+(24 if mist else 0)
+				run_ticks(d,active-13+(5 if mist else 0))
+				hall.animate(d,Vector3.ZERO)
+				check(d.state=="wind" and d.left==1 and d.duration==active and d.hp==100 and hall.prints.visible,mark+"last active tick")
+				d.step()
+				hall.animate(d,Vector3.ZERO)
+				check(d.hits==1 and not hall.prints.visible and not hall.vapour.visible and not ice.get_shader_parameter("footprint") and not ice.get_shader_parameter("mist"),mark+"no residue on detonation")
+			for mode in ["open","seal","break"]:
+				var d := Duel.new(2088,Duel.EMPRESS)
+				d.assist = guide
+				d.phase = phase
+				if phase==2: d.bhp = 400
+				if mode=="seal": d.echoes.append("frost")
+				if mode=="break":
+					d.hero = Vector3(1.1,0,-10.45)
+					d.boss = Vector3(-3,0,-7.4)
+				d.mirrors.cursor = 3
+				d.telegraph("prism")
+				var stand:Dictionary = hall.stands[3]
+				var end := d.end
+				var cue:String = tag+mode+" "
+				var tick := 84+extra+(5 if mode=="seal" else 0)
+				run_ticks(d,16)
+				hall.animate(d,Vector3.ZERO)
+				check(stand.pane.visible and stand.glyph.visible and stand.notch.visible and not stand.chips.visible and ice.get_shader_parameter("reflected"),cue+"intact pillar")
+				run_ticks(d,16,{"seal":"echo","break":"heavy"}.get(mode,""))
+				hall.animate(d,Vector3.ZERO)
+				check(stand.seal.visible==(mode=="seal") and not stand.chips.visible and d.mirrors.reflected==(mode!="seal"),cue+"before heavy contact")
+				d.step()
+				hall.animate(d,Vector3.ZERO)
+				check(stand.chips.visible==(mode=="break") and stand.glyph.visible==(mode!="break") and ice.get_shader_parameter("reflected")==(mode=="open") and ice.get_shader_parameter("pivot")==end,cue+"return on heavy contact")
+				var orbit := true
+				for j in 8:
+					var eye := end+Vector3.BACK.rotated(Vector3.UP,(j+0.5)*PI/4)*5.0
+					hall.animate(d,eye)
+					orbit = orbit and stand.pane.visible==(mode!="break" and end.dot(eye)<end.length_squared())
+					orbit = orbit and stand.cross_mark.visible==(mode=="seal") and ice.get_shader_parameter("tracing") and ice.get_shader_parameter("reflected")==(mode=="open")
+				check(orbit and stand.age==0,cue+"eight camera angles without advancing fragments")
+				run_ticks(d,tick-34)
+				hall.animate(d,Vector3.ZERO)
+				queen.pose(d,0.5)
+				var emitter:Vector3 = queen.gem.global_position
+				var aim := d.ground(emitter)-d.boss
+				check(d.left==1 and not hall.beams[0].visible and not hall.beams[1].visible and aim.normalized().dot(d.face)>0.999 and absf(emitter.y-1.04)<0.001,cue+"align the emitter with the locked path")
+				d.step()
+				hall.animate(d,Vector3.ZERO)
+				queen.pose(d,1.0)
+				check(hall.beams[0].visible and hall.beams[1].visible==(mode=="open") and d.end==end and queen.gem.global_position.is_equal_approx(emitter) and d.duration==(85 if mode=="seal" else 55),cue+"only the live beams fire")
+				run_ticks(d,8+d.freeze)
+				hall.animate(d,Vector3.ZERO)
+				check(not hall.beams[0].visible and not hall.beams[1].visible and not ice.get_shader_parameter("tracing"),cue+"trails clear after eight active ticks")
+	var stop := Duel.new(2088,Duel.EMPRESS)
+	stop.equip([0,0,0,0,Duel.SkillSpec.MIST])
+	stop.telegraph("frost")
+	run_ticks(stop,6,"echo")
+	hall.animate(stop,Vector3.ZERO)
+	stop.damage_boss(1,100)
+	hall.animate(stop,Vector3.ZERO)
+	check(stop.state=="break" and not hall.prints.visible and not hall.vapour.visible and not ice.get_shader_parameter("mist"),"stagger cancels cold ash")
+	stop.telegraph("prism")
+	hall.animate(stop,Vector3.ZERO)
+	stop.damage_boss(stop.bhp,0)
+	hall.animate(stop,Vector3.ZERO)
+	check(stop.outcome=="won" and not ice.get_shader_parameter("tracing") and not ice.get_shader_parameter("reflected"),"victory clears both mirror segments")
+
 func empress_scene(a):
 	var records:Dictionary = a.profile.fields.duplicate()
 	var pad := InputEventJoypadButton.new()
@@ -1777,6 +2556,7 @@ func empress_scene(a):
 	a._input(pad)
 	check(a.duel.encounter==Duel.EMPRESS and a.empress.visible and a.stage.hall.visible and not a.stage.ruins.visible and not a.dragon.visible and not a.knight.visible,"select the mirror hall via D-pad up")
 	a.select_pad(-1)
+	mirror_cues(a)
 	a.handle(KEY_3)
 	a.handle(KEY_T)
 	var d = a.duel
@@ -1800,8 +2580,10 @@ func empress_scene(a):
 	a.duel.energy=100
 	a.handle(KEY_Q)
 	for i in 80: a._physics_process(1.0/60)
-	check(a.mode=="result" and a.duel.outcome=="won" and a.profile.fields==records and not a.save_error,"the empress leaves version one records alone")
+	check(a.mode=="result" and a.duel.outcome=="won" and a.profile.fields==records and not a.save_error and a.profile.best("empress",false)==18 and a.reward==Profile.REWARDS[2],"the empress grants the last pair of skills and leaves version one records alone")
+	victory_award(a,3)
 	a.handle(KEY_M)
+	check(a.reward==Profile.REWARDS[2] and a.hud.next_step().begins_with("B ") and a.stage.daylight==1.0,"the last lobby points to the newly available gear")
 	a.handle(KEY_2)
 	check(not hall.visible and not a.empress.visible and a.stage.caldera.visible and a.dragon.visible,"switching to the dragon hides the entire hall")
 	a.handle(KEY_1)
@@ -1874,6 +2656,222 @@ func skills_combat():
 	hot.furnace.burning = 7
 	hot.step(Vector3.ZERO,"skill1")
 	check(hot.hp==100 and hot.furnace.burning==6 and hot.furnace.cool!=Vector3.ZERO,"quench underfoot wins the tie with a burn pulse")
+
+func practice_combat():
+	for spec in [Duel.KNIGHT,Duel.DRAGON,Duel.EMPRESS]:
+		for id in spec.selector.MOVES:
+			for assist in [false,true]:
+				var d := Duel.new(2088,spec)
+				d.assist = assist
+				var valid := not d.configure_training(false,id) and not d.configure_training(true,"unknown")
+				valid = valid and d.configure_training(true,id)
+				var initial := d.patterns.rng.state
+				var expected := [id,id,id]
+				if id=="twin": expected = ["twin","return","twin","return"]
+				var warnings := []
+				var contacts := []
+				var active := 0
+				var contact := 0
+				for i in 1000:
+					if d.freeze==0: active += 1
+					d.step()
+					for e in d.events:
+						if e.id=="warn":
+							warnings.append(d.move)
+							contact = active+d.moves[d.move].contact_tick+(12 if assist else 0)
+						elif e.id in ["strike","quake"]:
+							contacts.append(d.move)
+							valid = valid and active==contact
+					if contacts.size()==expected.size(): break
+				valid = valid and warnings==expected and contacts==expected and d.patterns.rng.state==initial
+				check(valid and not d.configure_training(false) and d.drill==id,"drill keeps the contact marker and sequence for "+id+" assist="+str(assist))
+	var chain := Duel.new(2088)
+	chain.configure_training(true,"twin")
+	run_ticks(chain,89)
+	run_ticks(chain,4,"parry")
+	check(chain.parries==1 and chain.state=="recover","parrying the first drill cut interrupts the follow-up")
+	run_ticks(chain,98)
+	check(chain.move=="twin" and chain.state=="wind","after parry the drill starts a fresh chain")
+	var isolated := Duel.new(2088)
+	isolated.equip([0,0,0,8,12])
+	isolated.configure_training(true,"return")
+	isolated.skills.overflowed = true
+	run_ticks(isolated,50)
+	check(not isolated.skills.overflowed and isolated.skills.twin_hits==-1,"a standalone return starts a new overflow budget without a twin")
+	isolated.damage_boss(575,0)
+	run_ticks(isolated,108)
+	check(isolated.phase==2 and isolated.state=="wind" and isolated.move=="return","a phase shift cancels the old warning and resumes the drill")
+
+func practice_scene(a):
+	var p = a.profile
+	p.selected = 1
+	p.kits[1] = [1,2,4,8,9]
+	p.oldest[1] = true
+	p.fields.assist = true
+	check(p.store(),"stage an unlocked dual-blade kit for practice")
+	var before := FileAccess.get_sha256(p.path)
+	var backup := FileAccess.get_sha256(p.path+".bak")
+	for key in [KEY_1,KEY_2,KEY_3]:
+		send_button(key)
+		var boss:String = a.duel.encounter.id
+		var expected:String = {"knight":"lance","dragon":"swoop","empress":"frost"}[boss]
+		var preview = a.duel
+		a.launch(false,2088,expected)
+		a.launch(true,2088,"wrong")
+		check(a.mode=="title" and a.duel==preview,"reject invalid and ranked drill requests for "+boss)
+		send_button(KEY_V)
+		send_button(KEY_UP)
+		check(a.practice.visible and a.practice.row==a.duel.moves.size() and a.practice.choices.slice(1)==a.duel.moves.keys(),"menu wraps through only the selected boss moves for "+boss)
+		send_button(MOUSE_BUTTON_LEFT,-2,a.practice.bounds(2).get_center())
+		send_button(MOUSE_BUTTON_LEFT,-2,a.practice.START.get_center())
+		check(a.mode=="play" and a.duel.training and a.duel.drill==expected and a.duel.assist and a.press=="","pointer starts the selected drill without attacking for "+boss)
+		for i in 50: a._physics_process(1.0/60)
+		var d = a.duel
+		send_button(KEY_ESCAPE)
+		send_button(JOY_BUTTON_LEFT_SHOULDER,4)
+		send_button(JOY_BUTTON_DPAD_DOWN,4)
+		a.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+		send_button(JOY_BUTTON_A,4)
+		a._physics_process(1.0/60)
+		a.notification(Node.NOTIFICATION_APPLICATION_FOCUS_IN)
+		a.joy_changed(4,false)
+		send_button(KEY_ESCAPE)
+		check(not a.practice.visible and a.mode=="pause" and a.duel==d and d.ticks==50 and d.move==expected,"cancel after focus and pad loss preserves the paused warning for "+boss)
+		var clean := true
+		for i in 10:
+			if i%2==0: send_button(JOY_BUTTON_A,4)
+			else: send_button(KEY_R)
+			d = a.duel
+			clean = clean and a.mode=="play" and d.encounter.id==boss and d.training and d.drill==expected and d.ticks==0
+			clean = clean and d.oldest_first and d.assist and d.weapon==1 and d.skills.active==[2,4] and d.skills.passive==[8,9]
+			clean = clean and d.hits==0 and d.rescue_move=="" and d.echoes.is_empty() and a.press=="" and not a.fx.warning.visible
+			if d.furnace: clean = clean and d.furnace.sectors==0 and d.furnace.burning==0
+			if d.mirrors: clean = clean and not d.mirrors.broken.has(true) and not d.mirrors.reflected
+			a._physics_process(1.0/60)
+			clean = clean and d.action=="idle" and d.ticks==1
+			send_button(KEY_K)
+			send_button(KEY_ESCAPE)
+		check(clean,"ten clean keyboard and pad rematches with retained kit for "+boss)
+		send_button(JOY_BUTTON_LEFT_SHOULDER,4)
+		send_button(JOY_BUTTON_DPAD_UP,4)
+		send_button(JOY_BUTTON_A,4)
+		check(a.duel.drill==a.duel.moves.keys()[0] and a.duel.training and a.duel.ticks==0,"pause selects another drill for "+boss)
+		a.duel.bhp = 1
+		a.duel.energy = 100
+		send_button(KEY_Q)
+		for i in 80: a._physics_process(1.0/60)
+		d = a.duel
+		send_button(KEY_V)
+		send_button(MOUSE_BUTTON_LEFT,-2,a.practice.BACK.get_center())
+		check(a.mode=="result" and d.outcome=="won" and d==a.duel and a.reward=="" and not a.practice.visible,"return to training results without a grant for "+boss)
+		send_button(JOY_BUTTON_A,4)
+		check(a.duel!=d and a.duel.drill==d.drill and a.duel.training and a.duel.ticks==0 and a.duel.oldest_first,"result rematch repeats the drill for "+boss)
+		for code in [KEY_ESCAPE,KEY_V,KEY_UP,KEY_ENTER]: send_button(code)
+		check(a.duel.training and a.duel.drill=="","switch back to full practice for "+boss)
+		for code in [KEY_ESCAPE,KEY_M,KEY_ENTER,KEY_R]: send_button(code)
+		check(not a.duel.training and a.duel.drill=="" and a.duel.encounter.id==boss,"normal retry never inherits a drill for "+boss)
+		send_button(KEY_ESCAPE)
+		send_button(KEY_M)
+	check(before==FileAccess.get_sha256(p.path) and backup==FileAccess.get_sha256(p.path+".bak") and p.cleared()==3,"all drills leave save and backup byte-identical")
+	send_button(KEY_1)
+	a.hero.equip_twins(false)
+	a.select_pad(-1)
+
+func victory_award(a,count:int):
+	var id:String = Profile.BOSSES[count-1]
+	var lines:Array = a.hud.award_lines(count)
+	var previous:bool = a.hud.pad_hints
+	var fits := true
+	for pad in [false,true]:
+		a.hud.pad_hints = pad
+		for item in [[lines[0],23],[lines[1],18],[a.hud.next_step(),16]]:
+			var width:float = a.hud.font.get_string_size(item[0],HORIZONTAL_ALIGNMENT_LEFT,-1,item[1]).x
+			fits = fits and width>0 and width<403
+	a.hud.pad_hints = previous
+	check(fits and lines[0] in a.reward and (count==3 or lines[1] in a.reward),id+" award and keyboard/pad hints fit the narrower lobby panel")
+	check(a.stage.daylight==1.0 and a.victory==1.0 and not a.fx.warning.visible,id+" the eclipse opens without a lingering warning")
+	check(a.sound.ui.stream==a.sound.bank[id] and not a.sound.music.playing and not a.sound.ambient.playing,id+" the result chord replaces the combat mix")
+	var saved := Profile.new()
+	saved.path = a.profile.path
+	check(saved.load_profile() and saved.cleared()==count and saved.best(id,a.duel.assist)==18,id+" unlock and record survive reload")
+
+func progression_scene(a):
+	check(a.hud.next_step()=="" and a.stage.daylight==0.0,"a new profile starts without a false reward")
+	for boss in [KEY_2,KEY_3]:
+		send_button(boss)
+		send_button(KEY_V)
+		send_button(JOY_BUTTON_LEFT_SHOULDER,4)
+		check(not a.practice.visible,"locked boss cannot open the drill menu")
+		send_button(KEY_T)
+		send_button(KEY_ENTER)
+		check(a.mode=="title" and a.duel.ticks==0,"a locked encounter can only be previewed: "+a.duel.encounter.id)
+	send_button(KEY_1)
+	for code in [KEY_B,KEY_RIGHT,KEY_DOWN,KEY_LEFT,KEY_UP,KEY_UP,KEY_LEFT,KEY_F]:
+		send_button(code)
+	check(a.gear.draft==[0,2,0,0,8] and not a.gear.orders[0],"a new profile skips locked weapons, skills and priority")
+	send_button(KEY_TAB)
+	send_button(KEY_DOWN)
+	send_button(KEY_RIGHT)
+	send_button(KEY_ESCAPE)
+	check(a.profile.kits==[Profile.EMPTY,Profile.EMPTY] and not FileAccess.file_exists(a.profile.path),"cancel discards both drafts without writing")
+	send_button(KEY_T)
+	a.duel.bhp=1
+	a.duel.energy=100
+	send_button(KEY_Q)
+	for i in 80: a._physics_process(1.0/60)
+	send_button(KEY_RIGHT)
+	check(a.mode=="result" and a.duel.outcome=="won" and a.profile.cleared()==0 and a.reward=="" and not FileAccess.file_exists(a.profile.path),"training cannot award progress or change priority")
+	check(a.stage.daylight==0.0 and a.sound.ui.stream==a.sound.bank.ui and a.hud.next_step()=="","training never announces a first victory")
+	send_button(KEY_M)
+	send_button(KEY_ENTER)
+	for i in 4000:
+		if a.mode=="result": break
+		a._physics_process(1.0/60)
+	send_button(KEY_RIGHT)
+	check(a.duel.outcome=="lost" and a.profile.cleared()==0 and not FileAccess.file_exists(a.profile.path),"loss grants no rewards and writes no records")
+	check(a.stage.daylight==0.0 and a.victory==0.0 and a.sound.ui.stream==a.sound.bank.ui,"loss cannot open the eclipse or sound the win chord")
+	send_button(KEY_M)
+	for code in [KEY_B,KEY_TAB,KEY_DOWN,KEY_RIGHT,KEY_ENTER,KEY_ENTER]:
+		send_button(code)
+	a.duel.bhp=1
+	a.duel.energy=100
+	send_button(KEY_Q)
+	var monotone := true
+	for tick in range(1,81):
+		var light:float = a.stage.daylight
+		var fade:float = a.sound.fade
+		a._physics_process(1.0/60)
+		if tick==17: check(a.mode=="play" and a.stage.daylight==0.0,"no daylight before lethal Q")
+		if tick>=18 and tick<=67:
+			monotone = monotone and a.mode=="ending" and a.duel.ticks==18 and a.stage.daylight>=light and a.sound.fade>=fade
+		if tick==67: check(monotone and a.stage.daylight==1.0 and a.sound.fade>47.0,"light and sound settle during the original final hold")
+		if tick==68: check(a.mode=="result" and a.duel.ticks==18,"the original 51-frame finish includes the lethal tick")
+	check(a.reward==Profile.REWARDS[0] and a.profile.cleared()==1 and a.profile.best("knight",false)==18 and a.profile.fields.normal==0,"a custom knight win also opens the dragon")
+	victory_award(a,1)
+	send_button(JOY_BUTTON_DPAD_RIGHT,4)
+	var saved := Profile.new()
+	saved.path = a.profile.path
+	check(saved.load_profile() and saved.selected==1 and saved.kits==[Profile.EMPTY,[0,1,0,0,0]] and saved.oldest==[false,true] and saved.cleared()==1,"the result screen saves priority only for the selected kit")
+	send_button(KEY_R)
+	check(a.duel.oldest_first and a.duel.skills.active==[1,0] and a.reward=="","retry carries the chosen variant without a second grant")
+	check(a.stage.daylight==0.0 and a.victory==0.0 and a.sound.fade==0.0 and not a.sound.ui.playing,"retry clears the ending light, chord and fade")
+	a.duel.bhp=1
+	a.duel.energy=100
+	send_button(KEY_Q)
+	for i in 80: a._physics_process(1.0/60)
+	check(a.mode=="result" and a.duel.outcome=="won" and a.reward=="" and a.profile.cleared()==1,"a repeat victory cannot grant the next reward")
+	send_button(KEY_M)
+	check(a.stage.daylight==1.0 and a.reward=="" and a.hud.next_step().contains("Rồng Lửa"),"return after a repeat win keeps the route without claiming a new grant")
+	send_button(KEY_B)
+	send_button(JOY_BUTTON_Y,4)
+	send_button(JOY_BUTTON_RIGHT_SHOULDER,4)
+	check(a.gear.editing==0 and not a.gear.orders[1] and a.profile.oldest[1],"pad edits the other draft without applying it")
+	send_button(JOY_BUTTON_B,4)
+	send_button(KEY_B)
+	send_button(MOUSE_BUTTON_LEFT,-2,Vector2(391,113))
+	send_button(KEY_ENTER)
+	check(a.profile.selected==0 and a.profile.classic() and a.profile.kits[1][1]==1,"pointer switches kits without losing the other one")
+	a.select_pad(-1)
 
 func gear_scene(a):
 	var b = a.controls.bindings
@@ -1958,7 +2956,7 @@ func gear_scene(a):
 	for i in 80: a._physics_process(1.0/60)
 	check(a.mode=="result" and a.duel.outcome=="won" and a.profile.fields.normal==0 and not a.save_error,"the classic v1 record excludes a custom loadout")
 	send_button(KEY_M)
-	a.gear.equipped = [0,0,0,0,0]
+	a.profile.kits[a.profile.selected] = Profile.EMPTY.duplicate()
 	a.hero.equip_twins(false)
 	a.select_pad(-1)
 
@@ -1968,9 +2966,25 @@ func integration():
 	root.add_child(a)
 	a.set_physics_process(false)
 	observatory(a.stage)
-	gear_scene(a)
+	fitted_skins(a)
+	twin_flight(a.hero)
+	turn_support(a)
+	presentation(a)
+	var missing:String = a.profile.path
+	a.profile.path = "user://progress-"+str(Time.get_ticks_usec())+".cfg"
+	progression_scene(a)
 	dragon_scene(a)
 	empress_scene(a)
+	gear_scene(a)
+	practice_scene(a)
+	for suffix in ["",".bak"]: DirAccess.remove_absolute(ProjectSettings.globalize_path(a.profile.path+suffix))
+	a.profile.path = missing
+	a.profile.load_profile()
+	a.save_error = false
+	lesson_ui(a)
+	seal_slots(a.hud)
+	settings_ui(a)
+	damage_ui(a)
 	a.handle(KEY_T)
 	a.handle(KEY_TAB)
 	var forward = a.cam.relative(0,-1)
@@ -2019,10 +3033,13 @@ func integration():
 	warning_area(a)
 	boss_hud(a.hud)
 	impact_cues(a)
+	fracture_cues(a)
+	phase_cues(a)
 	cinematic_cues(a)
 	empty_echo(a)
 	echo_hud(a)
 	interruptions(a)
+	sound_cues(a)
 	remapping(a)
 	stick_limits(a)
 	frame_history(a)
@@ -2077,7 +3094,10 @@ func run():
 	dragon_combat()
 	empress_combat()
 	skills_combat()
+	practice_combat()
 	persistence()
+	migration()
+	unlocks()
 	stress()
 	await integration()
 	await process_frame

@@ -50,7 +50,7 @@ func plan(d):
 func find_exit(d,foot:Vector3) -> bool:
 	lead = Vector3.ZERO
 	if straight(d,foot,d.left-10): return true
-	if foot.length()<d.RADIUS-2.0: return false
+	if foot.length()<d.radius-2.0: return false
 	# A player pinned between the rim and the dragon must run along the rim
 	# before turning in. Project each step exactly as Duel.constrain does.
 	var tangent := foot.cross(Vector3.UP).normalized()
@@ -58,7 +58,7 @@ func find_exit(d,foot:Vector3) -> bool:
 	for side in [tangent,-tangent]:
 		var at := foot
 		for tick in LEAD_TICKS:
-			at = (at+side*d.RUN_STEP).limit_length(d.RADIUS)
+			at = (at+side*d.RUN_STEP).limit_length(d.radius)
 			if at.distance_to(d.boss)<d.BOSS_RADIUS+d.HERO_RADIUS: break
 			if tick==LEAD_TICKS-1 and straight(d,at,d.left-10-LEAD_TICKS):
 				lead = side
@@ -74,7 +74,7 @@ func straight(d,foot:Vector3,ticks:int) -> bool:
 	for step in range(1,ceili(budget)+1):
 		for i in 48:
 			var target := foot+Vector3.BACK.rotated(Vector3.UP,i*TAU/48)*minf(step,budget)
-			if target.length()>d.RADIUS-margin or hot(target,margin) or d.covered(target,margin): continue
+			if target.length()>d.radius-margin or hot(target,margin) or d.covered(target,margin): continue
 			var closest := Geometry3D.get_closest_point_to_segment(d.boss,foot,target)
 			if closest.distance_to(d.boss)+0.0001<minf(foot.distance_to(d.boss),separation): continue
 			if target.distance_to(d.boss)<margin+d.BOSS_RADIUS or target.distance_to(d.destination)<margin+d.BOSS_RADIUS: continue

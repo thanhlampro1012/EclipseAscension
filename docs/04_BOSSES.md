@@ -2,6 +2,8 @@
 
 ## Trận 01 · Đài Tàn Nhật
 
+[M05](../art_source/M05.md) cho tập từng chiêu trong các bảng dưới đây sau khi mở boss tương ứng. Tập riêng Hồi kiếm là ngoại lệ dành cho luyện tập. Khi đấu thường hoặc tập cả trận, Hồi kiếm chỉ xuất hiện sau Song trảm.
+
 Kỵ sĩ mang một vành đồng ghim vào gáy. Lần đầu chỉ có một vầng. Khi giáp nứt, các mảnh kim loại bung thành đôi cánh đỏ. Phá thế đúng lúc làm rơi nhịp thứ hai. Địa hình phẳng cho phép quan sát rõ lỗi timing và xoay 360°. Rìa đấu trường chặn rơi. Đá treo có thể ẩn để không che camera.
 
 | ID | Báo / hồi tick | Phạm vi từ tâm, chưa cộng 0,35 m | HP | Cách trả lời |
@@ -32,7 +34,7 @@ Không đổi tâm sau tín hiệu. Phản thành công khiến boss sơ hở 67
 
 ## Trận 02 · Lò Thiên Thạch
 
-[Rồng Lửa M01](../art_source/M01.md) có hai pha. Ở sảnh, chọn bằng 2 hoặc D-pad phải, sau đó Enter để đấu hoặc T để tập. Phím 1 hoặc D-pad trái quay lại Kỵ Sĩ. R giữ nguyên trận đang chọn. Chưa cấp Song Nhận và chưa lưu kỷ lục trận 02.
+[Rồng Lửa M01](../art_source/M01.md) có hai pha. Ở sảnh, chọn bằng 2 hoặc D-pad phải. Sau khi thắng Kỵ Sĩ, dùng Enter để đấu hoặc T để tập. Phím 1 hoặc D-pad trái quay lại Kỵ Sĩ. R giữ nguyên trận đang chọn. Thắng Rồng Lửa mở Song Nhận, Điện Gương và kỹ năng 05, 10, 11.
 
 | Chiêu | Báo / hồi, tick | Vùng trúng trước khi cộng bán kính người chơi | HP | Cách trả lời |
 |---|---:|---|---:|---|
@@ -44,7 +46,7 @@ Trợ lực cộng 12 tick báo. Hỏa tức đánh dấu một trong sáu múi.
 
 ## Trận 03 · Điện Gương
 
-[Nữ Hoàng Băng M02](../art_source/M02.md) có hai pha. Chọn **3** hoặc **D-pad lên** ở sảnh. Enter hoặc Start để đấu, T hoặc Y để tập. Đấu lại sẽ khôi phục cả sáu trụ. Chưa lưu kỷ lục trận 03.
+[Nữ Hoàng Băng M02](../art_source/M02.md) có hai pha. Chọn **3** hoặc **D-pad lên** ở sảnh. Sau khi thắng Rồng Lửa, dùng Enter hoặc Start để đấu, T hoặc Y để tập. Đấu lại sẽ khôi phục cả sáu trụ. Kỷ lục tách theo độ khó ở cả ba trận.
 
 | Chiêu | Báo / hồi, tick | Vùng trúng trước khi cộng bán kính người chơi | HP | Cách đối phó |
 |---|---:|---|---:|---|
@@ -56,7 +58,7 @@ Trợ lực cộng 12 tick báo. Tia mở đầu mỗi pha. Pha I xen hai chiêu
 
 Trả ấn Tia gương hoặc Dấu băng để đóng gương đang được nhắm tới hoặc gương của lần bắn kế. Dấu X báo gương đã đóng. Tia đi vẫn gây sát thương. Tia phản biến mất và Nữ Hoàng hồi lâu hơn 30 tick sau lần bắn đó. Trả ấn Sóng tuyết để đánh vào giáp.
 
-Đánh mạnh gần trụ trong tầm 2,8 m hoặc bổ xuống trong tầm 3,05 m sẽ phá trụ đến hết trận. Trụ vỡ ngay tick tia chạm vẫn chặn được đoạn phản. Khi hết trụ, tia đi thẳng tới mép sân. Có thể thắng bằng Kiếm Đơn mà chưa cần kỹ năng 06. Phần thưởng mở kỹ năng thuộc M03–M04.
+Đánh mạnh gần trụ trong tầm 2,8 m hoặc bổ xuống trong tầm 3,05 m sẽ phá trụ đến hết trận. Trụ vỡ ngay tick tia chạm vẫn chặn được đoạn phản. Khi hết trụ, tia đi thẳng tới mép sân. Có thể thắng bằng Kiếm Đơn mà chưa cần kỹ năng 06. Chiến thắng đầu tiên mở 06 và 12.
 
 ## Các trận tiếp theo
 

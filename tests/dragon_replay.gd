@@ -2,6 +2,7 @@ extends SceneTree
 
 const Duel = preload("res://game/core/duel.gd")
 const SEED := 2088
+const ReleaseBench = preload("res://game/release_bench.gd")
 
 # Optional output path after --. Replay consumes recorded world-space inputs,
 # without touching a profile or overriding life, phase, cooldowns or time.
@@ -64,17 +65,7 @@ static func sweep(positions:int) -> bool:
 	return failures==0
 
 static func command(d:Duel) -> String:
-	if d.freeze>0 or d.state=="shift": return ""
-	if d.state=="wind":
-		var wave:bool = d.moves[d.move].kind=="circle"
-		if wave and d.left==23: return "jump"
-		if not wave and d.left==4: return "parry"
-		if d.left<44: return ""
-	if d.action!="idle": return ""
-	if not d.echoes.is_empty(): return "echo"
-	if d.energy>=100: return "totality"
-	if d.counter>0: return "light"
-	return "heavy" if d.ground(d.hero).distance_to(d.boss)<3.1 else ""
+	return ReleaseBench.command(d)
 
 static func state(d:Duel) -> Array:
 	return [d.hero,d.boss,d.phase,d.move,d.left,d.hp,d.bhp,d.furnace.burning,d.furnace.axis,d.furnace.cool,d.action,d.state,d.outcome,d.events.duplicate()]

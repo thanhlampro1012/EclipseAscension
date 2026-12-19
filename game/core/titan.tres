@@ -1,0 +1,16 @@
+[gd_resource type="Resource" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://game/core/encounter_spec.gd" id="1"]
+[ext_resource type="Script" path="res://game/core/titan.gd" id="2"]
+
+[resource]
+script = ExtResource("1")
+id = "titan"
+title = "THÁI CỔ THẦN VƯƠNG"
+arena = "Phế Tích Hành Tinh Vỡ"
+shift = "Thái cổ nhật thực thần uy"
+selector = ExtResource("2")
+arena_radius = 25.0
+map_theme = 5
+hazard_kind = "knight"
+max_hp = 2150

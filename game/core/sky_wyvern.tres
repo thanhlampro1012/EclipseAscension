@@ -1,0 +1,16 @@
+[gd_resource type="Resource" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://game/core/encounter_spec.gd" id="1"]
+[ext_resource type="Script" path="res://game/core/sky_wyvern.gd" id="2"]
+
+[resource]
+script = ExtResource("1")
+id = "sky_wyvern"
+title = "THIÊN LONG BÃO TỐ"
+arena = "Đỉnh Tuyết Lôi Cổ Thần"
+shift = "Thiên long giang cánh bão tố"
+selector = ExtResource("2")
+arena_radius = 25.0
+map_theme = 6
+hazard_kind = "dragon"
+max_hp = 2200

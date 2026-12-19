@@ -112,5 +112,41 @@ def bake():
     wind.save("wind", 0.15)
 
 
+def bake_arenas():
+    # Keep the same bass changes and loop boundary as Wings. The furnace
+    # accents the back of the bar, the mirrors answer across the stereo field.
+    furnace, mirrors = Stem(), Stem()
+    calls = [(50, 57), (46, 53), (48, 55), (45, 52),
+             (50, 53), (53, 60), (43, 50), (45, 49)]
+    replies = [(81, 77, 74), (77, 74, 70), (79, 76, 72), (76, 73, 69),
+               (77, 81, 86), (81, 84, 77), (82, 79, 74), (81, 76, 73)]
+    for bar, (bass, low, mid, high) in enumerate(CHORDS):
+        at = 6 * bar
+        first, answer = calls[bar % 8]
+        furnace.play(at, "bow", bass, 0.25, -0.12)
+        furnace.play(at + 0.18, "bow", mid - 12, 0.13, 0.31)
+        for beat, pitch in [(0, first), (2, answer), (3.5, high - 12), (5, low)]:
+            if bar % 4 == 3 and beat >= 3.5:
+                continue
+            furnace.play(at + beat, "pluck", pitch, 0.20, 0.22 if beat == 2 else -0.25)
+            furnace.play(at + beat, "brass", pitch + 12, 0.058, 0.12)
+        furnace.play(at + 2.5, "drum", 38, 0.24)
+        if bar % 2:
+            furnace.play(at + 4.5, "drum", 33, 0.17)
+        mirrors.play(at, "bow", low, 0.079, -0.28)
+        mirrors.play(at + 0.7, "bow", bass + 12, 0.10, 0.26)
+        motif = replies[bar % 8]
+        for i, beat in enumerate((0, 1.5, 3)):
+            if bar % 4 == 3 and i == 2:
+                continue
+            pitch = motif[i if bar < 8 else 2 - i]
+            pan = 0.34 if (bar + i) % 2 else -0.34
+            mirrors.play(at + beat, "bell", pitch, 0.103, pan)
+            mirrors.play(at + beat + 0.75, "pluck", pitch - 12, 0.065, -pan)
+    furnace.save("foundry", 0.27)
+    mirrors.save("reflections", 0.24)
+
+
 if __name__ == "__main__":
     bake()
+    bake_arenas()

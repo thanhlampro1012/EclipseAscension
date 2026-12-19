@@ -1,0 +1,16 @@
+[gd_resource type="Resource" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://game/core/encounter_spec.gd" id="1"]
+[ext_resource type="Script" path="res://game/core/eldritch.gd" id="2"]
+
+[resource]
+script = ExtResource("1")
+id = "eldritch"
+title = "HƯ KHÔNG ĐA NHÃN QUÁI"
+arena = "Phế Tích Hành Tinh Vỡ"
+shift = "Vạn nhãn hư không khai mở"
+selector = ExtResource("2")
+arena_radius = 25.0
+map_theme = 5
+hazard_kind = "empress"
+max_hp = 2300

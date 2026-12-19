@@ -1,99 +1,343 @@
-extends "res://game/art/forge.gd"
+extends "res://game/art/regalia.gd"
 
-const SCALE := "52253c"
-const BLACK := "24192e"
-const COPPER := "d68049"
-const FIRE := "+ff7024"
+const StarSkin = preload("res://game/art/star_skin.gd")
+const AnimeAssets = preload("res://game/art/anime_assets.gd")
+const INK_SHADER = preload("res://game/art/star_ink.gdshader")
+const BLACK := "1c1931"
+var assets:AnimeAssets
+var use_custom_models := false
+var custom_rig:Dictionary = {}
+var custom_rigs:Dictionary = {}
+var custom_outline := ShaderMaterial.new()
+var star_meshes:Array[MeshInstance3D] = []
+var skin:StarSkin
 var chest:Node3D
 var head:Node3D
 var jaw:Node3D
-var throat:MeshInstance3D
+var throat:Node3D
+var ribs:Node3D
+var membrane:ShaderMaterial
+var plume:MeshInstance3D
+var flame := ShaderMaterial.new()
+var wake := Node3D.new()
+var reduced := false:
+	set(value):
+		reduced = value
+		flame.set_shader_parameter("reduced",value)
+		if value: wake.hide()
 var wings:Array[Node3D] = []
 var feet:Array[Node3D] = []
+var thighs:Array[Node3D] = []
+var shins:Array[Node3D] = []
 var tail:Array[Node3D] = []
 var focus_height := 0.45
-
-func bone(parent:Node3D,a:Vector3,b:Vector3,r:float,tip:float,color:String):
-	var part := column(parent,(a+b)*0.5,r,tip,a.distance_to(b),color,6)
-	part.basis = Basis(Quaternion(Vector3.UP,(b-a).normalized()))
+var storm_horns:Node3D
+var kirin_antlers:Node3D
+var kirin_mane:Node3D
+var applied_variant := ""
+var last_flash := false
 
 func _ready():
-	chest = joint(self,Vector3.UP*1.2)
-	bone(chest,Vector3(0,-0.15,1.12),Vector3(0,0,-0.41),0.32,0.75,BLACK)
-	for i in 4:
-		var plate := shard(chest,Vector3(0,0.33,0.85-i*0.39),0.44,0.58,SCALE)
-		plate.rotation.x = 0.83
-		shard(chest,Vector3(0,0.48,0.91-i*0.39),0.09,0.58,COPPER).rotation.x = 0.54
-	for i in 3:
-		shard(chest,Vector3(0,-0.39+i*0.19,-0.51),0.41+i*0.07,0.24,COPPER)
-	bone(chest,Vector3(0,0.23,-0.3),Vector3(0,0.82,-0.83),0.51,0.31,SCALE)
-	head = joint(chest,Vector3(0,0.83,-0.8))
-	bone(head,Vector3.ZERO,Vector3(0,-0.1,-0.76),0.44,0.24,BLACK)
-	shard(head,Vector3(0,0.21,-0.28),0.27,0.43,COPPER).rotation.x = 1.08
-	jaw = joint(head,Vector3(0,-0.24,-0.08))
-	bone(jaw,Vector3.ZERO,Vector3(0,-0.03,-0.66),0.23,0.13,SCALE)
-	throat = shard(jaw,Vector3(0,0.11,-0.41),0.135,0.28,FIRE)
-	throat.rotation.x = PI/2
-	for side in [-1,1]:
-		var s := float(side)
-		bone(head,Vector3(s*0.25,0.14,0),Vector3(s*0.66,0.79,0.48),0.136,0.008,"ffcf87")
-		bone(head,Vector3(s*0.28,0,0),Vector3(s*0.71,0.22,0.48),0.14,0.0,COPPER)
-		shard(head,Vector3(s*0.26,0.065,-0.49),0.057,0.172,"+ffca54").rotation.z = -s*1.1
-		bone(head,Vector3(s*0.18,-0.19,-0.63),Vector3(s*0.16,-0.43,-0.67),0.063,0,"ffda9e")
-		var wing := joint(chest,Vector3(s*0.44,0.36,0.12))
-		wings.append(wing)
-		var elbow := Vector3(s*1.13,1.33,0.0)
-		bone(wing,Vector3.ZERO,elbow,0.19,0.115,BLACK)
-		bone(wing,elbow,elbow+Vector3(s*0.1,0.56,0.0),0.105,0.0,COPPER)
-		var web := [Vector2(3.28,0.49),Vector2(2.5,-0.38),Vector2(1.68,-0.68),Vector2(0.8,-0.65),Vector2.ZERO]
-		for j in web.size():
-			var tip:Vector2 = web[j]
-			bone(wing,elbow,Vector3(s*tip.x,tip.y,0.0),0.077,0.012,COPPER if j==0 else BLACK)
-			if j==0: continue
-			var last:Vector2 = web[j-1]
-			var notch := tip.lerp(last,0.5).lerp(Vector2(1.13,1.33),0.17)
-			for pair in [[last,notch],[notch,tip]]:
-				facet(wing,Vector3(0,0,0.025),[elbow.x,elbow.y,s*pair[0].x,pair[0].y,s*pair[1].x,pair[1].y],0.06,"ad362e" if j%2 else "7d2338")
-			bone(wing,elbow,Vector3(s*notch.x,notch.y,-0.035),0.031,0.008,FIRE)
-		var leg := joint(chest,Vector3(s*0.45,-0.12,0.26))
-		feet.append(leg)
-		var knee := Vector3(s*0.32,-0.43,0.43)
-		var foot := Vector3(s*0.18,-0.96,-0.22)
-		bone(leg,Vector3.ZERO,knee,0.29,0.19,SCALE)
-		bone(leg,knee,foot,0.18,0.12,BLACK)
-		for j in 3:
-			bone(leg,foot,foot+Vector3((j-1)*0.17,-0.11,-0.46),0.11,0.01,"ffc88a")
-	var link := joint(chest,Vector3(0,-0.15,0.94))
-	for i in 6:
-		tail.append(link)
-		bone(link,Vector3.ZERO,Vector3.BACK*0.52,0.3-i*0.041,0.26-i*0.041,SCALE)
-		shard(link,Vector3(0,0.21-i*0.028,0.21),0.07,0.37-i*0.024,COPPER).rotation.x = 0.6
-		link = joint(link,Vector3.BACK*0.52)
-	shard(link,Vector3.ZERO,0.23,0.6,FIRE).rotation.x = PI/2
+	skin = StarSkin.new(self,"Drake")
+	for node in find_children("*","MeshInstance3D",true,false):
+		if node is MeshInstance3D:
+			star_meshes.append(node as MeshInstance3D)
+	var joints := skin.joints
+	chest = joints.spine
+	ribs = joints.ribs
+	head = joints.head
+	jaw = joints.jaw
+	throat = joints.throat
+	membrane = skin.materials.web
+	for side in ["_L","_R"]:
+		wings.append(joints["wing"+side])
+	for label in ["_L","_R","_hind_L","_hind_R"]:
+		feet.append(joints["foot"+label])
+		thighs.append(joints["thigh"+label])
+		shins.append(joints["shin"+label])
+	for i in 6: tail.append(joints["tail"+str(i)])
+	flame.shader = preload("res://game/art/breath.gdshader")
+	plume = place(self,fire_fan(),Vector3.ZERO,BLACK)
+	plume.material_override = flame
+	plume.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	plume.hide()
+	add_child(wake)
+	for i in 12:
+		var chip := shard(wake,Vector3.ZERO,0.044,0.153,"+ff8a32" if i%3==0 else "65334a")
+		chip.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	wake.hide()
+	storm_horns = joint(head,Vector3(0,0.22,0.05))
+	for s in [-1.0,1.0]:
+		for k in 3:
+			var h := shard(storm_horns,Vector3(s*(0.16+k*0.09),0.12+k*0.14,0.12*k),0.075,0.62-k*0.08,"+c97aff")
+			h.rotation = Vector3(-0.48,0,-s*(0.38+k*0.18))
+	storm_horns.hide()
+	# Boss 9 (Kirin — Lôi Lộc Tuyết Vương): Colossal Branching Golden-Coral Antlers & Crimson War-Mane (Ảnh 6!)
+	kirin_antlers = joint(head,Vector3(0,0.20,-0.02))
+	for s in [-1.0,1.0]:
+		var beam := joint(kirin_antlers,Vector3(s*0.18,0.12,0.06))
+		beam.rotation = Vector3(-0.32,s*0.24,-s*0.48)
+		column(beam,Vector3(0,0.48,0),0.055,0.085,1.05,"e8b55a",7)
+		shard(beam,Vector3(0,1.12,0),0.065,0.48,"+ffe082")
+		for br in 4:
+			var tine := shard(beam,Vector3(s*(0.08+0.05*br),0.26+br*0.24,-0.08+0.05*br),0.048,0.46-br*0.04,"f0c46c" if br%2==0 else "+d8f0ff")
+			tine.rotation = Vector3(-0.42+0.15*br,0,-s*(0.58+0.12*br))
+	kirin_antlers.hide()
+	kirin_mane = joint(chest,Vector3(0,0.34,0.18))
+	for m_i in 7:
+		var ang := -0.9+float(m_i)*0.3
+		var fur := shard(kirin_mane,Vector3(sin(ang)*0.68,0.26+0.12*(m_i%2),cos(ang)*0.45),0.24,0.78,"8f1628" if m_i%2==0 else "b51e32")
+		fur.rotation = Vector3(0.48,ang*0.5,sin(ang)*0.42)
+	for s in [-1.0,1.0]:
+		shard(kirin_mane,Vector3(s*0.58,0.52,-0.12),0.07,0.64,"+e2f2ff").rotation.z = -s*0.45
+	kirin_mane.hide()
 
-func pose(d,time:float):
+func _ensure_custom_dragon(b_id:String) -> bool:
+	for k in custom_rigs:
+		var rn_k:Node3D = custom_rigs[k].get("root",null)
+		if rn_k: rn_k.visible = false
+	custom_rig = {}
+	if not use_custom_models or assets == null or b_id not in ["dragon","storm"]:
+		return false
+	if custom_rigs.has(b_id):
+		custom_rig = custom_rigs[b_id]
+		(custom_rig.root as Node3D).visible = true
+		return true
+	var p:String = assets.boss_path_for(b_id)
+	if p == "" or not (b_id in p.get_file().to_lower()):
+		return false
+	var loaded := AnimeAssets.load_gltf_scene(p)
+	if not loaded: return false
+	custom_outline.shader = INK_SHADER
+	var holder := Node3D.new()
+	holder.name = "SculptedStormDragon" if b_id == "storm" else "SculptedFurnaceDragon"
+	holder.scale = Vector3.ONE * (1.08 if b_id == "storm" else 1.14)
+	add_child(holder)
+	holder.add_child(loaded)
+	var skel:Skeleton3D = null
+	for s in loaded.find_children("*","Skeleton3D",true,false):
+		skel = s as Skeleton3D
+		break
+	var bones := {}
+	var rest_rot := {}
+	var parent_gq := {}
+	if skel:
+		for bi in skel.get_bone_count():
+			var bn := String(skel.get_bone_name(bi)).to_lower()
+			bones[bn] = bi
+			rest_rot[bi] = skel.get_bone_rest(bi).basis.get_rotation_quaternion().normalized()
+			var pi := skel.get_bone_parent(bi)
+			parent_gq[bi] = skel.get_bone_global_rest(pi).basis.get_rotation_quaternion().normalized() if pi >= 0 else Quaternion.IDENTITY
+	var glow_mats:Array[StandardMaterial3D] = []
+	for node in loaded.find_children("*","MeshInstance3D",true,false):
+		var mi := node as MeshInstance3D
+		if not mi or not mi.mesh: continue
+		for si in mi.mesh.get_surface_count():
+			var mat:Material = mi.get_active_material(si)
+			if mat is StandardMaterial3D:
+				var sm := (mat as StandardMaterial3D).duplicate() as StandardMaterial3D
+				var mn := String(mat.resource_name).to_lower()
+				if "glow" in mn or "lava" in mn or "web" in mn or "plasma" in mn:
+					sm.emission_enabled = true
+					sm.set_meta("base_en",maxf(1.5,sm.emission_energy_multiplier))
+					glow_mats.append(sm)
+				else:
+					sm.next_pass = custom_outline
+				mi.set_surface_override_material(si,sm)
+	custom_rig = {"root":holder,"skel":skel,"bones":bones,"rest_rot":rest_rot,"parent_gq":parent_gq,"glow_mats":glow_mats}
+	custom_rigs[b_id] = custom_rig
+	return true
+
+func _set_cr_bone(bname:String,euler_rad:Vector3):
+	if custom_rig.is_empty(): return
+	var skel:Skeleton3D = custom_rig.get("skel",null)
+	if not skel or not custom_rig.bones.has(bname): return
+	var bi:int = int(custom_rig.bones[bname])
+	var p_gq:Quaternion = custom_rig.parent_gq[bi]
+	var local_q := (p_gq.inverse() * Quaternion.from_euler(euler_rad) * p_gq).normalized()
+	skel.set_bone_pose_rotation(bi,(local_q * (custom_rig.rest_rot[bi] as Quaternion)).normalized())
+
+func fire_fan() -> Mesh:
+	# Four volumetric 3D sheets share 1 draw call (plasma core, fire vortex, dark smoke mantle, flying embers).
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for layer in 4:
+		var prev := []
+		var l_norm := float(layer)/3.0
+		for i in 21:
+			var t := float(i)/20.0
+			var row := []
+			for j in 33:
+				var u := float(j)/32.0
+				row.append([Vector3((u-0.5)*8.0,layer,-8.0*t),Color(u,t,l_norm)])
+				if i==0 or j==0: continue
+				for v in [prev[j-1],row[j-1],row[j],prev[j-1],row[j],prev[j]]:
+					tool.set_color(v[1])
+					tool.add_vertex(v[0])
+			prev = row
+	tool.index()
+	return tool.commit()
+
+func align_leg(part:Node3D,a:Vector3,b:Vector3):
+	part.position = a
+	part.basis = Basis(Quaternion(Vector3.DOWN,a.direction_to(b)))
+	part.scale = Vector3(1,a.distance_to(b),1)
+
+func pose(d,time:float,victory:=0.0):
+	var b_id:String = d.encounter.id
+	var flashing:bool = d.boss_flash>0 and d.outcome==""
+	if applied_variant!=b_id or last_flash!=flashing:
+		applied_variant = b_id
+		last_flash = flashing
+		var is_storm := b_id=="storm"
+		var is_kirin := b_id=="kirin"
+		scale = Vector3.ONE*(1.35 if is_kirin else (1.14 if is_storm else 1.0))
+		if storm_horns: storm_horns.visible = is_storm
+		if kirin_antlers: kirin_antlers.visible = is_kirin
+		if kirin_mane: kirin_mane.visible = is_kirin
+		flame.set_shader_parameter("storm_mode",is_storm or is_kirin)
+		var dr_tint := Vector3(1.25,0.42,0.52) if is_kirin else (Vector3(0.68,0.56,1.38) if is_storm else Vector3.ONE)
+		if flashing: dr_tint = dr_tint.lerp(Vector3(2.35,2.15,2.28),0.72)
+		for k in skin.materials:
+			var m = skin.materials[k]
+			if m is ShaderMaterial and k!="web":
+				m.set_shader_parameter("tint_mul",dr_tint)
 	position = d.boss
+	if d.freeze>0 and d.outcome=="" and d.action not in ["hurt","parry"]:
+		var sh := (1.0 if d.freeze%2==0 else -1.0)*0.042*(float(d.freeze)/5.0)
+		position += Vector3(sh,0,absf(sh))
 	rotation.y = atan2(-d.face.x,-d.face.z)
-	var wind:bool = d.state=="wind"
+	var wind:bool = d.state=="wind" and d.outcome==""
 	var load:float = 1.0-float(d.left)/d.duration if wind else 0.0
-	var down:bool = d.state=="break" or d.outcome=="won"
+	var fall := smoothstep(0.04,0.72,victory)
+	var down := 1.0 if d.state=="break" else fall
 	var lift := 0.0
+	var breath:bool = d.move=="breath"
+	var rush:bool = d.move=="swoop"
+	var elapsed:int = d.duration-d.left if d.state=="recover" else 100
+	var strike := 1.0-smoothstep(0,16,elapsed)
+	var beat := sin(time*3.7)
 	if wind and d.move=="landing": lift = smoothstep(0,0.58,load)*smoothstep(0,12,d.left)
-	if wind and d.move=="swoop": lift = smoothstep(0,0.8,load)*smoothstep(0,6,d.left)*0.46
+	if wind and rush: lift = smoothstep(0,0.8,load)*smoothstep(0,6,d.left)*0.46
 	if d.state=="shift": lift = sin(PI*d.left/d.duration)*0.52
-	var inhale := load if d.move=="breath" else 0.0
-	var strike := 1.0-smoothstep(0,14,d.duration-d.left) if d.state=="recover" else 0.0
-	chest.position.y = 1.2+lift*1.39-0.21*strike+0.052*sin(time*3.7) if not down else 0.63
-	chest.rotation.x = -0.28 if down else 0.22*inhale-0.18*strike
-	head.rotation.x = -0.18-inhale*0.18-strike*0.4
-	jaw.rotation.x = -0.13-0.78*inhale-0.42*strike
-	throat.scale = Vector3.ONE*(1.0+1.28*inhale)
-	focus_height = lerpf(0.44,chest.position.y,smoothstep(0,0.6,lift))
+	var fill := smoothstep(0.06,0.74,load) if breath else 0.0
+	var release := smoothstep(0.82,1.0,load) if breath else 0.0
+	var press := maxf(strike,release)
+	if rush and wind: press = 1.0-smoothstep(0,6,d.left)
+	var inhale := fill*(1.0-0.91*release)
+	var brace := smoothstep(0.54,0.96,load) if breath else 0.0
+	var tuck := maxf(smoothstep(0.41,0.81,load),strike) if rush else 0.0
+	var heat := maxf(fill,strike if breath else 0.0)
+	# Fold the neck over the planted hips instead of driving the snout through
+	# the Warden. Anticipate the end of a dive, keeping the locked root untouched.
+	var gap:float = d.ground(d.hero).distance_to(d.boss)
+	var close := clampf(2.46-gap,0.0,1.38)
+	if rush and wind:
+		var end_gap:float = d.ground(d.hero).distance_to(d.destination)
+		close = maxf(close,clampf(2.46-end_gap,0.0,1.38)*smoothstep(0.79,1.0,load))
+	var jolt := art_reaction(d)
+	chest.position.z = 0.53*close+0.10*jolt
+	chest.position.y = lerpf(1.46+lift*1.39+0.29*inhale-0.16*press+0.048*beat+0.14*close,0.79,down)
+	chest.rotation.x = lerpf(0.19*inhale-0.11*press-0.12*tuck+0.20*close,-0.26,down)+0.09*jolt
+	ribs.position.z = 0.13*close
+	ribs.scale = Vector3(1.0+0.21*inhale,1.0+0.045*inhale,1.0+0.08*inhale)
+	# Distribute compression across the neck. The head ends at the original
+	# chest-local target even when the Warden closes during a dive.
+	var target := Vector3(0,1.08,-0.82+0.32*close)
+	var previous := Vector3.ZERO
+	for i in 3:
+		var t := (i+1)/4.0
+		var point := target*t+Vector3.BACK*sin(PI*t)*(.075*inhale+.082*close)
+		skin.joints["neck"+str(i)].position = point-previous
+		previous = point
+	head.position = target-previous
+	head.rotation.x = -0.23-inhale*0.19-0.1*press+0.16*jolt
+	heat *= 1.0-fall
+	jaw.rotation.x = -0.13-0.77*heat
+	throat.scale = Vector3.ONE*(1.0+1.14*heat)
+	membrane.set_shader_parameter("heat",heat)
+	membrane.set_shader_parameter("second_phase",d.phase==2)
+	focus_height = lerpf(0.55,chest.position.y,smoothstep(0,0.6,lift))
+	var landing:bool = d.move=="landing" and elapsed<36
+	var hold := maxf(brace,strike if breath or landing else 0.0)
+	var walking:bool = d.state=="approach" and gap>2.45
 	for i in 2:
 		var side := 1.0 if i else -1.0
-		wings[i].rotation.y = -side*(0.43+0.81*(load if d.move=="swoop" else 0.0))
-		wings[i].rotation.z = side*(-0.55 if down else 0.13+0.17*sin(time*3.7)+0.58*inhale+lift*0.41)
-		feet[i].rotation.x = 0.7*lift+side*0.24*sin(time*10) if d.state=="approach" else 0.7*lift
+		wings[i].rotation.y = -side*lerpf(0.24+0.47*hold+0.82*tuck,1.04,smoothstep(0.24,0.95,victory))
+		wings[i].rotation.z = side*lerpf(0.09+0.12*beat+0.21*inhale-0.16*hold+0.38*lift,-0.54,down)
+		var fan:Node3D = skin.joints["fan_R" if i else "fan_L"]
+		fan.rotation.y = -side*(.13*hold+.33*tuck+.08*beat)
+		fan.rotation.z = side*(.14*lift-.11*hold)
+		var step:float = side*sin(time*10) if walking else 0.0
+		var hip:Vector3 = chest.transform*Vector3(side*0.49,-0.09,0.21)
+		feet[i].position = Vector3(side*0.77,0.145+1.63*lift+0.22*maxf(0,step),-0.04+0.7*lift+0.29*step)
+		var knee := hip.lerp(feet[i].position,0.46)+Vector3(side*0.33,0,0.55+0.21*strike)
+		align_leg(thighs[i],hip,knee)
+		align_leg(shins[i],knee,feet[i].position)
+		var rear := feet[i+2]
+		rear.position = Vector3(side*.91,.145+1.52*lift+.18*maxf(0,-step),1.32+.65*lift-.29*step)
+		hip = chest.transform*Vector3(side*.37,-.14,.87)
+		knee = hip.lerp(rear.position,.54)+Vector3(side*.22,0,-.36)
+		align_leg(thighs[i+2],hip,knee)
+		align_leg(shins[i+2],knee,rear.position)
 	for i in tail.size():
-		tail[i].rotation.y = 0.25*sin(time*2.1-i*0.48)
+		var lag := smoothstep(0.0,4.0,elapsed-i*1.2) if elapsed<16 else 0.0
+		tail[i].rotation.y = 0.25*sin(time*2.1-i*0.48)*(1.0-tuck)+0.17*tuck*lag*sin(0.28*elapsed-i*0.64)
 		tail[i].rotation.x = 0.094*cos(time*2.1-i*0.6)
+		if landing:
+			# A single wave travels from the planted hips to the tip.
+			var phase := clampf((elapsed-1.65*i)/19.0,0.0,1.0)
+			tail[i].rotation.y += 0.24*sin(TAU*phase)*sin(PI*phase)
+			tail[i].rotation.x -= 0.092*sin(PI*phase)
+	# Ash trails the actual displacement. A point-blank strike has no wake.
+	wake.visible = rush and d.outcome=="" and not reduced and elapsed<18 and d.boss.distance_to(d.origin)>0.5
+	if wake.visible:
+		var t := elapsed/18.0
+		for i in wake.get_child_count():
+			var chip:Node3D = wake.get_child(i)
+			var side := -1.0 if i%2 else 1.0
+			var distance := minf(d.boss.distance_to(d.origin),0.35+i*0.29)
+			chip.position = Vector3(side*(0.68+t*(1.1+0.34*cos(i))),0.09+(1.6+0.59*sin(i))*t*(1.0-t),distance)
+			chip.rotation = Vector3(t*5.0,0,-side*(0.52+1.52*t))
+			chip.scale = Vector3.ONE*(1.0-t*t)
+	plume.visible = breath and d.furnace.burning>0 and elapsed<15
+	if plume.visible:
+		flame.set_shader_parameter("mouth",to_local(skin.joints.fx_mouth.global_position))
+		flame.set_shader_parameter("reach",d.moves.breath.reach)
+		flame.set_shader_parameter("spread",asin(d.width/d.moves.breath.reach))
+		flame.set_shader_parameter("age",elapsed/15.0)
+		flame.set_shader_parameter("parried",d.parry_open)
+		flame.set_shader_parameter("guard",d.hero+Vector3.UP*1.22)
+	skin.sync()
+	var using_c := _ensure_custom_dragon(d.encounter.id)
+	for sm in star_meshes:
+		sm.visible = not using_c
+	for ch in get_children():
+		if ch is MeshInstance3D and ch != plume:
+			ch.visible = not using_c
+	if using_c:
+		if storm_horns: storm_horns.visible = false
+		if kirin_antlers: kirin_antlers.visible = false
+		if kirin_mane: kirin_mane.visible = false
+	else:
+		if storm_horns: storm_horns.visible = (b_id == "storm")
+		if kirin_antlers: kirin_antlers.visible = (b_id == "kirin")
+		if kirin_mane: kirin_mane.visible = (b_id == "kirin")
+	if using_c:
+		var rn:Node3D = custom_rig.root
+		rn.position = Vector3(0.0,0.08 * sin(time * 2.4) + (0.65 if d.state == "wind" and d.move == "landing" else 0.0),0.0)
+		var enrage_w := 1.0 if d.phase == 2 else 0.0
+		var fl_w := (float(d.boss_flash) / 5.0) if (d.boss_flash > 0 and d.outcome == "") else 0.0
+		for gm in custom_rig.glow_mats:
+			var m := gm as StandardMaterial3D
+			m.emission_energy_multiplier = float(m.get_meta("base_en",2.5)) * (1.0 + 0.85 * enrage_w + 1.5 * fl_w)
+		var flap := sin(time * (4.6 if d.phase == 2 else 3.2))
+		_set_cr_bone("wing_l_0",Vector3(0.14 * flap,-0.16,-(0.45 * flap + 0.12)))
+		_set_cr_bone("wing_l_1",Vector3(0.08 * flap,0.0,-0.32 * flap))
+		_set_cr_bone("wing_r_0",Vector3(0.14 * flap,0.16,(0.45 * flap + 0.12)))
+		_set_cr_bone("wing_r_1",Vector3(0.08 * flap,0.0,0.32 * flap))
+		_set_cr_bone("neck_0",Vector3(0.10 * sin(time * 2.6),0.08 * cos(time * 1.9),0.0))
+		_set_cr_bone("neck_1",Vector3(-0.08 * sin(time * 2.6),0.08 * sin(time * 1.9),0.0))
+		_set_cr_bone("jaw",Vector3(-0.52 if (d.state == "wind" or plume.visible) else -0.10,0.0,0.0))
+		for ti in 3:
+			_set_cr_bone("tail_" + str(ti),Vector3(0.06 * sin(time * 3.0 - float(ti) * 0.6),0.22 * sin(time * 2.4 - float(ti) * 0.6),0.0))

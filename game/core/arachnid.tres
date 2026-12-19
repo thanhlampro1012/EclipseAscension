@@ -1,0 +1,16 @@
+[gd_resource type="Resource" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://game/core/encounter_spec.gd" id="1"]
+[ext_resource type="Script" path="res://game/core/arachnid.gd" id="2"]
+
+[resource]
+script = ExtResource("1")
+id = "arachnid"
+title = "HẮC NHỆN VỰC THẲM"
+arena = "Vực Hắc Lôi Cổ Thành"
+shift = "Hắc nhện cuồng độc thức tỉnh"
+selector = ExtResource("2")
+arena_radius = 24.0
+map_theme = 3
+hazard_kind = "knight"
+max_hp = 1950

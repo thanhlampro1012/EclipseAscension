@@ -2,6 +2,14 @@
 
 ## Windows · 17/12/2026 · Lâm duyệt S và mở M
 
+Codex (GPT-6) tự kiểm [M06.1](../art_source/M06_1.md) trên cùng game `8500c8b933ca`. Hai bản đạt **513/513** và bench smoke. Bốn lượt ghi hình khớp 2.607 tick với replay headless. Đo riêng phát hiện 22/34 mẫu cổ chân sát sàn vượt 5 cm, cao nhất 48,01 cm khi đảo chiều. Viền còn ở 144/144 ca Q chồng Xuyên nhật. Có frame Low lên 212,257 ms trong lượt mất focus, nguyên nhân chưa xác định. Số đo editor 720p chưa đủ chứng nhận T11. Chưa chấm T15.
+
+Codex (GPT-6) tự kiểm [bản nâng hình ảnh MVP](../art_source/MVP_ART.md) trên `8500c8b933ca` sau M05. Workspace và bản sao sạch đạt **513/513**, bench smoke và P01 smoke. Sáu CSV khớp M05, Xuyên nhật giữ tick 50 ở chế độ thường. Hai GLB bake lại trùng hash. Có clip đối chiếu 720p và ba đoạn đấu tự động trong một clip 1080p. Chi phí hình học tăng. Còn đo FPS thực, rà ngược sáng và lấy ý kiến người chơi. Chưa duyệt M.
+
+Codex (GPT-6) tự kiểm [M05 · Luyện từng chiêu và đấu lại](../art_source/M05.md) trên `243c9c87b528`. Workspace và bản sao sạch đạt **507/507**, bench và P01 smoke. Kiểm 12 chiêu ở hai độ khó, 30 lần đấu lại, 35 ảnh và sáu trận tự động. Sáu CSV khớp M04. Clip cuối có 956 tick chơi. Một lần P01 báo lỗi dù log đủ mốc. Ba lượt chẩn đoán và hai lượt kiểm đầy đủ kế tiếp đạt. Chưa rõ nguyên nhân. Chưa có tay cầm thật hay nghiệm thu M.
+
+Codex (GPT-6) tự kiểm [M04 · Mở khóa và lưu hai bộ trang bị](../art_source/M04.md) trên `0afcc80c71fe`. Workspace và bản sao sạch đạt **445/445**, bench và playtest smoke. Sáu CSV trùng M03. Đạt 34 kiểm tra qua năm tiến trình Godot, gồm thắng ba trận liên tiếp, nạp lại hai bộ, migration v1, file chỉ đọc và chặn ghi lên phiên bản mới. Đã thử thư mục chỉ đọc với locale Godot vi và en. T08 còn đổi ngôn ngữ Windows. Chưa thử tay cầm thật, chưa nghiệm thu M.
+
 Codex (GPT-6) tự kiểm [M03 · Song Nhận và 12 kỹ năng](../art_source/M03.md) trên `21ff9ea9cb0d`. Workspace và bản sao sạch cùng đạt **397/397**, bench và playtest smoke. Đạt 24 cặp tác dụng và giới hạn. Cả 12 trận nền thắng và phát lại khớp 56.432 tick. Sáu trận Kiếm Đơn khớp M02. Đã kiểm menu và HUD với input giả lập. T14 còn mở khóa và migration, chưa có dữ liệu tay cầm thật hay nghiệm thu M.
 
 Codex (GPT-6) tự kiểm [M02 · Nữ Hoàng Băng](../art_source/M02.md) trên `d8b544c50f3d`. Workspace và bản sao sạch đạt **347/347**, bench và playtest smoke. Kiểm 4.096 đường tia, 40.960 điểm so vùng trúng và sáu trận thắng phát lại khớp 33.299 tick. Clip `film/M02-game.avi` đối chiếu đủ 1.093 tick báo tia trong trận 03. Hai CSV hồi quy trận 01 và 02 trùng M01. T14 còn thiếu Song Nhận, các cặp kỹ năng và migration. Chưa có đánh giá người chơi cho trận 03.

@@ -1,0 +1,3 @@
+THA FILE BOSS 3D (.glb hoac .vrm) VAO THU MUC NAY!
+- Dat ten theo ma Boss: knight.glb, dragon.glb, empress.glb, shogun.glb, duelist.glb, titan.glb...
+- Hoac boss_default.glb de ap dung cho moi Boss dang nguoi.

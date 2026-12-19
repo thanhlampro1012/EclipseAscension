@@ -1,0 +1,3 @@
+THA BOI CANH DAU TRUONG 3D (.glb tu Blender / Sketchfab) VAO THU MUC NAY!
+- Dat ten: map_default.glb (cho moi san dau), hoac map_0.glb .. map_6.glb, hoac theo ma Boss (vd: knight.glb).
+- Game se tu dong an da/cay low-poly va hien thi boi canh 3D that cua ban!

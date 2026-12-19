@@ -34,8 +34,8 @@ func plan(d):
 	if index<0 or d.origin.is_equal_approx(sites[index]):
 		index = -1
 		var along:float = d.origin.dot(d.face)
-		var distance := sqrt(maxf(0.0,along*along+d.RADIUS*d.RADIUS-d.origin.length_squared()))-along
-		d.end = d.origin+d.face*minf(reach,distance)
+		var distance := sqrt(maxf(0.0,along*along+d.radius*d.radius-d.origin.length_squared()))-along
+		d.end = d.origin+d.face*minf(maxf(reach,d.radius*2.08),distance)
 		tip = d.end
 		return
 	cursor = (index+1)%COUNT
@@ -50,7 +50,7 @@ func plan(d):
 		outgoing = outgoing.rotated(Vector3.UP,turn)
 	normal = (outgoing-incoming).normalized()
 	var bounce := incoming-2.0*incoming.dot(normal)*normal
-	tip = pivot+bounce*clampf(-2.0*pivot.dot(bounce),0.0,reach)
+	tip = pivot+bounce*clampf(-2.0*pivot.dot(bounce),0.0,maxf(reach,d.radius*2.08))
 	reflected = index!=closed
 
 func seal(active:bool):

@@ -57,11 +57,8 @@ func bind():
 				piece.position.y = -0.162
 		var leg = actor.legs[i]
 		bone("thigh"+side,"pelvis",leg.position,leg)
-		bone("knee"+side,"thigh"+side,leg.position+Vector3.DOWN*0.46)
-		bone("foot"+side,"knee"+side,leg.position+Vector3.DOWN*0.861)
-		for piece in leg.get_children():
-			if piece.position.y < -0.84: parts[piece] = "foot"+side
-			elif piece.position.y < -0.46: parts[piece] = "knee"+side
+		bone("knee"+side,"thigh"+side,leg.position+Vector3.DOWN*0.46,actor.knees[i])
+		bone("foot"+side,"knee"+side,leg.position+Vector3.DOWN*0.861,actor.ankles[i])
 	bone("grip_R","hand_R",rest.hand_R,actor.sword)
 	bone("fx_base","grip_R",rest.grip_R+Vector3.UP*0.33)
 	bone("fx_tip","grip_R",rest.grip_R+Vector3.UP*(1.92 if actor.enemy else 1.56))
@@ -81,6 +78,7 @@ func gather(node:Node,bound:String):
 			material.resource_name = key
 			material.albedo_color = Color.WHITE
 			material.vertex_color_use_as_albedo = true
+			if key=="cloth": material.cull_mode = BaseMaterial3D.CULL_DISABLED
 			var st := SurfaceTool.new()
 			st.begin(Mesh.PRIMITIVE_TRIANGLES)
 			st.set_material(material)
@@ -90,12 +88,14 @@ func gather(node:Node,bound:String):
 		var indices = arrays[Mesh.ARRAY_INDEX]
 		var vertices:PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 		var normals:PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+		var colors = arrays[Mesh.ARRAY_COLOR]
+		var base := mat.albedo_color.srgb_to_linear()
 		var normal_basis:Basis = node.global_basis.inverse().transposed()
 		var joint := skeleton.find_bone(id)
 		for i in (vertices.size() if indices==null else indices.size()):
 			var j:int = i if indices==null else indices[i]
 			tool.set_normal((normal_basis*normals[j]).normalized())
-			tool.set_color(mat.albedo_color.srgb_to_linear())
+			tool.set_color(base if colors==null else base*colors[j])
 			tool.set_bones(PackedInt32Array([joint,0,0,0]))
 			tool.set_weights(PackedFloat32Array([1,0,0,0]))
 			tool.add_vertex(node.to_global(vertices[j]))

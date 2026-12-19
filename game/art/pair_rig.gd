@@ -18,6 +18,7 @@ var exit_state := ""
 var exit_body:Transform3D
 var exit_arms:Array[Basis] = []
 var exit_edge:Basis
+var guard_turn := Quaternion.IDENTITY
 
 func _init(actor):
 	enemy = actor.enemy
@@ -72,6 +73,13 @@ func frame(d) -> float:
 		# contact pose during hit stop follow the same clock as a regular cut.
 		if d.move=="cleave" and d.parry_open:
 			return spec.contact_tick*float(d.left)/d.duration
+		# Lead with the elbow on the return stroke instead of lingering inside
+		# the target. Keep both ends of the baked recovery and the link tick.
+		if d.move in ["twin","return"]:
+			var span := mini(spec.recover,21)
+			if elapsed<span:
+				var ease := 1.8 if d.move=="twin" else 4.4
+				return spec.contact_tick+span*(1.0-pow(1.0-float(elapsed)/span,ease))
 		return minf(spec.clip_ticks,spec.contact_tick+elapsed)
 	if d.move!="cleave" or d.action!="parry": return -1
 	# An earlier successful F may still have parry_open on a subsequent press.
@@ -97,6 +105,51 @@ func match_guard(opponent,weight:float):
 	if angle.get_angle()>PI*0.55: return
 	var turn := Quaternion.IDENTITY.slerp(angle,weight)
 	bones.set_bone_pose_rotation(grip,bones.get_bone_pose_rotation(grip)*turn)
+
+# Steer the actual grip in rig space so the edge, trail and skin stay together.
+func knight_wrist(d,tick:float):
+	var offset:float = tick-d.Knight.MOVES[d.move].contact_tick
+	if offset<=-5 or offset>=7: return
+	var hand := bones.get_bone_global_pose(grip).basis
+	var turn := Basis.IDENTITY
+	match d.move:
+		"lance":
+			var weight := smoothstep(-5,-1,offset)*(1.0-smoothstep(1,7,offset))
+			turn = Basis(Vector3.UP,-0.105*weight)
+		"twin":
+			var angle := 0.085 if d.parry_open else -0.04
+			turn = Basis(Vector3.UP,angle*smoothstep(-4,0,offset)*(1.0-smoothstep(0,4,offset)))
+		"return":
+			var lift := 0.22*smoothstep(-5,-2,offset)
+			lift *= 1.0-smoothstep(0,7,offset) if d.parry_open else 1.0-smoothstep(-2,2,offset)
+			turn = Basis(Quaternion(hand.y,hand.y.slerp(Vector3.UP,lift)))
+		_: return
+	var local := hand.inverse()*turn*hand
+	bones.set_bone_pose_rotation(grip,bones.get_bone_pose_rotation(grip)*local.get_rotation_quaternion())
+
+# The other line attacks use the procedural guard. Meet the incoming edge
+# near the middle of the Warden's blade without moving either character.
+func line_guard(d,actor,opponent):
+	if d.move not in ["lance","twin","return"] or d.action!="parry": return
+	var sword:Node3D = actor.sword
+	var elapsed:int = d.duration-d.left
+	# Release the contact orientation instead of chasing the retreating blade.
+	if d.parry_open and elapsed>0:
+		if elapsed<d.age and elapsed<5:
+			sword.basis *= Basis(guard_turn.slerp(Quaternion.IDENTITY,smoothstep(0,5,elapsed)))
+		return
+	var weight := 1.0
+	if d.state=="wind" and d.age+d.left<=(13 if d.assist else 9):
+		weight = 1.0-smoothstep(0,4,d.left)
+	elif not d.parry_open: return
+	if weight<=0: return
+	var point := Geometry3D.get_closest_point_to_segment(sword.to_global(Vector3.UP*0.81),
+		opponent.sword.to_global(Vector3.UP*0.33),opponent.sword.to_global(Vector3.UP*1.92))
+	var reach := sword.to_local(point)
+	guard_turn = Quaternion.IDENTITY
+	if reach.length()<0.33 or reach.length()>1.56: return
+	guard_turn = Quaternion(Vector3.UP,reach.normalized())
+	sword.basis *= Basis(Quaternion.IDENTITY.slerp(guard_turn,weight))
 
 # On exit the procedural model owns the pose immediately. Project each articulated
 # arm onto its single pivot and preserve the socket orientation in actor space.
@@ -144,6 +197,7 @@ func pose(d,actor,opponent):
 	if not same_duel:
 		duel_id = d.get_instance_id()
 		exit_start = -1
+		guard_turn = Quaternion.IDENTITY
 	var leaving := same_duel and model.visible
 	# The baked Warden guard includes its single blade. Two grips use the procedural guard.
 	var tick := -1.0 if actor.dual else frame(d)
@@ -152,10 +206,12 @@ func pose(d,actor,opponent):
 	for leg in actor.legs: leg.visible = not model.visible
 	if not model.visible:
 		blend_exit(d,actor,leaving)
+		if opponent and not actor.dual: line_guard(d,actor,opponent)
 		return
 	exit_start = -1
 	if wings: wings.visible = d.phase==2
 	sample(d.Knight.MOVES[d.move].animation if enemy else "parry",tick)
+	if enemy: knight_wrist(d,tick)
 	if opponent and tick>=PARRY_CONTACT and tick<9:
 		match_guard(opponent,1.0-smoothstep(PARRY_CONTACT,9,tick))
 	# Keep the existing trail and debug probes on the same world-space socket.

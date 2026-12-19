@@ -12,7 +12,7 @@ Chạy python tools/check.py từ gốc. Bộ này kiểm tra phiên bản, impo
 | T02 | Vào và ra biên capsule 1 mm, dịch khỏi tâm thiên thạch. Quay 8 hướng với debug overlay trước S | Khớp hình báo và contact. Ghi riêng lệch logic và lệch animation |
 | T03 | Space, J, J, K. Thử sát mép, gần mặt đất, giữ input và khi hạ FPS | Không reset nhảy vô hạn, damage mỗi nhát một lần, đáp đúng y=0 |
 | T04 | F vào nhát đầu, né thay F, ép ngưỡng 575 HP trong lúc boss chuẩn bị đánh, Q cùng tick | Nhát nối có báo riêng, phản cắt chuỗi, chuyển pha đúng một lần và không còn hit cũ |
-| T05 | Nhảy qua sóng, lấy 4 ấn, dùng E ba lần. Phản rồi J | Đẩy ấn cũ nhất, tiêu ấn mới nhất, hồi không vượt trần, Q chỉ ở 100 |
+| T05 | Nhảy qua sóng, lấy 4 ấn, thử E, Lệch pha và Xé màn theo cả hai thứ tự. Phản rồi J | Khi đầy đẩy ấn cũ nhất. Tiêu ấn theo bộ đã chọn. Hồi không vượt trần, Q chỉ ở 100 |
 | T06 | Tab, xoay liên tục, khóa lại, dash xuyên, đứng sát 8 đá, nhảy lúc boss lao | Mục tiêu giữ trong vùng nhìn, kể cả lúc đổi chiều. Không kẹt mô hình, ghi clip 60 fps |
 | T07 | Chạy 30 rematch, lặp focus out/in, Esc, thay tay cầm, đổi thiết bị giữa combo. Đổi nút ở sảnh và khi tạm dừng, chỉnh hai cần riêng, mở lại game | Không tự đánh, không giữ phím cũ, pause không trôi tick. Từng cần hoạt động sau khi về giữa. HUD, thao tác và log khớp nút đã lưu |
 | T08 | Lưu hai kỷ lục, đổi ngôn ngữ hệ thống, phá file chính trong hồ sơ thử, thư mục chỉ đọc | Khôi phục backup, không lẫn trợ lực hoặc training. Cảnh báo mà không crash |
@@ -22,10 +22,29 @@ Chạy python tools/check.py từ gốc. Bộ này kiểm tra phiên bản, impo
 | T12 | Export release, giải nén máy Windows sạch, tắt mạng, di chuyển thư mục có dấu | Chạy không editor, không yêu cầu admin, save/reload, đóng mở lại và chơi đủ trận |
 | T13 | Thử người mới không có hướng dẫn miệng từ tác giả | Người chơi tự nhận ra cơ chế, thấy công bằng và muốn thử lại |
 | T14 | Sau S, ma trận 3 boss × 2 vũ khí × 2 khó, 12 kỹ năng và save migration | Mỗi tổ hợp hoàn thành được, mở khóa không kẹt, không nhân tài nguyên khi tải lại |
+| T15 | So [sáu cảnh](../planning/ROADMAP.md) với sáu ảnh và từng trận với video theo [phiếu A/B](../planning/MVP_COMPARISON.md). Tách lượt xem khỏi T13 và T11 | Tám dòng ảnh, từng mặt và tổng thể video theo từng boss. Có tệp nguồn, cỡ mẫu, phiếu gốc, lý do, giới hạn và kết quả sau sửa |
+
+### T15 · So chất lượng theo từng trận
+
+[Đối chứng M06.1](../art_source/M06_1.md) dùng [kịch bản có thể phát lại](../tests/mvp_reference.gd) cho trận 01. Khi sửa chuyển động, kiểm `turns.csv` ở D → A tick 11, D → W và dừng. Khi sửa FX, so phản trúng/hụt tick 104 và Q chồng Xuyên nhật tick 819. Tách số đo từ `bench` khỏi Movie Maker.
+
+Từ [M06.1](../planning/ROADMAP.md), lưu cùng input và camera để so bản trước với bản sau. Khi đối chiếu với video bên ngoài, ghép các tình huống tương đương và dùng [quy trình T15](../planning/MVP_COMPARISON.md). Người đã xem clip hướng dẫn cơ chế trước buổi chơi không thuộc mẫu người mới T13. Lưu các phiếu A/B riêng để giữ nguyên dữ liệu hành vi trong `planning/PLAYTEST.csv`.
+
+1. Kiểm SHA-256 sáu JPG và MP4. Ghi mốc chụp, kích thước và khung kề. Ảnh 3 chấm riêng vệt chém, băng và lửa. Nếu chưa xác minh thời gian nguồn MP4, giữ nhịp và tổng thể video ở HOLD.
+2. Kiểm clip liên tục, preset và quyền điều khiển. Đối chiếu trước/sau khi Dấu băng lùi 24 tick, mở lối nguội, mất đoạn tia phản và khi các lớp FX bị tắt. Sau T13, ghi riêng quyết định đầu tiên của người chơi khi giảm FX và tắt âm. Không dùng kết quả từ replay thay cho phép thử này.
+3. Vòng thử sớm dùng để tìm lỗi. Vòng cuối dùng nhóm mới trên cùng bản release theo [cách tính T15](../planning/MVP_COMPARISON.md). Đính kèm dòng yếu nhất của từng boss, các ca thiếu dữ liệu, kết quả đo lại và [trạng thái nghiệm thu](../planning/ACCEPTANCE.md).
+
+### T07 và T14 · Tự kiểm M05
+
+Trong [suite](../tests/suite.gd), `practice_combat()` kiểm 12 chiêu ở hai độ khó, thời điểm va chạm, chuyển pha, nhát nối và phản đòn. `practice_scene()` thử chọn bằng chuột, phím và tay cầm giả lập, mất focus, ngắt tay cầm, đấu lại 10 lần mỗi boss, đổi chiêu từ tạm dừng và quay lại tập cả trận. Đối chiếu file chính và backup trước và sau. [Hồ sơ M05](../art_source/M05.md) có log và ảnh menu, vùng báo và kết quả.
+
+### T08 và T14 · Tự kiểm M04
+
+[Suite](../tests/suite.gd) dùng [v1](../tests/fixtures/profile-v1.cfg) và [v2](../tests/fixtures/profile-v2.cfg) trong hồ sơ thử. Đối chiếu cả hai kỷ lục, remap, hai bộ và thứ tự trả ấn. Kiểm thắng, thua, tập, đấu lại, lưu lỗi, dữ liệu sai kiểu, bản dự phòng, phiên bản mới hơn và tải lặp. [Hồ sơ M04](../art_source/M04.md) ghi phép thử qua nhiều lần mở game.
 
 ### T14 · Tự kiểm M03
 
-[Skill matrix](../tests/skill_matrix.gd) thử tác dụng và giới hạn của mỗi kỹ năng trên cả hai vũ khí. Sau đó chạy riêng 12 trận nền với bốn ô trống và phát lại từng tick. Đối chiếu CSV Kiếm Đơn với M02. [Hồ sơ M03](../art_source/M03.md) ghi các tình huống và cách dựng lại. Kiểm mở khóa và migration khi có M04.
+[Skill matrix](../tests/skill_matrix.gd) thử tác dụng và giới hạn của mỗi kỹ năng trên cả hai vũ khí. Sau đó chạy riêng 12 trận nền với bốn ô trống và phát lại từng tick. Đối chiếu CSV Kiếm Đơn với M02. [Hồ sơ M03](../art_source/M03.md) ghi các tình huống và cách dựng lại.
 
 ## Playtest mù
 

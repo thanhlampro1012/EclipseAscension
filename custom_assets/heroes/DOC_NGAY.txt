@@ -1,0 +1,4 @@
+THA FILE NHAN VAT 3D ANIME (.vrm tu VRoid Studio hoac .glb) VAO THU MUC NAY!
+- Ten bat ky (vd: MyAnimeHero.vrm) se tu gan vao o Nhan vat 1..8.
+- Hoac dat ten chinh xac: hero_0.vrm .. hero_7.vrm (hoac hero_default.vrm cho tat ca).
+- Vao game bam [F11] hoac mo Kho Asset [U] -> bam Tai lai ngay.

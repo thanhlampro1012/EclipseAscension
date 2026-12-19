@@ -9,13 +9,30 @@ A07,Poly Haven,unused_candidate,https://polyhaven.com/license,CC0 assets,Record 
 A08,Kenney Impact Sounds,unused_candidate,https://kenney.nl/assets/impact-sounds,CC0 pack,Verify included license and record exact filenames before use
 A09,Python 3.10+,optional_tool,https://docs.python.org/3/license.html,PSF,Standard library only no binary shipped
 A10,Three static GLB references,in_source,art_source/ generated via tools/export_reference.gd,Project internal,Godot round trip and Blender import verified
-A11,Kỵ sĩ 0.1.1 · rig và sáu chiêu S03,in_source,game/assets/knight/Knight.glb,Project internal,art_source/bake_pair.gd · SHA-256 2ef498bdb5725c3ee13f22f13cf5cd55c01107085ce3afd25c196371567dcce3
-A12,Warden 0.1.1 · rig và phản,in_source,game/assets/warden/Warden.glb,Project internal,art_source/bake_pair.gd · SHA-256 03c6806bfd10c0a056d243a900328fc0b489590beb73ed92687e7191da343cb9
+A11,Kỵ sĩ MVP · giáp mới và sáu chiêu S03,in_source,game/assets/knight/Knight.glb,Project internal,art_source/bake_pair.gd · SHA-256 293f5619617bc91b739bf4252143182dc578729c5bfbb64cdf6d348dd7b18528
+A12,Warden MVP · giáp mới và phản,in_source,game/assets/warden/Warden.glb,Project internal,art_source/bake_pair.gd · SHA-256 e25f643dd54c9de3aa859d3dda8374cf60e26b1761d19ba2e204782438a5a6b9
 A13,Sunfall · nền 6/8,in_source,game/sound/sunfall.wav,Project internal,art_source/bake_score.py · SHA-256 218bcbdf5985a5d05aec556436b3cff8e7e3b052557bd6cc8823ad2a120d4ab0
 A14,Wings · đối nhịp pha II,in_source,game/sound/wings.wav,Project internal,art_source/bake_score.py · SHA-256 46744925176f976b6dc4a0603daca7458df539320b32c4dfed106418e3ac5be2
 A15,Wind · gió nền,in_source,game/sound/wind.wav,Project internal,art_source/bake_score.py · SHA-256 74b599b098fe0e2eb974e1f53c0b1576cfa78269db5d3e59af22cbad53a8292a
-A16,Rồng Lửa · thân cánh và động tác M01,in_source,game/art/drake.gd,Project internal,Mesh thủ tục nguyên bản · art_source/M01.md
+A16,Rồng Lửa · pose và FX,in_source,game/art/drake.gd,Project internal,Điều khiển rig nguyên bản · art_source/Atelier.md · SHA-256 bc1d128d6207b6b1c7101c33594b4389b5439cb2a077e3e45afbf9ec6e243261
 A17,Lò Thiên Thạch · sáu múi và nón lửa,in_source,game/art/sanctum.gd + furnace.gdshader + rail.gdshader,Project internal,Mesh và shader nguyên bản · art_source/M01.md
-A18,Nữ Hoàng Băng · thân áo và vương miện,in_source,game/art/empress.gd,Project internal,Mesh và chuyển động thủ tục nguyên bản · art_source/M02.md
+A18,Nữ Hoàng Băng · pose và FX,in_source,game/art/empress.gd,Project internal,Điều khiển rig nguyên bản · art_source/Atelier.md · SHA-256 0adfa5f096f9f2b3600684cac8563d2334afd5165f44d29726305d260c2e8b1b
 A19,Điện Gương · sáu trụ và tia phản,in_source,game/art/mirror_hall.gd + game/art/glass_floor.gdshader,Project internal,Mesh và shader nguyên bản · art_source/M02.md
 A20,Song Nhận · hai tay và quỹ đạo chém,in_source,game/art/vessel.gd + game/art/pair_rig.gd,Project internal,Mesh và tư thế thủ tục nguyên bản · art_source/M03.md
+A21,Giáp chạm nổi và áo năm tà,in_source,game/art/regalia.gd + game/art/vessel.gd,Project internal,Mesh và màu đỉnh nguyên bản · art_source/MVP_ART.md
+A22,Đảo cây lá đồng và vật liệu ba sân,in_source,game/art/grove.gd + game/art/mineral.gdshaderinc + game/art/sanctum.gd,Project internal,Mesh và shader nguyên bản · art_source/MVP_ART.md
+A23,Vệt kiếm và vòng phản đòn,in_source,game/art/blade_trail.gdshader + game/art/ribbon.gd + game/art/impact.gdshader,Project internal,Shader nguyên bản · art_source/MVP_ART.md
+A24,Kỵ Sĩ Tinh Vũ · skin và rig,in_source,game/assets/knight/StarKnight.glb,Project internal,Nguyên bản · art_source/atelier.py · LOD0 tris body 31248 / single 1708 / wings 11392 · 2 vật liệu · SHA-256 28dbe5f375fab1bf9335adf3dc0cc65e6b909cee0684765b812d26c4f11b7ae5
+A25,Kỵ Sĩ Tinh Vũ · atlas 2K normal XY + AO + roughness,in_source,game/assets/knight/StarKnight.png,Project internal,Cycles 4.3.2 · art_source/star_blend.py --craft · SHA-256 60afb35026a61f9ae40719a9ac76512ca07cd22aadac9a1a43ef27b8c266ece5
+A26,Kỵ Sĩ Tinh Vũ · nguồn Blender 4.3.2,in_source,art_source/StarKnight.blend,Project internal,Nguyên bản · art_source/atelier.py · art_source/star_blend.py --craft · SHA-256 135dfb5fff9251db9f80d5c4b3ddec06db8fbbf9cd5212687c6a3f82460155b1
+A27,Warden Tinh Vũ · skin và rig,in_source,game/assets/warden/StarWarden.glb,Project internal,Nguyên bản · art_source/atelier.py · LOD0 tris body 29224 / free_hand 966 / single 1704 / twin_left 2670 / twin_right 1704 · 4 vật liệu · SHA-256 43ac42434e1530b48550435cd94ee6fd6bff850072fd1fa69eb46360de7c9995
+A28,Warden Tinh Vũ · atlas 2K normal XY + AO + roughness,in_source,game/assets/warden/StarWarden.png,Project internal,Cycles 4.3.2 · art_source/star_blend.py --craft · SHA-256 d207f02f397b13fe3d8ca5302b68e38789679ea73f5cef9d9e967a1cf535e306
+A29,Warden Tinh Vũ · nguồn Blender 4.3.2,in_source,art_source/StarWarden.blend,Project internal,Nguyên bản · art_source/atelier.py · art_source/star_blend.py --craft · SHA-256 6f5704dbad49ad7857ba6d89425b9d23b0a6ae7e0d00c298d8d7075b38e37017
+A30,Lò Thiên Thạch · nhạc nền Rồng Lửa,in_source,game/sound/foundry.wav,Project internal,art_source/bake_score.py · SHA-256 adbf93dcb773d7af4237f13e920b694158d172ac713188feb684d80d3f0fba58
+A31,Điện Gương · nhạc nền Nữ Hoàng Băng,in_source,game/sound/reflections.wav,Project internal,art_source/bake_score.py · SHA-256 526441593f67217ed029371cf3488ecdba51a109bc8a6083dc947aee0650dafa
+A32,Rồng Lửa · skin và rig,in_source,game/assets/drake/StarDrake.glb,Project internal,Nguyên bản · art_source/atelier.py · LOD0 tris body 48532 · 2 vật liệu · SHA-256 45f72d66a0be85be3baa2a5a116be365c404f7759d8169cb2f5d4eb70deb8f38
+A33,Rồng Lửa · atlas 2K normal XY + AO + roughness,in_source,game/assets/drake/StarDrake.png,Project internal,Cycles 4.3.2 · art_source/star_blend.py --craft · SHA-256 b627143501482e95b5059fbb27d5943793459a3a9f77c669ae3e1e79d434d93f
+A34,Rồng Lửa · nguồn Blender 4.3.2,in_source,art_source/StarDrake.blend,Project internal,Nguyên bản · art_source/atelier.py · art_source/star_blend.py --craft · SHA-256 12ca7b64069c10f12ab285b979ce7c44d90879fa003a461caa5cc24bda31f232
+A35,Nữ Hoàng Băng · skin và rig,in_source,game/assets/empress/StarEmpress.glb,Project internal,Nguyên bản · art_source/atelier.py · LOD0 tris body 36510 · 4 vật liệu · SHA-256 45522efaa712b4eb6f6d83f37fafba88333af1a6f2393a35c4b9e6ad821c55d7
+A36,Nữ Hoàng Băng · atlas 2K normal XY + AO + roughness,in_source,game/assets/empress/StarEmpress.png,Project internal,Cycles 4.3.2 · art_source/star_blend.py --craft · SHA-256 3ebb3c195eaec37db79b88b08180a51ac8c36b7ce4a6144d2b9d6820c79bb698
+A37,Nữ Hoàng Băng · nguồn Blender 4.3.2,in_source,art_source/StarEmpress.blend,Project internal,Nguyên bản · art_source/atelier.py · art_source/star_blend.py --craft · SHA-256 9e6df80a62c5767c1336a7fd6ca7dd4efc5ba98b7750321d888842a7b02bdf77

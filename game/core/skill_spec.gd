@@ -43,8 +43,9 @@ func jump(foot:Vector3):
 
 func target(d) -> int:
 	if not d.mirrors: return -1
+	var reach := SHATTER_REACH*maxf(1.0,d.radius/12.0)
 	for i in d.mirrors.COUNT:
-		if not d.mirrors.broken[i] and d.ground(d.hero).distance_to(d.mirrors.sites[i])<=SHATTER_REACH:
+		if not d.mirrors.broken[i] and d.ground(d.hero).distance_to(d.mirrors.sites[i])<=reach:
 			return i
 	return -1
 
@@ -54,7 +55,7 @@ func reason(d,id:int) -> String:
 	match id:
 		RECALL:
 			if recall_left<=0: return "Cần bật nhảy trong 2 giây qua"
-			if takeoff.length()>d.RADIUS or takeoff.distance_to(d.boss)<d.HERO_RADIUS+d.BOSS_RADIUS:
+			if takeoff.length()>d.radius or takeoff.distance_to(d.boss)<d.HERO_RADIUS+d.BOSS_RADIUS:
 				return "Điểm đáp bị chặn"
 			if d.furnace and d.furnace.burning>0 and d.furnace.hot(takeoff,d.HERO_RADIUS):
 				return "Điểm đáp có dung nham"
@@ -85,15 +86,17 @@ func cast(d,id:int,axis:Vector3):
 			hover_left = 0
 			d.start("recall")
 		SWAP:
-			var last:String = d.echoes[-1]
-			d.echoes[-1] = d.echoes[-2]
-			d.echoes[-2] = last
+			var index:int = d.echo_index()
+			var other := 1 if d.oldest_first else index-1
+			var next:String = d.echoes[index]
+			d.echoes[index] = d.echoes[other]
+			d.echoes[other] = next
 			d.start("swap")
 		HOVER:
 			hovered = true
 			hover_left = HOVER_TICKS
 		SLIP:
-			d.echoes.pop_back()
+			d.spend_echo()
 			d.start("slip")
 			d.dash_dir = d.WeaponSpec.flank(d.toward(),axis,true)
 		QUENCH:
@@ -122,12 +125,12 @@ func advance(d):
 				d.hero.y *= float(8-d.age)/(9-d.age)
 			if d.age==8:
 				d.effect("slash",d.hero,"",d.facing)
-				d.break_pillar(3.05)
+				d.break_pillar(3.05*maxf(1.0,d.radius/12.0))
 			if d.age>=18: d.start("idle")
 
 func on_warning(d):
-	# Twin and Return form a single chain, including the nine ticks between cuts.
-	if d.move!="return":
+	# A linked Return shares Twin's budget. Its standalone drill is a new chain.
+	if d.move!="return" or d.drill=="return":
 		overflowed = false
 		twin_hits = d.hits if d.move=="twin" else -1
 

@@ -8,11 +8,12 @@ Godot Standard 4.7.2, GDScript, Forward+, Windows x86_64. Một đơn vị thế
 |---|---|
 | game/arena.tscn và arena.gd | Khởi tạo stage, actor, HUD, định tuyến sự kiện theo màn hình, quản lý title/play/pause/ending/result. Reset bằng Duel mới |
 | input/commands.gd và input/bindings.gd | Đọc nút và hai cần, tạo lệnh cho từng tick, lưu cấu hình từng loại thiết bị |
-| ui/control_menu.gd | Nhận nút mới, đổi chỗ, chỉnh vùng chết và khôi phục mặc định ở sảnh hoặc khi tạm dừng |
+| ui/control_menu.gd | Đổi nút, vùng chết, âm lượng và tùy chọn ở sảnh hoặc pause. Trợ lực chỉ đổi ở sảnh |
+| ui/practice_menu.gd | Chiêu của encounter, thời gian báo theo Trợ lực và gợi ý tránh đòn. Sau khi thua chọn sẵn chiêu kết thúc |
 | core/duel.gd | RefCounted không đọc thiết bị, gọi step(axis, press, holding) đúng 60 Hz. Nguồn chuẩn về phase, hit, tuổi đòn, năng lượng, trạng thái |
 | core/knight.gd | Nạp và kiểm tra sáu chiêu, chọn đòn theo khoảng cách, pha, lượt |
 | core/attack_spec.gd và core/attacks/*.tres | Mỗi AttackSpec là một [Resource của Godot](https://docs.godotengine.org/en/stable/tutorials/scripting/resources.html) lưu mốc chạm, hồi hoặc nối, vùng trúng, sát thương, dáng và cue báo |
-| core/profile.gd | ConfigFile phiên bản 1, bool cài đặt và số tick kỷ lục cho hai độ khó |
+| core/profile.gd | ConfigFile v2, cài đặt, kỷ lục theo độ khó, mở khóa, hai bộ trang bị và chuyển từ v1 |
 | art/forge.gd, sanctum.gd, celestial.gdshader | Mesh và material dùng lại trong từng builder, đấu trường, ánh sáng, shader trời, hạt |
 | art/vessel.gd, ribbon.gd | Node3D khớp thủ tục, dáng chiến đấu suy từ state, vệt kiếm từ điểm gốc và ngọn trong world space |
 | art/orbit.gd | Chuyển trục input camera sang hướng thế giới, lock, pitch, yaw, hồi tâm và camera Q |
@@ -58,8 +59,9 @@ Trong lượt thử P01, `Trace` nhận riêng F6 và nút nhấn cần trái (L
 3. Giữ positional model hiện tại cho sàn phẳng. Thêm sweep giữa vị trí cũ và mới của capsule khi mở rộng hurtbox. Với dốc, chỉ một adapter CharacterBody3D phụ trách chuyển động và phản hồi ground normal. Không để cả root motion và script cùng dịch nhân vật.
 4. Authoring đích là GLB → Skeleton3D → AnimationPlayer → AnimationTree với locomotion blend, lớp phần thân trên và transition theo phase. Socket lưỡi, tay và chân đối chiếu tick. Resource animation có thể gọi FX, không đổi health.
 5. [M01](../art_source/M01.md) tách EncounterSpec. Mỗi Resource trỏ đến bộ chọn chiêu có cùng hàm `choose(phase,gap)`. Mỗi Duel giữ RNG và trạng thái sàn riêng. Gọi `Duel.new(seed)` cho Kỵ Sĩ, `Duel.new(seed,Duel.DRAGON)` cho Rồng Lửa và `Duel.new(seed,Duel.EMPRESS)` cho [Nữ Hoàng Băng](../art_source/M02.md). M02 dùng lại schema hiện có. `Duel.origin`, `Duel.end`, `mirrors.tip` và `mirrors.reflected` xác định cả vùng trúng lẫn hình tia.
-6. [M03](adr/005_LOADOUT.md) dùng WeaponSpec cho thông số đòn và SkillSpec cho hai chủ động, hai nội tại. Duel nhận bản sao lựa chọn trước tick đầu. V1 chỉ ghi kỷ lục trận 01 với Kiếm Đơn và bốn ô trống. Save v2 cùng migration thuộc M04.
+6. [M03](adr/005_LOADOUT.md) dùng WeaponSpec cho thông số đòn và SkillSpec cho hai chủ động, hai nội tại. Duel nhận bản sao lựa chọn trước tick đầu. [M04](adr/006_PROGRESSION.md) thêm thứ tự trả ấn theo bộ và chặn vào trận khi chưa mở khóa.
+7. [M05](adr/007_PRACTICE.md) cho phép đặt `drill` trước tick đầu khi luyện tập. Chiêu đã chọn thay lần rút ở cuối bước tiếp cận. `link` vẫn đọc `follow_up`. Đấu lại tạo Duel mới. Trace ghi thêm `P01 drill=` cho từng bài tập có chọn chiêu.
 
 ## Lưu và lỗi
 
-Ghi vào .tmp, kiểm tra schema bản hiện có, sao bản tốt ra .bak rồi đổi tên file mới. Nếu cả hai bản đọc lỗi, dùng mặc định. Khi ghi lỗi hiển thị cảnh báo, chơi tiếp. Chưa có đảm bảo atomic khi mất điện trên mọi hệ tệp. Chỉ lưu kết quả thắng ngoài training và cài đặt. Không ghi theo frame. Khi chuyển v2, phát hiện schema mới hơn phải giữ file gốc và chuyển read-only cho tới khi tương thích. Bản hiện tại chưa có hàng rào downgrade đó.
+Đọc lần lượt v2, backup v2, v1 và backup v1. Khi thiếu dữ liệu hợp lệ, dùng mặc định. Kiểm phiên bản lúc nạp và trước khi ghi. Hồ sơ mới hơn chuyển sang chỉ đọc. Lưu khi đổi cài đặt, áp dụng trang bị, đổi thứ tự trả ấn hoặc lập kỷ lục ngoài luyện tập. Kiểm lại file tạm và bản dự phòng trước khi đổi tên. Khi ghi lỗi, hiện cảnh báo và chơi tiếp trong phiên. Chưa có đảm bảo atomic khi mất điện trên mọi hệ tệp.

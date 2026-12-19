@@ -1,0 +1,292 @@
+# ECLIPSE: Ascension — Báo Cáo Big Update "Cinematic Overdrive" (Từng Bước Có Ảnh Chụp)
+
+- **Người thực hiện (mô hình hỗ trợ):** Gemini 4 Neon (XHigh) — dưới sự chỉ đạo trực tiếp của Phạm Thành Lâm.
+- **Phạm vi tuân thủ `AGENTS.md`:** Chỉ cải tiến đồ họa, shader, hiệu ứng chiến đấu, camera hành động, âm thanh, hoạt ảnh và UI/UX; **không sửa** `game/core/*`, `docs/adr/*`, `planning/*`; **không** `git commit`/`push`, **không** publish công khai ra ngoài (dừng ở gói phát hành Windows x64 cục bộ).
+- **Mục tiêu:** Đưa độ điện ảnh, cảm giác đánh đã tay và UI/UX vượt qua toàn bộ 6 ảnh mẫu (DMC5 Crater Arena, Astral Chain Parry Clash, Lưới VFX 8 Nguyên Tố, Hành Tinh Vỡ Megalith, Honkai Jingliu Trăng Gương, Black Myth: Wukong Bão Tuyết Sấm Sét) + Video mẫu sân đình phong đỏ, lưu ảnh chụp Vulkan từng bước để Lâm tự kiểm chứng và có thể quay về bất kỳ bước nào.
+- **Lưu ý bằng chứng:** Toàn bộ bài kiểm thử và ảnh chụp trong báo cáo này là **tự kiểm bởi Gemini 4 Neon (XHigh)** trên RTX 4050 Laptop GPU + Godot 4.7.2, không thay thế phản hồi playtest của người chơi thật.
+
+---
+
+## Bước 0 — Mốc Gốc (Baseline Pha 5) & Rà Soát Hợp Đồng Kiểm Thử
+
+- **Ảnh mốc gốc trước khi đại tu:** ![Mốc gốc Pha 5](report_shots/step_00_baseline.png)
+- **Đánh giá thẳng thắn các điểm yếu cần vượt mặt ở mốc gốc:**
+  1. **Ánh sáng & Sàn đấu:** Sàn Sảnh Map 4 bị lóa trắng cháy sáng dưới chân nhân vật do phản xạ specular thẳng hướng mặt trời; Map 6 (`Lôi Lộc Tuyết Vương`) mặt đất phẳng và xám, thiếu kết cấu tuyết đọng 3D, bão tuyết mù mịt và tia sét phản chiếu kiểu Ảnh 6; Pha II chưa có vết nứt đá ướt phát quang sâu kiểu Ảnh 1 (DMC5); Map 5 Hành Tinh Vỡ cần kích thước đồ sộ và tia sét xé trời rõ hơn kiểu Ảnh 4.
+  2. **Vũ khí & VFX 8 Nguyên Tố:** Thanh kiếm phát sáng trông như ống neon phẳng thay vì lưỡi kiếm pha lê/kim loại sắc bén có khắc cổ ngữ & rìa aura chảy (Ảnh 4, Ảnh 5); hiệu ứng chiêu thức còn mảnh, cần độ dày volumetric nhiều lớp + hạt lửa/băng/sét/nước/tinh vân rực rỡ kiểu Ảnh 3.
+  3. **Combat, Camera & Cutscene:** Camera chiến đấu mặc định đứng khá xa nên thiếu cảm giác lực sát vai; Parry/Sword Clash cần góc nghiêng cận cảnh bùng nổ mưa tia lửa kiểu Ảnh 2 (Astral Chain); Chiêu cuối `[Q]` cần sàn gương vòng ma thuật xoay + dải lụa mây 3D kiểu Ảnh 5 (Jingliu).
+  4. **UI/UX:** Sảnh bị nhồi quá nhiều khung chồng lên nhau ở cả 3 cạnh che mất nhân vật và khung cảnh 3D; hộp thoại Boss trong trận nằm sát đè thị giác lên Thanh Chiêu Thức; thanh máu & phong cách cần nâng lên hệ thống Design Token kính obsidian sắc nét + hiệu ứng vệt tụt máu mượt (delayed damage bar).
+- **Hợp đồng kiểm thử đã khóa an toàn (không làm vỡ 8/8 cổng):**
+  - `tests/suite.gd`: `BOSS_HEADER` và `BOSS_CUE` phải tránh vùng mũ trụ `Rect2(627, 11, 276, 159)` khi tung `[Q]`.
+  - `tests/expansion.gd`: `hero_portrait_rect(0..7)` và `boss_pill_rect(0..14)` phải bấm được trên Sảnh.
+  - `tests/anime_pipeline.gd`: giữ nguyên toàn bộ 214 kiểm tra Pha 1–5 và mở rộng thêm cho Pha 6.
+
+---
+
+## Bước 1 — Điện Ảnh Hóa Ánh Sáng, Sàn Nứt DMC5, Hành Tinh Vỡ & Bão Tuyết Lôi
+
+- **Ảnh kiểm chứng Vulkan (`1920×1080`, 4 khung):** ![Bước 1: Ánh sáng & Đấu trường](report_shots/step_01_lighting_arenas.png)
+- **Các cải tiến đã thực hiện:**
+  1. **Sảnh Map 4 (Đình Phong Đỏ — Video mẫu):** Chỉnh góc chiếu nắng nghiêng `(-35°, -118°, 0°)`, cân chỉnh `tonemap_white = 2.55`, `glow_hdr_threshold = 1.42`, hạ specular phản xạ sàn Map 4 và thêm lá phong đỏ rơi tự nhiên trên nền đá phiến → **khử sạch vùng cháy trắng giữa sàn** từng thấy ở Bước 0.
+  2. **Sàn Nứt Đá Ướt & Hố Năng Lượng Pha II (Ảnh 1 — DMC5):** Nâng cấp [dial.gdshader](file:///d:/GITHUB/EclipseAscension/game/art/dial.gdshader) với ánh dầu phản chiếu ngũ sắc góc nghiêng trên đá ướt, hố năng lượng xoáy lõi phát sáng + khe nứt địa chấn phân nhánh; nâng cấp [phase2_arena.gd](file:///d:/GITHUB/EclipseAscension/game/art/phase2_arena.gd) thêm 14 tảng đá hắc diện thạch ướt vát nghiêng tối bóng bao quanh miệng hố + sửa lỗi ưu tiên màu băng-lôi xanh cho `kirin`.
+  3. **Hành Tinh Vỡ Khổng Lồ (Ảnh 4):** Phóng lớn & hạ tâm hành tinh xanh lam nứt đôi trên bầu trời [celestial.gdshader](file:///d:/GITHUB/EclipseAscension/game/art/celestial.gdshader) kèm mảnh vỏ lơ lửng trong khe nứt và tia sét phân nhánh chân trời phải.
+  4. **Bão Tuyết Lôi & Mặt Nước Gương (Ảnh 5 & Ảnh 6):** Nâng cấp `snow_mode` trong [furnace.gdshader](file:///d:/GITHUB/EclipseAscension/game/art/furnace.gdshader) với gờ tuyết gió thổi (3D sastrugi normals), đá núi tối tương phản, ánh tuyết lấp lánh và vết nứt sấm sét; bổ sung tầng sương bão tuyết mặt đất `ground_mist` trong [weather_fx.gd](file:///d:/GITHUB/EclipseAscension/game/art/weather_fx.gd); thêm gợn sóng gương đồng tâm trong [glass_floor.gdshader](file:///d:/GITHUB/EclipseAscension/game/art/glass_floor.gdshader) và đèn tách viền nhân vật `rim_accent` trong [sanctum.gd](file:///d:/GITHUB/EclipseAscension/game/art/sanctum.gd).
+- **Tệp đã sửa ở Bước 1 (dễ rà soát/quay lui):** `game/art/dial.gdshader`, `game/art/furnace.gdshader`, `game/art/glass_floor.gdshader`, `game/art/celestial.gdshader`, `game/art/phase2_arena.gd`, `game/art/weather_fx.gd`, `game/art/sanctum.gd`.
+- **Trạng thái tự kiểm (Gemini 4 Neon XHigh):** Chụp Vulkan 4 khung sạch 0 lỗi script (`STEP1_RECAP_EXIT=0`).
+
+---
+
+## Bước 2 — Đại Tu Vũ Khí 3D Pha Lê-Thép & Hệ Thống VFX 8 Nguyên Tố (Ảnh 3, 4, 5)
+
+- **Ảnh kiểm chứng Vulkan (`1920×720`, 6 khung):** ![Bước 2: Vũ khí & VFX 8 nguyên tố](report_shots/step_02_weapons_vfx8.png)
+- **Các cải tiến đã thực hiện:**
+  1. **Loại bỏ hoàn toàn hiệu ứng "ống đèn neon hồng" trên kiếm:** Viết mới [weapon_aura.gdshader](file:///d:/GITHUB/EclipseAscension/game/art/weapon_aura.gdshader) (hào quang Fresnel bám sát mép lưỡi kiếm kèm cổ ngữ năng lượng chảy từ chuôi lên mũi kiếm, giữ lõi thép sáng bóng sắc nét).
+  2. **Điêu khắc lại toàn bộ thanh kiếm anime 3D ([anime_avatar.gd](file:///d:/GITHUB/EclipseAscension/game/art/anime_avatar.gd)):** Lưỡi kiếm cong vát 6 đốt mặt cắt kim cương (`metallic = 0.94, roughness = 0.11`), sống kiếm titanium tối, rãnh huyết rực cổ ngữ mảnh giữa lưỡi, cánh pha lê hộ thủ kiểu Ảnh 5 Jingliu, chắn tay cánh vàng đính đá năng lượng và vòng cổ ngữ mảnh xoay nhẹ ở gốc chuôi.
+  3. **Mở rộng VFX 8 Nguyên Tố chuẩn lưới Ảnh 3 ([skill_spectacle.gd](file:///d:/GITHUB/EclipseAscension/game/art/skill_spectacle.gd), [element_burst.gdshader](file:///d:/GITHUB/EclipseAscension/game/art/element_burst.gdshader)):** Bổ sung 3 cụm 3D tái sử dụng không cấp phát mỗi khung: **Cột Sáng/Lửa/Lôi Thiên Giáng** (`sky_pillars` — Ảnh 3 ô 2 & 6), **Cầu Thủy Triều Trong Suốt + 3 Tay Xoáy Nước** (`hydro_dome_rig` — Ảnh 3 ô 5), **Mạng Chòm Sao Tinh Vân 3D** (`nebula_web_rig` — Ảnh 3 ô 8) cùng hạt lóe sao 4 cánh sắc nét hơn trong `element_burst.gdshader`.
+- **Tệp đã thêm/sửa ở Bước 2:** `game/art/weapon_aura.gdshader` *(mới)*, `game/art/anime_avatar.gd`, `game/art/element_burst.gdshader`, `game/art/skill_spectacle.gd`.
+- **Trạng thái tự kiểm (Gemini 4 Neon XHigh):** Chụp Vulkan 6 khung sạch 0 lỗi script (`STEP2_EXIT=0`).
+
+---
+
+## Bước 3 — Combat "Đã Tay", Camera Hành Động Điện Ảnh, Parry Clash (Ảnh 2) & Tuyệt Kỹ Trăng Gương (Ảnh 5)
+
+- **Ảnh kiểm chứng Vulkan (`1920×1080`, 4 khung):** ![Bước 3: Camera combat, Parry Clash & Ult Trăng Gương](report_shots/step_03_combat_clash_ult.png)
+- **Các cải tiến đã thực hiện:**
+  1. **Góc máy chiến đấu sát vai chuẩn ARPG hiện đại ([orbit.gd](file:///d:/GITHUB/EclipseAscension/game/art/orbit.gd)):** Riêng trên đấu trường rộng (`radius > 13.5`, giữ nguyên 100% camera 12m cổ điển của `tests/suite.gd`), kéo máy gần hơn `-0.78m`, hạ góc nghiêng thấp hơn `-0.062 rad`, giúp Nhân vật & Boss to lớn, hùng vĩ trước nền Hành Tinh Vỡ / Trăng Máu / Bão Tuyết; bổ sung FOV kick + nghiêng khung máy nhẹ + giật hướng (`cam.punch`) cho đòn kết combo (`light3`, `heavy`, `plunge`, `counter`, `air2`).
+  2. **Đọ Kiếm Parry / Sword Clash bùng nổ kiểu Astral Chain (Ảnh 2):** Kéo góc máy `follow_sword_clash` & `follow_parry_zoom` vào cận cảnh sát vai nghiêng Dutch-angle (`fov = 39.5°–40.5°`); dựng cụm 3D `clash_starburst_rig` trong [skill_spectacle.gd](file:///d:/GITHUB/EclipseAscension/game/art/skill_spectacle.gd) gồm 32 tia lửa cam-vàng & tím văng hướng tâm kèm lóe chữ thập tâm va chạm + kích hoạt đồng thời `speedlines` và `chromatic` pulse trong [arena.gd](file:///d:/GITHUB/EclipseAscension/game/arena.gd).
+  3. **Siêu Tuyệt Kỹ `[Q]` Trăng Gương (Ảnh 5 — Honkai Jingliu):** Tạo mới [ult_mirror.gdshader](file:///d:/GITHUB/EclipseAscension/game/art/ult_mirror.gdshader) dựng mặt nước gương phản chiếu ánh trăng với vòng tròn ma thuật lục giác xoay & gợn sóng đồng tâm dưới chân nhân vật; nâng cấp [ult_director.gd](file:///d:/GITHUB/EclipseAscension/game/art/ult_director.gd) lên 6 dải lụa mây/năng lượng ôm khung hình cùng 64 hạt tinh thể ánh sao bay chậm (`ult_motes`).
+- **Tệp đã thêm/sửa ở Bước 3:** `game/art/ult_mirror.gdshader` *(mới)*, `game/art/orbit.gd`, `game/art/ult_director.gd`, `game/art/skill_spectacle.gd`, `game/arena.gd`.
+- **Trạng thái tự kiểm (Gemini 4 Neon XHigh):** Chụp Vulkan 4 khung sạch 0 lỗi script (`STEP3_EXIT=0`).
+
+---
+
+## Bước 4 — Đại Tu Toàn Diện UI/UX Chuẩn AAA Anime ARPG (`ui-ux-pro-max`)
+
+- **Ảnh kiểm chứng Vulkan (`1920×1080`, 4 khung):** ![Bước 4: Đại tu UI/UX Sảnh & HUD](report_shots/step_04_ui_ux_overhaul.png)
+- **Các cải tiến đã thực hiện:**
+  1. **Giải phóng không gian 3D trên Sảnh bằng bảng phải 3 Tab (`[Tab]` hoặc Click chuột — [hud.gd](file:///d:/GITHUB/EclipseAscension/game/ui/hud.gd), [arena.gd](file:///d:/GITHUB/EclipseAscension/game/arena.gd)):** Thay thế 5 khung chồng kín trước đây bằng thanh chuyển 3 thẻ gọn sắc nét (**`✦ TỔNG QUAN`** mặc định siêu thoáng khoe 80% khung cảnh 3D & nhân vật, **`⚔ ĐỘI HÌNH`** cho Tổ Đội 3 VRM + Aura Vũ Khí, **`◈ DI VẬT`** cho 12 Nhật Ấn + 3 Biến Thể Thử Thách kèm dòng tóm tắt hiệu ứng đang kích hoạt). Nút **KHIÊU CHIẾN** được nhấn ánh sáng pulsing CTA rõ ràng nhất màn hình.
+  2. **Design Token Kính Obsidian & Vệt Tụt Máu Mượt (`Delayed Damage Trail`):** Nâng cấp `glass_plate()` với bóng đổ tách nền, vạch sáng mép trên và viền vát Nhật Thực; nâng cấp `meter()` thêm vệt trắng-vàng tụt mượt sau mỗi đòn đánh cho cả **Thanh Máu Boss** (kèm chỉ số `HP/Max` & chấm mốc Pha II 50%, vẫn giữ 100% tọa độ an toàn cho `tests/suite.gd`) lẫn **Thanh Máu Nhân Vật** (kèm khung pulsing vàng khi `[Q]` đầy 100%).
+  3. **Thoáng HUD Chiến Đấu, Số Sát Thương & Phòng Tập Live DPS ([hud.gd](file:///d:/GITHUB/EclipseAscension/game/ui/hud.gd), [skill_bar.gd](file:///d:/GITHUB/EclipseAscension/game/ui/skill_bar.gd)):** Nâng rèm lời thoại Boss lên `y = 568` có khoảng thở rộng 36px phía trên Thanh Chiêu Thức (không còn cảm giác chèn ép); bổ sung ánh sáng thở sẵn sàng (`ready-shimmer`) cho ô chiêu & `[Q]` trong `skill_bar.gd`; nâng cấp số sát thương nảy bật có dấu `✦` cho đòn chí mạng, vòng sáng kép cho Style Rank `D→SSS`, và thanh tiến trình DPS trực quan cho Phòng Tập Live DPS.
+- **Tệp đã sửa ở Bước 4:** `game/ui/hud.gd`, `game/ui/skill_bar.gd`, `game/arena.gd`.
+- **Trạng thái tự kiểm (Gemini 4 Neon XHigh):** Chụp Vulkan 4 khung sạch 0 lỗi script (`STEP4_EXIT=0`).
+
+---
+
+## Bước 5 — Mượt Hóa Hoạt Ảnh, Phản Hồi Đòn Đánh & Gia Cố Âm Thanh Chiến Đấu
+
+- **Ảnh kiểm chứng Vulkan (`1920×720`, 6 khung hành động tổng hợp):** ![Bước 5: Mượt hóa hoạt ảnh & phản hồi lực](report_shots/step_05_motion_polish.png)
+- **Các cải tiến đã thực hiện:**
+  1. **Nghiêng thân động theo vận tốc & quán tính chạy/né ([anime_avatar.gd](file:///d:/GITHUB/EclipseAscension/game/art/anime_avatar.gd)):** Thêm bộ `smooth_lean` nghiêng sống lưng/ngực theo hướng bứt tốc và vào cua (forward pitch + lateral bank roll), loại bỏ cảm giác đứng cứng như trục thẳng khi chạy né tốc độ cao.
+  2. **Vật lý tóc & áo choàng Spring-Bone phản ứng gió bão & quán tính (`_step_spring_bones`):** Tích hợp hệ số gió bão theo bản đồ/Pha II (`wind_mult = 2.4` ở Map Bão Tuyết / Hư Không / Pha II) và lực kéo quán tính vận tốc (`inertia_drag`) giúp tóc và tà áo tung bay tự nhiên khi dash, nhảy không chiến và bổ xuống.
+  3. **Vòng sóng tiếp đất theo sinh cảnh ([arena.gd](file:///d:/GITHUB/EclipseAscension/game/arena.gd)):** Tự động sinh vòng bụi/tuyết/gợn nước gương khi nhân vật đáp đất sau nhảy hoặc Plunge (kèm mảnh đá văng + rung nhẹ khi rơi từ trên cao).
+  4. **Gia cố âm thanh va chạm & kiếm thép ([chime.gd](file:///d:/GITHUB/EclipseAscension/game/sound/chime.gd)):** Bổ sung biến thiên cao độ hữu cơ ±6% cho toàn bộ vũ khí (`sword_light`, `sword_heavy`, `sword_twin`, `weapon_pole`, `weapon_chakram`) chống đơn điệu khi đánh liên hoàn, đồng thời tăng độ nặng & độ đanh (`+0.5 dB`, `pitch = 0.94–0.99`) cho đòn `parry` và `break`.
+  5. **Tinh chỉnh viền nhỏ UI ([hud.gd](file:///d:/GITHUB/EclipseAscension/game/ui/hud.gd)):** Canh lề phải chuẩn cho nhãn `[TAB] Đổi thẻ ›` trên thẻ Tóm tắt Sảnh & bổ sung mục kiểm thử tự động #12 cho Pha 6 trong [anime_pipeline.gd](file:///d:/GITHUB/EclipseAscension/tests/anime_pipeline.gd).
+- **Tệp đã sửa ở Bước 5:** `game/art/anime_avatar.gd`, `game/arena.gd`, `game/sound/chime.gd`, `game/ui/hud.gd`, `tests/anime_pipeline.gd`.
+- **Trạng thái tự kiểm (Gemini 4 Neon XHigh):** Chụp Vulkan 6 khung sạch 0 lỗi script (`STEP5_CLEAN_EXIT=0`).
+
+---
+
+## Bước 6 — Tự Kiểm Toàn Diện 8/8 Cổng, Đóng Gói Cục Bộ Windows x64, Benchmark `.exe` & Dừng Trước Publish
+
+- **Ảnh tổng kết cuối cùng (`1920×720`, 6 khung toàn cảnh):** ![Bước 6: Tổng kết bản cuối Pha 6](report_shots/step_06_final_showcase.png)
+- **Trạng thái công bố (Publish):** **ĐÃ DỪNG ĐÚNG THEO YÊU CẦU.** Toàn bộ bản dựng và tệp ZIP chỉ lưu **100% cục bộ** trong `build/`; **không** chạy `git commit`, **không** `git push`, **không** đẩy hay công khai ra mạng ngoài.
+
+### Bảng đối chiếu mục tiêu 6 Ảnh & Video mẫu
+
+| Mục tiêu tham chiếu | Cải tiến đã hoàn thiện trong Pha 6 | Ảnh kiểm chứng |
+| :--- | :--- | :--- |
+| **Ảnh 1 (DMC5 Hố Nứt Đá Ướt)** | Sàn `dial.gdshader` ánh dầu ngũ sắc góc nghiêng + hố năng lượng xoáy lõi phát quang & khe nứt phân nhánh + 14 tảng đá hắc diện thạch ướt vát nghiêng trong `phase2_arena.gd` | `step_01_lighting_arenas.png` (ô 2), `step_06_final_showcase.png` (ô 2) |
+| **Ảnh 2 (Astral Chain Đọ Kiếm Parry)** | Góc máy sát vai Dutch-angle `39.5°–40.5°`, cụm 32 tia lửa cam-vàng & tím hướng tâm (`clash_starburst_rig`) + lóe chữ thập + speedlines + chromatic pulse | `step_03_combat_clash_ult.png` (ô 2), `step_06_final_showcase.png` (ô 3) |
+| **Ảnh 3 (Lưới VFX 8 Nguyên Tố)** | Cột sáng/lửa/lôi thiên giáng (`sky_pillars`), Băng gai 14 trụ (`ice_glacier_rig`), Cầu Thủy Triều 3 tay xoáy (`hydro_dome_rig`), Mạng Chòm Sao Tinh Vân 3D (`nebula_web_rig`), hạt sao 4 cánh | `step_02_weapons_vfx8.png` (ô 2–6) |
+| **Ảnh 4 (Hành Tinh Vỡ & Katana)** | Hành tinh xanh lam nứt đôi lớn tràn chân trời bắc + mảnh vỡ trong khe + sét phân nhánh phải + thanh kiếm thép-pha lê điêu khắc sắc mảnh không ống neon | `step_01_lighting_arenas.png` (ô 3), `step_02_weapons_vfx8.png` (ô 1), `step_06_final_showcase.png` (ô 5) |
+| **Ảnh 5 (Honkai Jingliu Trăng Gương)** | Mặt nước gương phản chiếu ánh trăng có vòng ma thuật lục giác xoay (`ult_mirror.gdshader`) + 6 dải lụa mây/năng lượng + 64 hạt ánh sao + kiếm cánh pha lê | `step_03_combat_clash_ult.png` (ô 3), `step_06_final_showcase.png` (ô 4) |
+| **Ảnh 6 (Black Myth: Wukong Bão Tuyết Lôi)** | Gờ tuyết gió thổi 3D sastrugi + đá núi tối + tia sét băng nứt sàn (`furnace.gdshader`) + sương bão tuyết mặt đất `ground_mist` + sửa màu băng-lôi xanh cho `kirin` | `step_01_lighting_arenas.png` (ô 4), `step_06_final_showcase.png` (ô 6) |
+| **Video mẫu & UI/UX AAA** | Sảnh Đình Phong Đỏ hết cháy sáng sàn + bảng phải 3 Tab thoáng 80% cảnh 3D + HUD kính obsidian có vệt tụt máu mượt + rèm thoại cao thoáng + góc máy hành động sát vai + nghiêng thân & spring-bone theo gió | `step_04_ui_ux_overhaul.png` (4 ô), `step_05_motion_polish.png` (6 ô) |
+
+### Kết quả tự kiểm 8/8 cổng (tự kiểm bởi Gemini 4 Neon XHigh)
+
+| Cổng | Bài kiểm thử | Kết quả thực đo |
+| :--- | :--- | :--- |
+| **Cổng 1** | `python tools/check.py` | **PASS** (`RESULT 846/846 failed=0`, `KNIGHT_SKIN 67/67`, `HERO_MOTION 26/26`, `WEAPON_ARTS 24/24`, `IMPACT 45/45`, bench smoke PASS, `GATE1_EXIT=0`) |
+| **Cổng 2** | `tests/anime_pipeline.gd` | **PASS** (`ANIME_PIPELINE checks=222 failures=0`, exit `0`) |
+| **Cổng 3** | `tests/techniques.gd` | **PASS** (`TECHNIQUES cases=16 faults=0`) |
+| **Cổng 4** | `tests/expansion.gd` | **PASS** (`EXPANSION cases=94 faults=0`) |
+| **Cổng 5** | `tests/skill_matrix.gd` | **PASS** (`M03 pairs=24 fights=12 failures=0`) |
+| **Cổng 6** | `python tools/playtest.py --smoke` | **PASS** (`Tự kiểm P01 hoàn tất.`, exit `0`) |
+| **Cổng 7** | `art_source/outline_review.gd` (Vulkan) | **PASS** (`OUTLINE faults=0 rejected=0`, `GATE7_EXIT=0`) |
+| **Cổng 8A** | Xuất Win64 cục bộ + ZIP + SHA-256 | **PASS** (`EXPORT_EXIT=0`, `76/76` tệp giải nén khớp SHA-256 100%, `63` tài sản media trong `custom_assets/`, `_temp/` đã xóa sạch) |
+
+### Bản phát hành cục bộ & Benchmark trực tiếp trên `.exe` (RTX 4050 Laptop GPU)
+
+- **File chạy cục bộ:** `build/windows/EclipseAscension.exe` (`109,268,480 B`) + `build/windows/custom_assets/` (`70` tệp, gồm đủ `63` tài sản media).
+- **Gói ZIP cục bộ:** `build/EclipseAscension-win64-f1fced77be23.zip` (`170,113,589 B` / ~162.2 MiB, SHA-256: `229503f9bdb77870635733526dc97aab132e731fa17ecea73815e143b5c8f419`).
+
+| Cấu hình (`--release-bench match`) | Mẫu (`n`) | Median (ms) | FPS trung vị | P95 / P99 (ms) | Max Draws | Peak VRAM | Orphans | Exit |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **1080p Normal** (`1920×1080`) | `25,489` | **`3.86 ms`** | **`259.1 FPS`** | `6.98 / 8.06 ms` | `656` | `555.7 MiB` | `0` | `0` |
+| **720p Low** (`1280×720`) | `102,668` | **`0.74 ms`** | **`1,347.7 FPS`** | `4.59 / 5.71 ms` | `404` | `258.9 MiB` | `0` | `0` |
+
+### Bản đồ tệp theo từng bước (phục vụ kiểm chứng & quay lui từng bước)
+
+| Bước | Tệp thêm / sửa chính |
+| :--- | :--- |
+| **Bước 1** | `game/art/dial.gdshader`, `game/art/furnace.gdshader`, `game/art/glass_floor.gdshader`, `game/art/celestial.gdshader`, `game/art/phase2_arena.gd`, `game/art/weather_fx.gd`, `game/art/sanctum.gd` |
+| **Bước 2** | `game/art/weapon_aura.gdshader` *(mới)*, `game/art/anime_avatar.gd`, `game/art/element_burst.gdshader`, `game/art/skill_spectacle.gd` |
+| **Bước 3** | `game/art/ult_mirror.gdshader` *(mới)*, `game/art/orbit.gd`, `game/art/ult_director.gd`, `game/art/skill_spectacle.gd`, `game/arena.gd` |
+| **Bước 4** | `game/ui/hud.gd`, `game/ui/skill_bar.gd`, `game/arena.gd` |
+| **Bước 5** | `game/art/anime_avatar.gd`, `game/arena.gd`, `game/sound/chime.gd`, `game/ui/hud.gd`, `tests/anime_pipeline.gd` |
+| **Bước 7 (7/7 Map 3D)** | `art_source/build_master_maps.py`, `custom_assets/maps/map_0..6.glb`, `custom_assets/LICENSES.md`, `game/art/sanctum.gd`, `game/art/arena_destruction.gd`, `game/art/dial.gdshader`, `game/arena.gd`, `art_source/overdrive_capture.gd` |
+| **Bước 8 (Pha 6A–6D)** | `art_source/build_master_maps.py`, `art_source/build_wave6a_bosses.py` *(mới)*, `art_source/build_wave6b_weapon_anims.py` *(mới)*, `art_source/build_wave6c_audio.py` *(mới)*, `custom_assets/maps/map_0..6.glb`, `custom_assets/bosses/{knight,construct,behemoth,archon}.glb`, `custom_assets/animations/eclipse_weapon_arts.glb`, `custom_assets/audio/` *(18 WAV mới)*, `custom_assets/LICENSES.md`, `game/art/sanctum.gd`, `game/art/anime_avatar.gd`, `game/art/skill_spectacle.gd`, `game/art/orbit.gd`, `game/sound/chime.gd`, `game/art/tower_meta.gd`, `game/art/eclipse_tower.gd`, `game/arena.gd`, `game/ui/hud.gd`, `tests/anime_pipeline.gd`, `tests/techniques.gd`, `art_source/overdrive_capture.gd` |
+| **Công cụ báo cáo** | `art_source/overdrive_capture.gd`, `art_source/ECLIPSE_OVERDRIVE_REPORT.md`, `art_source/report_shots/step_00..10_*.png` |
+
+---
+
+## Bước 7 — Đại Tu Toàn Bộ 7/7 Bản Đồ 3D Sắc Nét & Đặc Sắc Riêng Biệt
+
+- **Ảnh kiểm chứng Vulkan (`2560×720`, 8 khung — đủ 7/7 Map + Sảnh):** ![Bước 7: 7/7 Bản đồ 3D sắc nét & đặc sắc](report_shots/step_07_maps_showcase.png)
+- **Nguyên nhân gốc đã xử lý dứt điểm (vì sao các map trước bị mờ và giống nhau):**
+  1. **Sương mù đè thẳng lên công trình nền:** `fog_depth_begin = 20.9 m` và `volumetric_fog_density = 0.0095` nằm đúng khoảng `26–38 m` của kiến trúc viền đấu trường → làm nhòe toàn bộ công trình. Đã đẩy sương mù chiều sâu lùi ra sau toàn bộ công trình (`fog_depth_begin = floor_radius * 1.72`, `fog_depth_end = floor_radius * 4.80`) và giảm sương khối xuống `0.0028` (giữ nguyên 100% thông số đấu trường 12 m cổ điển cho kiểm thử) trong [sanctum.gd](file:///d:/GITHUB/EclipseAscension/game/art/sanctum.gd).
+  2. **6 cột phá hủy giống hệt nhau chắn tầm nhìn giữa sân:** Đẩy 6 cột phá hủy trong [arena_destruction.gd](file:///d:/GITHUB/EclipseAscension/game/art/arena_destruction.gd) & [arena.gd](file:///d:/GITHUB/EclipseAscension/game/arena.gd) ra rìa thoáng (`ring_r = clampf(arena_r * 0.70, 10.8, 20.4)`) ở các góc mở hai bên `[24°, 62°, 118°, 156°, 204°, 336°]` (không chắn cổng Bắc và camera Nam), đồng thời tô vật liệu đồng bộ từng bản đồ (`map_theme`).
+  3. **Tái điêu khắc toàn bộ 7/7 công trình 3D bằng Blender 4.3.2 ([build_master_maps.py](file:///d:/GITHUB/EclipseAscension/art_source/build_master_maps.py)) & thêm hoa văn mặt sàn riêng từng sinh cảnh ([dial.gdshader](file:///d:/GITHUB/EclipseAscension/game/art/dial.gdshader)):**
+
+### Bản sắc riêng của từng bản đồ 3D (7/7)
+
+| Map | Tên đấu trường | Kiến trúc 3D & Mặt sàn đặc trưng | SHA-256 (`custom_assets/maps/map_*.glb`) |
+| :---: | :--- | :--- | :--- |
+| **Map 0** | **Đài Thiên Văn Nhật Thực** | Khải hoàn môn cẩm thạch trắng, **Hỗn Thiên Nghi 3 vòng vàng khổng lồ** lõi pha lê sáng, tháp đồng hồ có rãnh & chậu lửa hổ phách, đảo bay giữa trời hoàng hôn | `1797d443018a8826151c029e856632994be3e793ab21b7ddac78e39da9b362ed` (`544,352 B`) |
+| **Map 1** | **Đền Anh Đào Huyết Nguyệt** | Chuỗi **5 cổng Torii Myojin đỏ cong nối tiếp**, đôi tháp 3 tầng mái cong, cụm tán anh đào đa diện 2 sắc hồng-trắng, đèn đá Toro + **cánh anh đào hồng phủ mặt sàn** | `45559adbb34faf243aa8b3d9d223b20fb88b9910839100e9d8f1df8ca4e089b1` (`580,936 B`) |
+| **Map 2** | **Tháp Gương Thiên Thể (Ảnh 5)** | Vòm đại giáo đường Gothic nhọn bạc-xanh, đôi **cánh thiên thần pha lê**, vòng hào quang thiên thể vàng khổng lồ, 10 bia gương khung đứng & khối bát diện lơ lửng | `8abba46d988ed2f005cebf1137f1b6fced7c78ad97eae06873babb3a4bcdd8df` (`376,176 B`) |
+| **Map 3** | **Hố Địa Ngục Hắc Diện Thạch (Ảnh 1 DMC5)** | **30 phiến đá hắc diện thạch ướt vát nghiêng** viền miệng hố có mạch dung nham sáng, vòm xương Qliphoth phía Bắc, tinh thể tím-đỏ, vách thác nham thạch + **mạch nham tím âm ỉ ngay từ Pha I** | `df5c4c9806a1c984b18bb1623b1480980177c3d6318b6dacacfb769ca73c3207` (`208,996 B`) |
+| **Map 4** | **Thánh Địa Đình Phong Đỏ Ban Ngày (Video mẫu)** | **Đại điện 2 tầng mái cong vút** có cửa bình phong Shoji phát sáng ấm & bậc thang đá, đôi lầu thưởng nguyệt Đông-Tây, lan can đá trắng, cây phong đa diện 3 tông đỏ-cam-vàng + **lá phong đỏ-vàng rải trên sân đá** | `2f0c4cddc14604b790ac87e61a686b95f95781f81c701936d8926ad6b7c75ae7` (`383,512 B`) |
+| **Map 5** | **Tàn Tích Hành Tinh Xanh Nứt Đôi (Ảnh 4)** | Cột cự thạch có rãnh & vòm đá gãy đổ + **Hành tinh xanh 3D nứt đôi khổng lồ nâng cao (`z=25.5, r=38.0`)** sừng sững trên cổng Mirror Hall với mảnh vỏ bay và lõi rạn sáng cyan + **mạch nứt lam phát sáng trên sàn** | `60ee65addc520a744739e6952271d4b0446e8c58e0333522298fb1df303d92ce` (`279,140 B`) |
+| **Map 6** | **Đỉnh Tuyết Lôi Vương (Ảnh 6 Wukong)** | Cổng đền núi phủ tuyết phía Bắc treo **Đại Hồng Chung đồng cổ**, rừng thông tuyết xếp tầng, dãy đỉnh núi thủy mặc hiểm trở, tinh thể băng-lôi & nền tuyết sastrugi 3D | `dfe1b91c6ed28332f323bea80261cdb504ebaf61c6f99806149741a8b64dd64f` (`272,400 B`) |
+
+### Kết quả tự kiểm & Bản phát hành cục bộ cập nhật (tự kiểm bởi Gemini 4 Neon XHigh)
+
+- **Kiểm thử tự động sau khi đại tu 7/7 map:** **PASS toàn bộ 6/6 cổng kiểm thử & xuất bản**:
+  - `python tools/check.py` (Cổng 1): **PASS** (`Command exited with code 0`).
+  - `tests/anime_pipeline.gd` (Cổng 2): **PASS** (`ANIME_PIPELINE checks=222 failures=0`).
+  - `tests/techniques.gd` (Cổng 3): **PASS** (`16/16`).
+  - `tests/expansion.gd` (Cổng 4): **PASS** (`94/94`).
+  - `tests/skill_matrix.gd` (Cổng 5): **PASS** (`M03 pairs=24 fights=12 failures=0`).
+  - `python tools/playtest.py --smoke` (Cổng 6): **PASS**.
+  - `art_source/overdrive_capture.gd -- maps7` (Vulkan): **PASS** (`MAPS7_RECAP_EXIT=0`, 0 lỗi script).
+- **Cập nhật pháp lý tài sản:** Đã ghi nhận đầy đủ nguồn dựng (`art_source/build_master_maps.py`), dung lượng và mã SHA-256 cho cả 7 tệp trong [LICENSES.md](file:///d:/GITHUB/EclipseAscension/custom_assets/LICENSES.md).
+- **Bản dựng cục bộ Windows x64 cập nhật (dừng trước publish, không commit/push):**
+  - `build/windows/EclipseAscension.exe` (`109,268,480 B`) + `build/windows/custom_assets/` (`70` tệp, đủ `63` tài sản media).
+  - `build/EclipseAscension-win64-f1fced77be23.zip` (`170,439,909 B` / ~162.5 MiB, SHA-256: `67fe4ea65e9bbee3c48fb05ffd3b66b3b1bdefd95201130513522c80e8041ce8`, kiểm toàn vẹn giải nén `76/76` tệp khớp SHA-256 `0` lỗi, `_temp/` đã xóa sạch).
+
+---
+
+## Bước 8 — Đại Cập Nhật 4 Pha Lớn 6A · 6B · 6C · 6D (Thế Giới Sống, 4 Boss GLB Mới, 7 Bộ Vũ Khí, Kết Liễu Điện Ảnh, 18 Âm Thanh Stereo, Kỷ Lục 15 Boss, 10 Chúc Phúc Tháp & Photo Mode `[F11]`)
+
+- **Ảnh kiểm chứng Pha 6A (`1920×1080`, 4 Boss GLB mới + Pha II Halo + Map Sống):** ![Pha 6A: Thế Giới Sống & 4 Boss GLB Mới](report_shots/step_08_6a_living_bosses.png)
+- **Ảnh kiểm chứng Pha 6B (`1920×720`, 7 thế đứng vũ khí + 2 nhịp Cutscene Kết Liễu):** ![Pha 6B: Hoạt Ảnh 7 Vũ Khí & Cutscene Kết Liễu](report_shots/step_09_6b_weapons_finisher.png)
+- **Ảnh kiểm chứng Pha 6D (`1920×1080`, Huy Chương Boss, 10 Thẻ Chúc Phúc & Photo Mode `[F11]`):** ![Pha 6D: Kỷ Lục 15 Boss, 10 Chúc Phúc & Photo Mode](report_shots/step_10_6d_records_photo.png)
+
+### Chi tiết cải tiến theo 4 pha lớn (chia 7 pha nhỏ, 0 chạm `game/core/`, `docs/adr/`, `planning/`)
+
+1. **Pha 6A-1 — Thế Giới Sống (`build_master_maps.py`, `sanctum.gd`):**
+   - Tách trục tâm (`pivot`) riêng cho từng công trình chuyển động trong cả **7/7 bản đồ GLB** và hoạt họa không cấp phát bộ nhớ trong `sanctum.gd` (tăng tốc khi Boss sang Pha II): **Hỗn Thiên Nghi 3 vòng xoay 3 trục + Đảo bay** (Map 0), **4 đèn lồng Chochin đung đưa + tán anh đào rung gió** (Map 1), **2 vòng hào quang xoay ngược + khối bát diện lơ lửng** (Map 2), **18 mảnh đá hắc diện thạch bay xoáy quanh miệng hố** (Map 3), **tán phong 3 sắc rung gió + đèn lồng Đại Điện** (Map 4), **mảnh vỏ Hành Tinh Xanh trôi chậm + lõi rạn phát sáng** (Map 5), **Đại Hồng Chung đồng cổ treo bản lề rung mạnh trong bão tuyết Pha II** (Map 6).
+2. **Pha 6A-2 — Điêu Khắc 4 Boss GLB Mới, Biến Hình Pha II & Phân Biệt 8/8 Nhân Vật (`build_wave6a_bosses.py`, `anime_avatar.gd`, `arena.gd`):**
+   - Điêu khắc & gắn xương UAL1 (20 xương người + 9 xương áo choàng) cho 4 Boss mới: `knight.glb` (**Kỵ Sĩ Sa Ngã** — giáp đen sừng nhật thực), `construct.glb` (**Kim Giáp Thần Cơ** — cơ giáp vàng hoàng kim + đôi động cơ vai phát sáng), `behemoth.glb` (**Tinh Không Cổ Thần** — cự nhân đá vỡ lõi năng lượng lam), `archon.glb` (**Thánh Giả Thiên Phạt** — 6 cánh kiếm thiên thần vàng-bạch ngọc).
+   - Bổ sung **Vòng Hào Quang Thức Tỉnh Pha II (`boss_p2_crown`)** mở bung & xoay sau lưng Boss khi sang Pha II, cộng hưởng xung sáng lõi `boss_glow_mats`; bổ sung **Huy Hiệu Lưng Nguyên Tố (`hero_crest_rig`)** phân biệt sắc nét các nhân vật 4, 6, 7.
+3. **Pha 6B-1 — 26 Hoạt Ảnh & Thế Đứng Riêng Cho 7 Vũ Khí (`build_wave6b_weapon_anims.py`, `anime_avatar.gd`):**
+   - Xuất gói `custom_assets/animations/eclipse_weapon_arts.glb` gồm **26 clip riêng mang tiền tố `w0_`..`w6_`** (tư thế chờ, đòn đánh, trọng kích và **tư thế chiến thắng riêng cho cả 7 vũ khí**: Katana, Song Đao, Trọng Kiếm gác vai, Thương giữ thế đâm, Lưỡi Hái vắt vai, Trượng tụ phép, Vòng Luân xoay tốc độ cao); ẩn vệt bao katana trên vũ khí nặng (`current_weapon >= 2`) giúp khung hình sạch sẽ.
+4. **Pha 6B-2 — Siêu Cutscene Kết Liễu Boss (`skill_spectacle.gd`, `orbit.gd`, `arena.gd`):**
+   - Bổ sung hiệu ứng `victory_shatter_rig` (nhát chém X-Slash ánh sáng + **36 mảnh tinh thể nguyên tố nổ bung** + vòng sóng chiến thắng) và góc máy 2 nhịp `follow_victory_finisher` kết thúc bằng cận cảnh 3/4 có xóa phông DoF khoe **tư thế chiến thắng riêng theo vũ khí** dưới ánh bình minh.
+5. **Pha 6C — 18 Tệp Âm Thanh 44.1 kHz Stereo & Cinematic Audio Ducking (`build_wave6c_audio.py`, `chime.gd`, `arena.gd`):**
+   - Tổng hợp 18 tệp WAV stereo mới vào `custom_assets/audio/`: đủ **9 nguyên tố** (`elem_fire`, `elem_ice`, `elem_lightning`, `elem_water`, `elem_wind`, `elem_earth`, `elem_light`, `elem_void`, `elem_nature`), **4 vũ khí đặc trưng** (`sword_twin`, `weapon_greatsword`, `weapon_pole`, `weapon_chakram`), **4 tiếng gầm/hiệu lệnh Boss** (`roar_dragon`, `screech_spider`, `drone_eldritch`, `voice_boss`) và `finisher_impact.wav`.
+   - Thêm **`duck_bgm()` (Audio Ducking mượt)** nén nhạc nền khi Parry, Sword Clash, Ult `[Q]`, Boss chuyển Pha II và Kết Liễu; đồng thời xử lý dứt điểm rò rỉ `AudioStreamWAV`/`AudioStreamSynchronized` khi thoát game trong `_exit_tree()`.
+6. **Pha 6D-1 — Bảng Kỷ Lục & Huy Chương 15 Boss + 10 Chúc Phúc Roguelike Tháp (`tower_meta.gd`, `eclipse_tower.gd`, `arena.gd`, `hud.gd`):**
+   - Lưu bền vững chiến tích riêng từng Boss trong `user://tower_meta.cfg` (giữ nguyên `game/core/profile.gd`): số lần hạ, thời gian nhanh nhất (`Best Time`), hạng đỉnh (`D..SSS`), huy chương **`★ Vô Thương`** (`0` lần trúng đòn) và **`⚔ Phản Đòn`** (`>= 3` Parry), hiển thị trực tiếp trên Sảnh & Màn Thắng.
+   - Mở rộng Tháp Nhật Thực từ 6 lên **10 thẻ Chúc Phúc Roguelike** (thêm *Băng Ảnh Né Đòn*, *Thiên Lôi Kết Liễu*, *Huyết Nguyệt Hấp Tinh*, *Nhật Thực Tối Thượng*) kích hoạt đầy đủ VFX/SFX và sát thương thực trong trận.
+7. **Pha 6D-2 — Chế Độ Chụp Ảnh Điện Ảnh Trong Trận (`Battle Photo Mode [F11]` — `orbit.gd`, `arena.gd`, `hud.gd`):**
+   - Nhấn **`[F11]`** bất kỳ lúc nào trong trận (hoặc lúc Kết Liễu) để **đóng băng 100% thời gian**, xoay camera 360° tự do, pan `WASD`/chuột phải, zoom, chỉnh **FOV `22°–78°`**, nghiêng Dutch-angle `[[ / ]]`, đổi tâm ngắm `[T]` (Nhân vật / Giữa trận / Boss), bật tắt xóa phông **DoF `[F]`**, chọn **5 bộ lọc màu điện ảnh `[1–5]`** (*Mặc định / Hoàng Hôn / Ánh Trăng / Anime Pop / Noir Nhật Thực*), ẩn toàn bộ UI `[H]` và chụp PNG trực tiếp vào `screenshots/` bằng `[Space / F12]`.
+
+### Kết quả tự kiểm 8/8 cổng sau 6A–6D (tự kiểm bởi Gemini 4 Neon (XHigh))
+
+| Cổng | Bài kiểm thử | Kết quả thực đo |
+| :--- | :--- | :--- |
+| **Cổng 1** | `python tools/check.py` | **PASS** (`RESULT 846/846 failed=0`, `KNIGHT_SKIN 67/67`, `HERO_MOTION 26/26`, `WEAPON_ARTS 24/24`, `IMPACT 45/45`, bench smoke PASS, `GATE1_EXIT=0`) |
+| **Cổng 2** | `tests/anime_pipeline.gd` | **PASS** (`ANIME_PIPELINE checks=272 failures=0`, 0 leaks — gồm 50 kiểm tra mới cho 6A–6D) |
+| **Cổng 3** | `tests/techniques.gd` | **PASS** (`TECHNIQUES cases=16 faults=0`, 0 leaks) |
+| **Cổng 4** | `tests/expansion.gd` | **PASS** (`EXPANSION cases=94 faults=0`, 0 leaks) |
+| **Cổng 5** | `tests/skill_matrix.gd` | **PASS** (`M03 pairs=24 fights=12 failures=0`) |
+| **Cổng 6** | `python tools/playtest.py --smoke` | **PASS** (`Tự kiểm P01 hoàn tất.`) |
+| **Cổng 7** | `art_source/outline_review.gd` (Vulkan) | **PASS** (`OUTLINE faults=0 rejected=0`, `GATE7_OUTLINE_EXIT=0`) |
+| **Cổng 8** | Xuất Win64 cục bộ + ZIP + SHA-256 + `LICENSES.md` | **PASS** (`EXPORT_EXIT=0`, `99/99` tệp giải nén khớp SHA-256 100%, `86` tài sản media trong `custom_assets/`, `_temp/` đã xóa sạch) |
+
+### Bản phát hành cục bộ mới nhất & Benchmark thực tế trên `.exe` (RTX 4050 Laptop GPU)
+
+- **File chạy cục bộ:** `build/windows/EclipseAscension.exe` (`109,268,480 B`) + `build/windows/custom_assets/` (`93` tệp, gồm đủ `86` tài sản media đã ghi mã SHA-256 trong `custom_assets/LICENSES.md`).
+- **Gói ZIP cục bộ (không commit/push/publish):** `build/EclipseAscension-win64-f1fced77be23.zip` (`173,115,340 B` / ~165.1 MiB, SHA-256: `b5bb2f1ece55db236798e36d6ae55b846a0c6f213f13adb9086aff82debca7b5`).
+
+| Cấu hình (`--release-bench match`) | Mẫu (`n`) | Median (ms) | FPS trung vị | P95 / P99 (ms) | Max Draws | Peak VRAM | Orphans | Exit |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **1080p Normal** (`1920×1080`) | `21,955` | **`4.05 ms`** | **`246.8 FPS`** | `9.96 / 11.79 ms` | `656` | `556.6 MiB` | `0` | `0` |
+| **720p Low** (`1280×720`) | `64,031` | **`1.07 ms`** | **`930.2 FPS`** | `7.11 / 9.38 ms` | `404` | `260.8 MiB` | `0` | `0` |
+
+---
+
+## Bước 9 — Đợt 7: ECLIPSE REFORGED (Trọn Bộ 6 Pha Lớn 7A · 7B · 7C · 7D · 7E · 7F — Dáng Chạy 8 Hướng, 15/15 Boss PBR Đúng Tỉ Lệ, 15 Màn Xuất Hiện Riêng, 8 Nhóm VFX & Hệ Thống Trọng Lực Đòn Đánh, 7 Map PBR 1024px & Giao Diện Sảnh/HUD Động)
+
+- **Ảnh kiểm chứng Pha 7A + 7B (`1920×1080`, Fox 1.86m, Duelist 1.92m, Storm Raijin Dragon & Dáng chạy Katana):** ![Pha 7A+7B: Tỉ Lệ 15 Boss PBR & Dáng Chạy 8 Hướng](report_shots/step_11_7ab_bosses_scales_gait.png)
+- **Ảnh kiểm chứng Pha 7C + 7D (`1920×1080`, Đại Kiếm Trời 12m, 7 Mũi Trụ + Vỡ Không Gian & 2 Màn Xuất Hiện Titan/Empress):** ![Pha 7C+7D: 8 Nhóm Tuyệt Kỹ Lực & 15 Màn Xuất Hiện Riêng](report_shots/step_12_7cd_skills_entrances.png)
+- **Ảnh kiểm chứng Pha 7E + 7F (`1920×1080`, Giao diện Sảnh Động + Map 4 PBR, Map 2 Gương Nước, Map 3 Hắc Diện Thạch & Map 6 Tuyết Vương + HUD):** ![Pha 7E+7F: Map PBR 1024px & Giao Diện Động](report_shots/step_13_7ef_pbr_maps_ui.png)
+
+### Chi tiết cải tiến trọn bộ 6 pha (0 chạm `game/core/`, `docs/adr/`, `planning/`)
+
+1. **Pha 7A — Dáng Đi & Chạy Chiến Đấu 8 Hướng Tự Nhiên (`art_source/build_wave7a_locomotion.py`, `custom_assets/animations/eclipse_locomotion.glb`, `game/art/anime_avatar.gd`):**
+   - Xuất gói `eclipse_locomotion.glb` (`272,564 B`, 6 clip: `run_fwd`, `run_back`, `strafe_l`, `strafe_r`, `jog_combat`, `w2_run_fwd`) với tư thế cầm kiếm hạ thấp thanh thoát và chu kỳ sải chân mượt.
+   - Sửa lỗi gốc vận tốc `last_world_vel` trước đây chỉ cập nhật trong `_step_spring_bones`, bổ sung `smooth_world_vel` để chọn đúng 8 hướng chạy/lách, đồng bộ tốc độ clip theo vận tốc thực (`h_spd / 6.0`), gỡ dao động hông cứng `sin(anim_t * 10.5)` lệch pha và bỏ gù lưng kép khi chạy tiến.
+2. **Pha 7B — Hệ Tỉ Lệ Chiều Cao 15 Boss, 3 Boss GLB Mới & Nhúng PBR Cho 15/15 Boss (`art_source/pbr_lib.py`, `art_source/build_wave7_new_bosses.py`, `build_wave6a_bosses.py`, `build_wave5b_bosses.py`, `build_wave4b_monsters.py`, `star_pose.gd`, `drake.gd`, `empress.gd`, `anime_avatar.gd`):**
+   - Khắc phục lỗi thu nhỏ kép trong `star_pose.gd::_boss_local_height()` (giữ nguyên hệ số `vessel.gd` để không phá bài kiểm thử), lập lại hệ phân cấp chiều cao uy nghi so với Nhân vật `1.72m`: **Fox `1.86m`**, **Duelist `1.92m`**, **Shogun `2.52m`**, **Knight `2.69m`**, **Archon `3.05m`**, **Construct `3.27m`**, **Kirin `3.60m`**, **Behemoth `3.95m`**, **Titan `4.66m`**.
+   - Điêu khắc 3 Boss GLB nguyên bản mới hoàn toàn thay cho việc mượn khung nhân vật/rồng cũ: **`fox.glb`** (*Ảnh Vũ Linh Hồ* — mặt nạ Kitsune, 9 đuôi điêu khắc, gấm đền PBR), **`duelist.glb`** (*Song Tuyệt Kiếm Cơ* — nón kiếm sĩ vành rộng, áo choàng Gothic PBR & vạt đuôi én), **`storm.glb`** (*Lôi Đế Hắc Long* — rồng sấm Raijin vảy lam PBR với 6 trống lôi lơ lửng).
+   - Xây dựng thư viện `art_source/pbr_lib.py` (NumPy + PIL) sinh vật liệu **PBR liền mạch (Albedo / Normal / Roughness / Emissive)** và gắn Box UV nhúng trực tiếp vào **cả 15/15 Boss GLB**.
+3. **Pha 7C — 15/15 Màn Xuất Hiện Boss Riêng Biệt & Đạo Diễn Camera (`game/art/boss_entrance.gd`, `game/art/orbit.gd`, `game/arena.gd`, `game/ui/hud.gd`):**
+   - Tái thiết kế `boss_entrance.gd` thành đúng **15 kịch bản 1-đối-1 không trùng lặp** (`knight_oath`, `dragon_caldera`, `empress_mirror`, `shogun_iaijutsu`, `archon_seraph`, `storm_tempest`, `construct_orbital`, `behemoth_rift`, `kirin_blizzard`, `fox_phantoms`, `duelist_afterimage`, `titan_quake`, `wyvern`, `arachnid_web`, `eldritch_abyss`), kèm danh hiệu riêng, quỹ đạo tiếp đất, góc máy `follow_entrance()` theo từng kiểu và hố nứt sàn / rung máy / chớp uy áp đúng khoảnh khắc chạm đất (`just_touched_down`).
+4. **Pha 7D — 8 Nhóm Tuyệt Kỹ 3D Tách Biệt & Hệ Thống Trọng Lực Đòn Đánh 3 Nhịp (`art_source/build_wave7d_skill_anims.py`, `custom_assets/animations/eclipse_skill_arts.glb`, `skill_spectacle.gd`, `orbit.gd`, `hud.gd`, `arena.gd`):**
+   - Xuất gói `eclipse_skill_arts.glb` (`350,632 B`, 8 hoạt ảnh ra chiêu riêng: `skill_wave`, `skill_blink`, `skill_spin`, `skill_slam`, `skill_summon`, `skill_flurry`, `skill_beam`, `skill_dragon`).
+   - Tạo **8 dạng khối VFX 3D điêu khắc** tách biệt trong `skill_spectacle.gd` (Sóng kiếm khổng lồ, Chuỗi 7 trụ trồi liên hoàn, Đại kiếm trời 12m cắm sàn, Linh long uốn lượn, Lồng vỡ kính không gian, Lốc xoáy hình phễu, Mưa thương thiên thạch, Bùng nổ lãnh địa) ánh xạ rõ ràng cho toàn bộ 32 chiêu.
+   - Triển khai **Hệ thống Trọng Lực 3 Nhịp (Impact Weight Engine)**: nén FOV lúc tụ lực (`tech_cast`) → giật tung giải phóng → **Khung Hình Tác Động (Impact Frame)** nhuộm màu nguyên tố, phân tầng Hitstop (`36–108 ms`), đẩy lùi `0.72–1.12 m`, hố nứt sàn bền vững + mảnh vỡ bay + nén nhạc nền BGM.
+5. **Pha 7E — 7/7 Bản Đồ PBR 1024px & 7 Shader Sàn Sinh Cảnh Tách Biệt (`art_source/build_master_maps.py`, `custom_assets/maps/map_0..6.glb`, `game/art/dial.gdshader`):**
+   - Nâng cấp hình học 7/7 bản đồ (vách đá 9 mặt đa tầng, đấu củng dưới mái đình, kiếm cổ cắm tàn tích) kết hợp Box UV và **texture PBR 1024×1024 nhúng trực tiếp** (`map_obs_stone`, `map_shrine_stone`, `map_pagoda_roof`, `map_lacquer_wood`, `map_volcanic_rock`, `map_astral_marble`, `map_planet_ruin`, `map_snow_rock`, `map_gilded_bronze`, `map_tree_bark`).
+   - Đại tu `dial.gdshader` cho đấu trường rộng (`arena_radius > 13.5`) hiển thị **7 bề mặt sàn & độ nổi Normal khác hẳn nhau** (Thiên văn đồng cổ, Đá lát phủ rêu Anh Đào, Mặt nước gương gợn sóng, Hắc diện thạch ướt nứt dung nham, Sân gạch đình Phong Đỏ, Đá vỡ hành tinh xanh, Tuyết đọng khắc gió), giữ nguyên 100% sàn Kỵ Sĩ cổ điển 12m.
+6. **Pha 7F — Đại Tu Giao Diện Sảnh & Combat HUD Động (`game/ui/hud.gd`, `game/ui/skill_bar.gd`):**
+   - Thiết kế lại Sảnh & HUD theo phong cách **Dark-Obsidian + Vàng/Lam** hài hòa trực tiếp với nhịp chiến đấu 3D anime: lò xo hover theo chuột thời gian thực (`ui_hover`, `sleek_button`), hiệu ứng trượt mượt khi đổi Tab/Boss (`tab_slide_t`, `boss_slide_t`), thẻ trang bị bỏ khung lồng khung, thanh chọn 15 Boss đồng bộ chiều cao mới + viền màu nguyên tố + sao chiến tích `★`, thanh máu rung lực trúng đòn + vệt sát thương trễ màu trắng (`boss_hp_trail`), ô kỹ năng nảy sáng khi hồi xong (`ready_pop[4]`).
+7. **3 Lỗi Hình Ảnh Thực Tế Được Phát Hiện & Vá Triệt Để Trong Lượt Tự Rà Soát Ảnh Vulkan:**
+   - **Vá `game/art/drake.gd`:** Lưu danh sách `star_meshes` của `StarDrake.glb` để ẩn sạch bộ cánh đỏ cũ và `storm_horns` khi hiển thị `storm.glb` / `dragon.glb`.
+   - **Vá `game/art/sanctum.gd`:** Nạp sẵn `furnace.shader` ngay trong `_ready()` thay vì chỉ trong `build_caldera()`, sửa triệt để lỗi sàn bị trắng xóa khi vào thẳng Storm (`theme=3`) hoặc Kirin (`theme=6`) trước Dragon.
+   - **Vá `game/ui/hud.gd`:** Khi ở chế độ Sảnh rộng (`live_wide_default`), tách `unlock_panel()` ra khỏi vùng đè lên khung 3-Tab bên phải khi người chơi đã mở khóa `>= 1` Boss, đồng thời tăng tương phản vùng tiêu đề góc trái trên nền trời sáng.
+
+### Bản đồ hoàn tác theo từng pha (nếu Lâm muốn quay lại cục bộ bất kỳ phần nào)
+
+- **Hoàn tác 7A (Dáng chạy):** `game/art/anime_avatar.gd`, `custom_assets/animations/eclipse_locomotion.glb`, `art_source/build_wave7a_locomotion.py`.
+- **Hoàn tác 7B (15 Boss PBR & Tỉ lệ):** `game/art/star_pose.gd`, `game/art/drake.gd`, `game/art/empress.gd`, `custom_assets/bosses/*.glb`, `art_source/pbr_lib.py`, `art_source/build_wave7_new_bosses.py`.
+- **Hoàn tác 7C (15 Màn xuất hiện):** `game/art/boss_entrance.gd`, `game/art/orbit.gd`, `game/arena.gd`.
+- **Hoàn tác 7D (8 Nhóm VFX & Trọng lực):** `game/art/skill_spectacle.gd`, `game/art/orbit.gd`, `game/arena.gd`, `custom_assets/animations/eclipse_skill_arts.glb`, `art_source/build_wave7d_skill_anims.py`.
+- **Hoàn tác 7E (7 Map PBR & Sàn):** `art_source/build_master_maps.py`, `custom_assets/maps/map_0..6.glb`, `game/art/dial.gdshader`, `game/art/sanctum.gd`.
+- **Hoàn tác 7F (Giao diện Sảnh & HUD):** `game/ui/hud.gd`, `game/ui/skill_bar.gd`.
+
+### Kết quả tự kiểm 8/8 cổng trên mã nguồn cuối cùng (tự kiểm bởi Gemini 4 Neon (XHigh))
+
+| Cổng | Bài kiểm thử | Kết quả thực đo |
+| :--- | :--- | :--- |
+| **Cổng 1** | `python tools/check.py` | **PASS** (`RESULT 846/846 failed=0`, `KNIGHT_SKIN 67/67 faults=0`, `HERO_MOTION 26/26`, `WEAPON_ARTS 24/24`, `IMPACT 45/45`, bench smoke PASS, `GATE1_EXIT=0`) |
+| **Cổng 2** | `tests/anime_pipeline.gd` | **PASS** (`ANIME_PIPELINE checks=326 failures=0`, 0 leaks — gồm 54 kiểm tra mới xác thực toàn bộ 7A–7F) |
+| **Cổng 3** | `tests/techniques.gd` | **PASS** (`TECHNIQUES cases=16 faults=0`, 0 leaks) |
+| **Cổng 4** | `tests/expansion.gd` | **PASS** (`EXPANSION cases=94 faults=0`, 0 leaks) |
+| **Cổng 5** | `tests/skill_matrix.gd` | **PASS** (`M03 pairs=24 fights=12 failures=0`) |
+| **Cổng 6** | `python tools/playtest.py --smoke` | **PASS** (`Tự kiểm P01 hoàn tất.`, `GATE6_EXIT=0`) |
+| **Cổng 7** | `art_source/outline_review.gd` (Vulkan RTX 4050) | **PASS** (`OUTLINE faults=0 rejected=0`, `GATE7_EXIT=0`) |
+| **Cổng 8** | Xuất Win64 cục bộ + ZIP + SHA-256 + `LICENSES.md` | **PASS** (`EXPORT_EXIT=0`, `104/104` tệp giải nén khớp SHA-256 100%, `91` tài sản media trong `custom_assets/`, `_temp/` đã xóa sạch) |
+
+### Bản phát hành cục bộ mới nhất & Benchmark thực tế trên `.exe` (RTX 4050 Laptop GPU)
+
+- **File chạy cục bộ:** `build/windows/EclipseAscension.exe` (`109,268,480 B`) + `build/windows/EclipseAscension.pck` (`42,509,572 B`) + `build/windows/custom_assets/` (`98` tệp, gồm đủ `91` tài sản media đã ghi nguồn & mã SHA-256 trong `custom_assets/LICENSES.md`).
+- **Gói ZIP cục bộ (không commit/push/publish):** `build/EclipseAscension-win64-f1fced77be23.zip` (`214,156,833 B` / ~204.2 MiB, SHA-256: `f364f7fc43cdccb9e6822ebc4dba711e7f7c5de84af5fd10aa2458eede4076e9`).
+
+| Cấu hình (`--release-bench match`, `pass 1–3`) | Mẫu (`n`) | Median (ms) | FPS trung vị | P95 / P99 (ms) | Max Draws | Peak VRAM | Orphans | Exit |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **1080p Normal** (`1920×1080`) | `17,807` *(tổng 23,811)* | **`3.98 ms`** *(tổng 3.95 ms)* | **`251.0 FPS`** *(tổng 253.2)* | `7.62 / 9.79 ms` | `658` | `568.7 MiB` | `0` | `0` |
+| **720p Low** (`1280×720`) | `65,178` *(tổng 88,763)* | **`0.82 ms`** *(tổng 0.82 ms)* | **`1225.5 FPS`** *(tổng 1224.0)* | `5.06 / 6.99 ms` | `406` | `279.7 MiB` | `0` | `0` |

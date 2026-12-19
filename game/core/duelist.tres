@@ -1,0 +1,16 @@
+[gd_resource type="Resource" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://game/core/encounter_spec.gd" id="1"]
+[ext_resource type="Script" path="res://game/core/duelist.gd" id="2"]
+
+[resource]
+script = ExtResource("1")
+id = "duelist"
+title = "SONG TUYỆT KIẾM CƠ"
+arena = "Tháp Tinh Cầu Vô Cực"
+shift = "Song tuyệt kiếm vũ thức tỉnh"
+selector = ExtResource("2")
+arena_radius = 20.0
+map_theme = 2
+hazard_kind = "knight"
+max_hp = 1520

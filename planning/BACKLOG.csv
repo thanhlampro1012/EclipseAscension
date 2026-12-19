@@ -32,5 +32,5 @@ M02,M,P0,GPT-6.3 Astra,XHigh,held,M01,Nữ Hoàng Băng và tia phản,T14 đư�
 M03,M,P0,GPT-6.3 Astra,XHigh,held,S07,Song Nhận cùng 12 skill thực,T14 ma trận 24 cặp,Ma trận kết quả
 M04,M,P0,GPT-6.3 Astra,XHigh,held,M01+M02+M03,Progression migration backup và 2 loadout,T08 T14 khóa mở lưu đúng,Fixture v1 v2
 M05,M,P1,GPT-6.3 Astra,High,held,M04,Training chọn chiêu và rematch đủ ba boss,T07 T14 menu và kết quả,Log và capture
-M06,M,P0,GPT-6.3 Astra,XHigh,held,M05,Tự kiểm hồi quy toàn MVP sau tích hợp,T01-T14 không P0 P1,Báo cáo M06 đúng bản ứng viên
-M07,M,P0,GPT-6.3 Astra,High,held,M06,Hoàn tất hồ sơ MVP và ghi quyết định của Lâm về thử kín,Đạt M và checklist phát hành,Xác nhận của Lâm
+M06,M,P0,GPT-6.3 Astra,XHigh,held,M05,Hoàn thiện sáu cảnh và ba trận theo M06.1–9 trong planning/ROADMAP.md,T01–T14 không P0/P1 và T15 so sáu ảnh cùng video theo từng trận,Báo cáo M06 đúng bản release và phiếu hai vòng theo planning/MVP_COMPARISON.md
+M07,M,P0,GPT-6.3 Astra,High,held,M06,Hoàn tất hồ sơ MVP và ghi quyết định của Lâm về thử kín,Đối chiếu tiêu chí M và checklist phát hành cùng giới hạn của T15,Xác nhận của Lâm trên đúng bản chạy

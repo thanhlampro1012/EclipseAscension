@@ -1,6 +1,6 @@
 # 09 · Windows local build
 
-Chọn Godot Standard 4.7.2 x64 bản console để nhìn thấy lỗi, kiểm phiên bản bằng --version. Import root một lần. Để export, cài đúng bộ Export Templates qua menu Editor, mở Project → Export, kiểm preset Windows Desktop, x86_64, tách PCK. Không cần plugin hoặc đăng ký dịch vụ. Preset chưa được thực thi trên Windows.
+Chọn Godot Standard 4.7.2 x64 bản console để nhìn thấy lỗi, kiểm phiên bản bằng --version. Import root một lần. Để export, cài đúng bộ Export Templates qua menu Editor, mở Project → Export, kiểm preset Windows Desktop, x86_64, tách PCK. Không cần plugin hoặc đăng ký dịch vụ. Đã xuất và chạy preset này trên Windows 11 trong [M06.8](../art_source/M06_8.md). Còn cần kiểm T12 trên Windows sạch.
 
 Từ PowerShell, đặt biến GODOT như README. Chạy python tools/check.py. Nếu không dùng script PowerShell, thực hiện các lệnh sau lần lượt, dừng nếu bước trước lỗi.
 

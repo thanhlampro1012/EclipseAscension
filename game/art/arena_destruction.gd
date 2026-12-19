@@ -1,0 +1,441 @@
+extends "res://game/art/forge.gd"
+
+# Real Persistent 3D Arena Floor Destruction System (Pha 46):
+# Leaves jagged upturned 3D broken stone slabs, rubble debris, and glowing fractured craters
+# permanently on the arena floor when Bosses slam or Heroes unleash destructive elemental skills!
+
+const CRATER_SHADER = preload("res://game/art/crater_decal.gdshader")
+const POOL_SIZE := 10
+const DEBRIS_COUNT := 24
+const PILLAR_COUNT := 6
+
+var slots:Array[Dictionary] = []
+var debris:Array[Dictionary] = []
+var pillars:Array[Dictionary] = []
+var debris_cursor := 0
+var cursor := 0
+var reduced := false
+var pillars_active := false
+
+func _ready():
+	CRATER_SHADER.get_rid()
+	build_pool()
+	clear()
+
+func build_slab_mesh(w:float,h:float,d:float) -> Mesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	# Irregular beveled jagged stone slab sticking up out of the cracked floor
+	var top := [
+		Vector3(-w*0.52,h,d*0.42),
+		Vector3(w*0.48,h*0.92,d*0.48),
+		Vector3(w*0.58,h*0.72,-d*0.44),
+		Vector3(-w*0.46,h*0.84,-d*0.48)
+	]
+	var bot := [
+		Vector3(-w*0.64,-0.08,d*0.56),
+		Vector3(w*0.62,-0.08,d*0.58),
+		Vector3(w*0.68,-0.08,-d*0.54),
+		Vector3(-w*0.60,-0.08,-d*0.58)
+	]
+	var faces := [
+		[top[0],top[1],top[2],top[3]],
+		[bot[0],bot[1],top[1],top[0]],
+		[bot[1],bot[2],top[2],top[1]],
+		[bot[2],bot[3],top[3],top[2]],
+		[bot[3],bot[0],top[0],top[3]]
+	]
+	for f in faces:
+		var n:Vector3 = (f[2]-f[0]).cross(f[1]-f[0]).normalized()
+		for tri in [[f[0],f[1],f[2]],[f[0],f[2],f[3]]]:
+			for v in tri:
+				st.set_normal(n)
+				st.add_vertex(v)
+	st.index()
+	return st.commit()
+
+func build_pool():
+	var decal_pl := PlaneMesh.new()
+	decal_pl.size = Vector2(2.0,2.0)
+	var slab_big := build_slab_mesh(0.68,0.22,0.52)
+	var slab_mid := build_slab_mesh(0.46,0.18,0.38)
+	var chunk_m := build_slab_mesh(0.24,0.16,0.22)
+	for i in POOL_SIZE:
+		var root := joint(self,Vector3.ZERO)
+		var mat := ShaderMaterial.new()
+		mat.shader = CRATER_SHADER
+		var dec := MeshInstance3D.new()
+		dec.mesh = decal_pl
+		dec.position = Vector3(0,0.028+float(i)*0.0012,0)
+		dec.material_override = mat
+		dec.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		root.add_child(dec)
+
+		var stone_mat := StandardMaterial3D.new()
+		stone_mat.albedo_color = Color("161c28")
+		stone_mat.roughness = 0.28
+		stone_mat.metallic = 0.32
+		stone_mat.rim_enabled = true
+		stone_mat.rim = 0.45
+		stone_mat.rim_tint = 0.5
+		stone_mat.emission_enabled = true
+		stone_mat.emission = Color("ff5814")
+		stone_mat.emission_energy_multiplier = 0.32
+
+		var rim := joint(root,Vector3.ZERO)
+		for k in 12:
+			var ang := TAU*float(k)/12.0+0.16*sin(float(i*3+k*5))
+			var rad := 0.54+0.16*sin(float(k*2.7+i))
+			var piv := joint(rim,Vector3(cos(ang)*rad,0.0,sin(ang)*rad))
+			piv.rotation.y = -ang+0.18*cos(float(k*4+i))
+			var slab := MeshInstance3D.new()
+			slab.mesh = slab_big if k%2==0 else slab_mid
+			slab.material_override = stone_mat
+			slab.scale = Vector3(1.15,1.45 if k%3==0 else 1.15,1.15)
+			slab.rotation.z = -(0.46+0.28*absf(sin(float(k*3.1+i))))
+			slab.rotation.x = 0.16*sin(float(k*5.3+i))
+			slab.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+			piv.add_child(slab)
+		for c in 6:
+			var ang2 := TAU*float(c)/6.0+0.52
+			var rad2 := 1.06+0.28*absf(cos(float(c*4.1+i)))
+			var rock := MeshInstance3D.new()
+			rock.mesh = chunk_m
+			rock.material_override = stone_mat
+			rock.position = Vector3(cos(ang2)*rad2,0.04,sin(ang2)*rad2)
+			rock.rotation = Vector3(0.4*c,ang2,0.35*c)
+			rock.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			rim.add_child(rock)
+
+		root.hide()
+		slots.append({
+			"root":root,"rim":rim,"mat":mat,"stone":stone_mat,
+			"active":false,"age":0.0,"rad":2.4
+		})
+	# Pool of 24 3D Flying Physics Rock Debris Boulders (launched skyward during Haki Clash & Floor Craters!)
+	var deb_mat := StandardMaterial3D.new()
+	deb_mat.albedo_color = Color("282c3e")
+	deb_mat.roughness = 0.72
+	deb_mat.emission_enabled = true
+	deb_mat.emission = Color("ff4418")
+	deb_mat.emission_energy_multiplier = 0.35
+	for j in DEBRIS_COUNT:
+		var m := MeshInstance3D.new()
+		m.mesh = slab_mid if j%3==0 else chunk_m
+		m.material_override = deb_mat
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(m)
+		m.hide()
+		debris.append({
+			"node":m,"vel":Vector3.ZERO,"spin":Vector3.ZERO,"age":-1.0,"max":1.15,"sc":1.0
+		})
+	build_pillars()
+
+func build_pillars():
+	# Direction-D Interactive Destructible Ancient Monolith Pillars (Ref #4 Bleak Faith dark weathered stone!)
+	# Standing pillars shatter with real falling physics when Boss charges or Heavy/Tech skills hit them!
+	var ruin_cap_mesh := build_slab_mesh(1.55,0.68,1.45)
+	for p_i in PILLAR_COUNT:
+		var root := joint(self,Vector3.ZERO)
+		var base_mat := StandardMaterial3D.new()
+		base_mat.albedo_color = Color("161c29")
+		base_mat.roughness = 0.86
+		base_mat.metallic = 0.14
+		var shaft_mat := StandardMaterial3D.new()
+		shaft_mat.albedo_color = Color("1d2638")
+		shaft_mat.roughness = 0.82
+		shaft_mat.metallic = 0.16
+		shaft_mat.emission_enabled = true
+		shaft_mat.emission = Color("ff7a22")
+		shaft_mat.emission_energy_multiplier = 0.0
+		var crack_mat := StandardMaterial3D.new()
+		crack_mat.albedo_color = Color("ffb84d")
+		crack_mat.emission_enabled = true
+		crack_mat.emission = Color("ff6c1e")
+		crack_mat.emission_energy_multiplier = 1.45
+
+		# Permanent weathered octagonal stone pedestal with bronze band
+		var base := joint(root,Vector3.ZERO)
+		column(base,Vector3(0,0.42,0),1.05,1.26,0.84,"141a26",8)
+		hoop(base,Vector3(0,0.80,0),1.08,0.055,"8b633c")
+
+		# Falling upper monolithic column shaft with architectural collars & jagged broken temple crown!
+		var pivot := joint(root,Vector3(0,0.85,0))
+		var shaft := MeshInstance3D.new()
+		var sm := CylinderMesh.new()
+		sm.top_radius = 0.68
+		sm.bottom_radius = 0.86
+		sm.height = 4.55
+		sm.radial_segments = 8
+		shaft.mesh = sm
+		shaft.position = Vector3(0,2.28,0)
+		shaft.material_override = shaft_mat
+		shaft.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		pivot.add_child(shaft)
+		# Carved stone collars along the weathered shaft (prevents plain smooth tube look!)
+		for cy in [1.45,3.15]:
+			var collar := MeshInstance3D.new()
+			var clm := CylinderMesh.new()
+			clm.top_radius = 0.86
+			clm.bottom_radius = 0.90
+			clm.height = 0.22
+			clm.radial_segments = 8
+			collar.mesh = clm
+			collar.position = Vector3(0,cy,0)
+			collar.material_override = base_mat
+			pivot.add_child(collar)
+		# Broken jagged ancient capital slab tilted organically on top
+		var cap := MeshInstance3D.new()
+		cap.mesh = ruin_cap_mesh
+		cap.position = Vector3(0,4.55,0)
+		cap.rotation = Vector3(0.14 * sin(float(p_i) * 2.3),float(p_i) * 1.1,0.18 * cos(float(p_i) * 1.9))
+		cap.material_override = base_mat
+		pivot.add_child(cap)
+		var crack_ring := MeshInstance3D.new()
+		var crm := TorusMesh.new()
+		crm.inner_radius = 0.78
+		crm.outer_radius = 0.94
+		crack_ring.mesh = crm
+		crack_ring.position = Vector3(0,0.22,0)
+		crack_ring.material_override = crack_mat
+		crack_ring.visible = false
+		pivot.add_child(crack_ring)
+
+		root.hide()
+		pillars.append({
+			"root":root,"pivot":pivot,"shaft":shaft,"crack":crack_ring,"mat":shaft_mat,"base_mat":base_mat,"crack_mat":crack_mat,
+			"pos":Vector3.ZERO,"hp":2,"state":"off","fall_ang":0.0,"fall_vel":0.0,
+			"fall_yaw":0.0,"bounced":false,"shake_t":0.0
+		})
+
+func setup_pillars(arena_r:float,enable:bool,map_theme:=0):
+	pillars_active = enable and not reduced and arena_r > 13.0
+	# Push destructible columns gracefully to 0.70 R so center combat & North Gate landmarks stay 100% clear!
+	var ring_r := clampf(arena_r * 0.70,10.8,20.4)
+	# Biome-native architectural materials so pillars blend organically into all 7 distinct worlds!
+	var palette := [
+		[Color("2d3852"),Color("1c253a"),Color("ffb448")], # 0: Eclipse Observatory Marble & Amber Gold
+		[Color("7a1824"),Color("241c28"),Color("ff6a8e")], # 1: Sakura Shrine Vermilion & Rose Gold
+		[Color("486492"),Color("1c2c4e"),Color("5cf0ff")], # 2: Astral Mirror Sapphire Marble & Cyan
+		[Color("1c1926"),Color("110f18"),Color("ff3b88")], # 3: DMC5 Obsidian Crater & Magenta
+		[Color("6a5e54"),Color("4a241c"),Color("ffbe54")], # 4: Maple Courtyard Warm Stone & Red Timber
+		[Color("2d3d4e"),Color("182430"),Color("2ef4ff")], # 5: Split Planet Weathered Megalith & Teal
+		[Color("8496b2"),Color("242c3e"),Color("66e4ff")]  # 6: Wukong Snow Summit Frost-Capped Slate
+	]
+	var pal:Array = palette[clampi(map_theme,0,palette.size() - 1)]
+	for i in pillars.size():
+		var p:Dictionary = pillars[i]
+		var root:Node3D = p.root
+		var pivot:Node3D = p.pivot
+		var crack:Node3D = p.crack
+		var mat:StandardMaterial3D = p.mat
+		var bmat:StandardMaterial3D = p.base_mat
+		var cmat:StandardMaterial3D = p.crack_mat
+		if not pillars_active:
+			p.state = "off"
+			p.hp = 0
+			root.hide()
+			continue
+		# Angles at 24, 62, 118, 156, 210, 330 deg -> completely clears North (270/-90) Boss Gate & South (90) Camera!
+		var ang_list := [24.0,62.0,118.0,156.0,204.0,336.0]
+		var ang := deg_to_rad(float(ang_list[i % ang_list.size()]))
+		var pos := Vector3(cos(ang) * ring_r,0.0,sin(ang) * ring_r)
+		p.pos = pos
+		p.hp = 2
+		p.state = "intact"
+		p.fall_ang = 0.0
+		p.fall_vel = 0.0
+		p.fall_yaw = 0.0
+		p.bounced = false
+		p.shake_t = 0.0
+		root.position = pos
+		root.rotation = Vector3(0.0,ang,0.0)
+		pivot.rotation = Vector3.ZERO
+		pivot.position = Vector3(0,0.85,0)
+		pivot.scale = Vector3.ONE
+		pivot.show()
+		crack.visible = false
+		mat.albedo_color = pal[0]
+		bmat.albedo_color = pal[1]
+		cmat.albedo_color = pal[2]
+		cmat.emission = pal[2]
+		mat.emission = pal[2]
+		mat.emission_energy_multiplier = 0.06
+		root.show()
+
+func intact_pillar_count() -> int:
+	var c := 0
+	for p in pillars:
+		if String(p.state) in ["intact","cracked"]:
+			c += 1
+	return c
+
+func hit_pillar_near(pos:Vector3,reach:float,impact_dir:Vector3,is_boss_charge:=false) -> Dictionary:
+	if not pillars_active or reduced:
+		return {"hit":false,"broken":false,"pos":Vector3.ZERO}
+	var flat := Vector3(pos.x,0.0,pos.z)
+	for p in pillars:
+		if String(p.state) not in ["intact","cracked"]: continue
+		var p_pos:Vector3 = p.pos
+		if flat.distance_to(p_pos) <= reach:
+			var dmg := 2 if is_boss_charge else 1
+			p.hp = maxi(0,int(p.hp) - dmg)
+			p.shake_t = 0.22
+			var fdir := Vector3(impact_dir.x,0.0,impact_dir.z)
+			if fdir.length_squared() < 0.01:
+				fdir = (p_pos - flat)
+				fdir.y = 0.0
+			fdir = fdir.normalized() if fdir.length_squared() > 0.001 else Vector3.FORWARD
+			if int(p.hp) <= 0:
+				p.state = "falling"
+				p.fall_ang = 0.04
+				p.fall_vel = 1.65
+				p.fall_yaw = atan2(fdir.x,fdir.z) - float((p.root as Node3D).rotation.y)
+				p.bounced = false
+				(p.crack as Node3D).visible = true
+				(p.mat as StandardMaterial3D).emission = Color("ff661c")
+				(p.mat as StandardMaterial3D).emission_energy_multiplier = 0.95
+				spawn_debris(p_pos + Vector3.UP * 1.4,18,1.35)
+				add_crater(p_pos,2.5,"earth",35.0)
+				return {"hit":true,"broken":true,"pos":p_pos}
+			else:
+				p.state = "cracked"
+				(p.crack as Node3D).visible = true
+				(p.mat as StandardMaterial3D).emission = Color("ffaa33")
+				(p.mat as StandardMaterial3D).emission_energy_multiplier = 0.55
+				spawn_debris(p_pos + Vector3.UP * 1.2,8,0.92)
+				return {"hit":true,"broken":false,"pos":p_pos}
+	return {"hit":false,"broken":false,"pos":Vector3.ZERO}
+
+func clear():
+	cursor = 0
+	for s in slots:
+		s.active = false
+		s.age = 0.0
+		s.root.hide()
+	for d_i in debris:
+		d_i.age = -1.0
+		d_i.node.hide()
+
+func spawn_debris(pos:Vector3,count:=12,power:=1.0):
+	if reduced: return
+	for k in mini(count,DEBRIS_COUNT):
+		var slot:Dictionary = debris[debris_cursor]
+		debris_cursor = (debris_cursor+1)%DEBRIS_COUNT
+		var ang := TAU*float(k)/float(maxi(1,count))+randf_range(-0.25,0.25)
+		var spd := randf_range(3.6,8.8)*power
+		slot.age = 0.0
+		slot.max = randf_range(0.85,1.35)
+		slot.sc = randf_range(0.65,1.55)*minf(1.35,power)
+		slot.vel = Vector3(cos(ang)*spd,randf_range(5.8,12.2)*power,sin(ang)*spd)
+		slot.spin = Vector3(randf_range(-10,10),randf_range(-10,10),randf_range(-10,10))
+		var n:MeshInstance3D = slot.node
+		n.position = Vector3(pos.x,0.18,pos.z)+Vector3(cos(ang)*0.6,0,sin(ang)*0.6)
+		n.scale = Vector3.ONE*float(slot.sc)
+		n.show()
+
+func add_crater(pos:Vector3,rad:float,elem:="fire",arena_r:=24.0):
+	if reduced: return
+	var flat := Vector3(pos.x,0.0,pos.z)
+	var max_p := maxf(2.0,arena_r-maxf(1.8,rad*0.75))
+	if flat.length()>max_p:
+		flat = flat.normalized()*max_p
+	var s:Dictionary = slots[cursor]
+	cursor = (cursor+1)%POOL_SIZE
+	s.active = true
+	s.age = 0.0
+	s.rad = clampf(rad,1.45,4.2)
+	var root:Node3D = s.root
+	root.position = flat
+	root.rotation.y = randf()*TAU
+	root.scale = Vector3(s.rad,1.0,s.rad)
+	var rim:Node3D = s.rim
+	rim.position.y = -0.35
+	rim.scale = Vector3(1.0,0.2,1.0)
+
+	var col := Color("ff5c18")
+	var stone_c := Color("202536")
+	match elem:
+		"fire","earth":
+			col = Color("ff6218"); stone_c = Color("241e28")
+		"ice","water":
+			col = Color("4ef0ff"); stone_c = Color("1f324a")
+		"void","lightning":
+			col = Color("c454ff"); stone_c = Color("1b1630")
+		"light","solar":
+			col = Color("ffd452"); stone_c = Color("282636")
+		"wind","nature":
+			col = Color("4cf7a8"); stone_c = Color("1e2c2b")
+
+	s.mat.set_shader_parameter("glow_col",Vector3(col.r,col.g,col.b))
+	s.mat.set_shader_parameter("heat",1.0)
+	s.mat.set_shader_parameter("seed_v",float(cursor)*2.73+flat.x*0.37)
+	s.stone.albedo_color = stone_c
+	s.stone.emission = col
+	s.stone.emission_energy_multiplier = 0.42
+	root.show()
+	spawn_debris(flat,10,clampf(rad/2.5,0.8,1.35))
+
+func advance(dt:float):
+	for s in slots:
+		if not s.active: continue
+		if reduced:
+			s.active = false
+			s.root.hide()
+			continue
+		s.age = float(s.age)+dt
+		# Explosive 0.16s upheaval pop when created, then stays permanently broken on the arena floor!
+		var pop := smoothstep(0.0,0.16,float(s.age))
+		var rim:Node3D = s.rim
+		rim.position.y = lerpf(-0.35,0.0,pop)
+		var height_s := clampf(float(s.rad)*0.44,0.85,1.55)
+		rim.scale = Vector3(1.0,lerpf(0.25,height_s,pop),1.0)
+		# Crater heat cools slowly over 18s from blazing magma to glowing scarred fissures
+		var heat := clampf(1.0-float(s.age)/18.0,0.26,1.0)
+		s.mat.set_shader_parameter("heat",heat)
+		s.stone.emission_energy_multiplier = 0.08+0.34*heat
+	for d_i in debris:
+		if float(d_i.age)<0.0: continue
+		d_i.age = float(d_i.age)+dt
+		if float(d_i.age)>=float(d_i.max) or reduced:
+			d_i.age = -1.0
+			d_i.node.hide()
+			continue
+		var v:Vector3 = d_i.vel
+		v.y -= 24.0*dt
+		var n:MeshInstance3D = d_i.node
+		n.position += v*dt
+		if n.position.y<0.12 and v.y<0.0:
+			n.position.y = 0.12
+			v.y = -v.y*0.36
+			v.x *= 0.72
+			v.z *= 0.72
+		d_i.vel = v
+		n.rotation += Vector3(d_i.spin)*dt
+		var fade := 1.0-smoothstep(0.68,1.0,float(d_i.age)/float(d_i.max))
+		n.scale = Vector3.ONE*(float(d_i.sc)*maxf(0.05,fade))
+	for p in pillars:
+		var st := String(p.state)
+		if st == "off": continue
+		var pivot:Node3D = p.pivot
+		if float(p.shake_t) > 0.0 and st in ["intact","cracked"]:
+			p.shake_t = maxf(0.0,float(p.shake_t) - dt)
+			var sk := float(p.shake_t) * 0.25
+			pivot.position = Vector3(sin(sk * 180.0) * sk,0.85,cos(sk * 150.0) * sk)
+		elif st in ["intact","cracked"]:
+			pivot.position = Vector3(0.0,0.85,0.0)
+		elif st == "falling":
+			p.fall_vel = float(p.fall_vel) + 9.2 * dt
+			p.fall_ang = float(p.fall_ang) + float(p.fall_vel) * dt
+			if float(p.fall_ang) >= 1.48:
+				p.fall_ang = 1.48
+				if not bool(p.bounced):
+					p.bounced = true
+					p.fall_vel = -float(p.fall_vel) * 0.22
+					spawn_debris(Vector3(p.pos) + Vector3(sin(float(p.fall_yaw) + float((p.root as Node3D).rotation.y)),0.0,cos(float(p.fall_yaw) + float((p.root as Node3D).rotation.y))) * 2.6,12,1.1)
+				else:
+					p.state = "broken"
+					p.fall_vel = 0.0
+			pivot.rotation = Vector3(float(p.fall_ang),float(p.fall_yaw),0.0)
+			pivot.position = Vector3(0.0,lerpf(0.85,0.62,clampf(float(p.fall_ang) / 1.48,0.0,1.0)),0.0)
+			(p.mat as StandardMaterial3D).emission_energy_multiplier = maxf(0.08,float((p.mat as StandardMaterial3D).emission_energy_multiplier) - dt * 0.8)

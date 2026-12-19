@@ -2,6 +2,10 @@
 
 ## Hình ảnh chủ đạo
 
+Từ M06.2, Lâm chọn hướng **anime fantasy 3D** cho nhân vật. Ưu tiên dáng Warden thanh thoát khi chạy, lướt và nhảy. Ở góc nhìn sau lưng, tóc, tà áo và lưỡi kiếm phải tách được khỏi nhau. Kỵ Sĩ giữ uy lực nhờ tỷ lệ, tư thế và hướng mũi kiếm. Kiểm cả lúc bỏ màu và tắt vệt sáng. [E+ · Tinh Vũ](../art_source/M06_2.md) đã được [tích hợp](../art_source/M06_3.md) theo yêu cầu tăng chiều cao. Kích thước bind trong Blender giữ hệ trục của rig gốc. Dùng tư thế trong game để duyệt tỷ lệ cuối.
+
+Lâm muốn nâng chất lượng hình ảnh ngay trong MVP. [Bản dựng thử sau M05](../art_source/MVP_ART.md) chọn fantasy cách điệu, ánh sáng ngược từ nhật thực và lớp kim loại có độ nhám riêng. Dùng lá đồng làm khung phía ngoài võ đài. Tách màu của ba sàn bằng men chàm, đá núi lửa và băng nứt. Khi so với video tham khảo, xem chuyển động trong trận ở tốc độ thật trước khi xét ảnh cận cảnh. Cần Lâm đánh giá độ đẹp và người chơi đánh giá cảm giác chiến đấu.
+
 Vòm thiên văn đổ nát trên biển mây. Đồng bị oxy hóa, sứ chàm, ánh hổ phách. Vòng tròn là thời gian bị giam, nét cắt chéo là thời điểm thoát ra. Nhân vật có áo choàng năm tà ngắn, lưng mang dấu thoi. Boss cao xấp xỉ 1,58 lần, có vành gai và cánh kim loại ở pha II. Giữ hình tam giác mở quanh tay cầm kiếm để nhìn chéo từ sau vẫn đọc được quỹ đạo. Không thêm cánh cho người chơi trong trận đầu.
 
 | Vai trò | Màu xuất phát | Hình dạng, giá trị sáng |
@@ -30,6 +34,8 @@ Vòm thiên văn đổ nát trên biển mây. Đồng bị oxy hóa, sứ chàm
 Người chơi cần idle, start, stop, chạy 8 hướng hoặc blend tương đương, pivot, cất nhảy, đỉnh, rơi, đáp, 4 lướt, guard, phản hụt/trúng, counter, J1–3, K, không J1–2, bổ, E ba biến thể, Q, hurt, defeat. Boss cần idle, bước, xoay, 6 chiêu có đầu–thân–hồi phân biệt, break, shift, recover, defeat. Ưu tiên một cặp trảm / phản đạt chuẩn hoàn chỉnh để làm mẫu, đo thời gian thực rồi mới chia phần còn lại.
 
 [A03](../art_source/A03.md) dùng sứ chàm và đồng ở ba vành mặt đài. Trụ và đảo xa dùng màu đỉnh theo cụm. Khe hổ phách tách riêng để giữ hình khi tắt glow. Khi chỉnh độ bóng hoặc nét khảm, so Trảm nguyệt và Vỡ vành nhật trên ảnh màu và xám ở tám hướng.
+
+[M06.5](../art_source/M06_5.md) dùng lớp men nhám hơn trên Đài Tàn Nhật. Khi Vỡ vành nhật chạm đất, giữ mép đá tối và ánh đồng ở mặt vát để phân biệt vết nứt với vòng báo. F1 và Low bỏ mảnh đá bay và ẩn bụi ngay cả khi đổi preset trong lúc tạm dừng.
 
 ## Vật liệu đích
 

@@ -28,10 +28,11 @@ class Trace extends Node:
 		last_action = ""
 		last_contact = "—"
 		print("P01 match=",match_id," training=",d.training," assist=",d.assist," seed=",d.patterns.rng.seed)
+		if d.drill!="": print("P01 drill=",d.drill," match=",match_id," encounter=",d.encounter.id)
 
 	func _input(event):
 		var arena = get_parent()
-		if arena.menu.visible: return
+		if arena.menu.visible or arena.practice.visible: return
 		var device := ""
 		if event is InputEventKey and event.pressed and not event.echo: device = "keyboard"
 		elif event is InputEventMouseButton and event.pressed: device = "mouse"

@@ -14,9 +14,11 @@ Input and pause,game/input/ + game/arena.gd + game/ui/control_menu.gd + game/ui/
 Combat results,game/core/duel.gd + game/ui/hud.gd + tools/playtest.gd,T01 T03 T05 T07 T09,P,Q01 trên c9b7995ba8f2 kiểm giữ mạng và đòn cùng tick. P03a trên 40d962bf3670 đạt 172/172 gồm stress 60000 tick. Trận script thắng sau 4574 tick với 18 lần phản và 24 lần trả ấn
 Floor warnings and training,game/art/omens.gd + game/art/rail.gdshader + game/ui/hud.gd + game/arena.gd,T02 T04 T05,P,P03a trên 40d962bf3670 đạt 9780 mẫu sáng trên biên ở ba cấu hình và 33 ca chuyển trạng thái gồm phản kích rồi trả ấn theo HUD. Chờ T01–T06 trực tiếp
 Combat VFX and sound,game/art/ + game/sound/ + game/ui/hud.gd,T09 T10,S,A01 so 144 cặp ảnh vạch báo. Bản 6eb351713f83 kiểm HUD trả ấn khi boss báo đòn và so 12 cặp ảnh vùng đáy. A01c có clip dựng 734 frame. Chưa kiểm âm thanh trực tiếp và timing T10
-Offline local progression,game/core/profile.gd,T08 T14,M,Q01 kiểm kỷ lục và backup khi lỗi ghi hoặc file hỏng. Chưa đổi ngôn ngữ Windows hoặc kiểm T14
+Offline local progression,game/core/profile.gd + tests/fixtures/ + tests/suite.gd,T08 T14,M,Codex (GPT-6) tự kiểm M04 ở art_source/M04.md. Mở ba trận và lưu hai bộ. Thử chuyển v1 và đọc backup khi file chính hỏng. Chặn ghi phiên bản mới hơn. Còn đổi ngôn ngữ Windows.
 PC performance,tests/bench.gd,T11,S,Smoke only
 Windows x64,export_presets.cfg,T12,S,Not exported
 Player appeal,planning/PLAYTEST.csv,T13,S,Not run
-Three bosses two weapons and twelve skills,game/core/weapon_spec.gd + game/core/skill_spec.gd + tests/skill_matrix.gd,T14,M,Tự kiểm 24 cặp và 12 trận nền ở art_source/M03.md. Mở khóa và migration thuộc M04.
+Three bosses two weapons and twelve skills,game/core/weapon_spec.gd + game/core/skill_spec.gd + tests/skill_matrix.gd,T14,M,Tự kiểm 24 cặp và 12 trận nền ở art_source/M03.md. Mở khóa và migration đã tự kiểm ở art_source/M04.md.
+Practice and rematch,game/ui/practice_menu.gd + game/arena.gd + game/core/duel.gd + game/core/skill_spec.gd + game/ui/hud.gd + tools/playtest.gd,T07 T14,M,Codex (GPT-6) tự kiểm 12 chiêu ở hai độ khó và 30 lần đấu lại. Xem art_source/M05.md. Chờ tay cầm thật.
+MVP quality against reference video,planning/ROADMAP.md + planning/MVP_COMPARISON.md,T01–T15,M,Codex (GPT-6) cập nhật M06.1–M06.9 cho sáu ảnh và video. Mốc 8500c8b933ca ở art_source/M06_1.md. T15 NOT RUN. Tốc độ video chưa xác minh. Chưa có phiếu người chơi.
 Zero recurring costs and license,planning/ASSET_REGISTER.csv,Release checklist,S,No external asset pack in source
