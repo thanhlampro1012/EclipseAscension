@@ -77,6 +77,42 @@ const NAMES := [
 	"Thiên Tuyến Đoạn Không",
 	"Đại Địa Phá Toái"
 ]
+# Wave-8B: Tactical Role tags (33 entries, index 0 = empty) for LoL-style Deck Picker readability!
+const ROLES := [
+	"",
+	"TẦM XA",      # 1 MOON
+	"ÁP SÁT",      # 2 BLINK
+	"PHÁ THẾ",     # 3 STAR
+	"HỒI/KHIÊN",   # 4 AEGIS
+	"LIÊN HOÀN",   # 5 FLURRY
+	"KHÔNG CHIẾN", # 6 UPPER
+	"KẾT LIỄU",    # 7 PIERCE
+	"NẠP Q",       # 8 SLIP
+	"TẦM XA",      # 9 RAIN
+	"PHÁ THẾ",     # 10 METEOR
+	"KHỐNG CHẾ",   # 11 CHRONO
+	"TẦM XA",      # 12 DRAGON
+	"KHỐNG CHẾ",   # 13 FROST_NOVA
+	"KHỐNG CHẾ",   # 14 THUNDER_CAGE
+	"BÙNG NỔ",     # 15 FIRE_TORNADO
+	"HỒI/NẠP Q",   # 16 CONSTELLATION
+	"KHÔNG CHIẾN", # 17 SKY_SOAR
+	"KẾT LIỄU",    # 18 DIM_SLASH (blink behind + shatter!)
+	"KHỐNG CHẾ",   # 19 SINGULARITY
+	"TẦM XA",      # 20 GATE_LANCES
+	"HỒI/GOM",     # 21 WATER_VORTEX (pull boss inward + heal!)
+	"BÙNG NỔ",     # 22 SOLAR_NOVA
+	"PHÁ THẾ",     # 23 HEAVEN_SMITE
+	"LIÊN HOÀN",   # 24 PHANTOM_BLOSSOM
+	"PHÁ THẾ",     # 25 EARTH_QUAKE
+	"LIÊN HOÀN",   # 26 WIND_TEMPEST
+	"HỒI/KHIÊN",   # 27 NATURE_BLOOM
+	"BÙNG NỔ",     # 28 DUAL_ECLIPSE
+	"ÁP SÁT",      # 29 GATLING_RUSH
+	"PHÁ ĐÒN",     # 30 HAKI_CONQUEROR (knockback + delay wind!)
+	"TẠO KHOẢNG",  # 31 STRING_TEMPEST (backstep evade + mid-range web!)
+	"KẾT LIỄU"     # 32 KING_SLAM
+]
 const TAGS := [
 	"",
 	"Sóng kiếm tầm xa",
@@ -577,7 +613,18 @@ func try_cast(d,slot_idx:int,_axis:Vector3) -> bool:
 			rain_max = 24
 			rain_ticks = 24
 		DIM_SLASH:
-			d.invul = maxi(d.invul,14)
+			# Wave-8B: Blink cleanly behind Boss (Vergil / Acheron sheath-cut setup!)
+			d.invul = maxi(d.invul,16)
+			ghost_from = d.hero
+			var d_dir:Vector3 = d.toward()
+			var d_dst:Vector3 = d.boss + d_dir * 2.10
+			if d_dst.length() > d.radius - 0.85 or (d.furnace and d.furnace.burning > 0 and d.furnace.hot(d_dst,d.HERO_RADIUS)):
+				d_dst = d.boss - d_dir * 1.95
+			d.hero = Vector3(d_dst.x,0.0,d_dst.z)
+			d.vy = 0.0
+			d.facing = d.toward()
+			ghost_to = d.hero
+			ghost_ticks = 18
 			dim_pos = d.boss
 			dim_max = 36
 			dim_ticks = 36
@@ -647,7 +694,17 @@ func try_cast(d,slot_idx:int,_axis:Vector3) -> bool:
 			haki_max = 48
 			haki_ticks = 48
 		STRING_TEMPEST:
+			# Wave-8B: Tactical backstep creating mid-range tether web spacing (distinct from close-range Gatling!)
 			d.invul = maxi(d.invul,14)
+			ghost_from = d.hero
+			var s_back:Vector3 = d.ground(d.hero) - d.toward() * 2.4
+			if s_back.length() > d.radius - 0.9:
+				s_back = s_back.normalized() * (d.radius - 0.9)
+			if not (d.furnace and d.furnace.burning > 0 and d.furnace.hot(s_back,d.HERO_RADIUS)):
+				d.hero = Vector3(s_back.x,0.0,s_back.z)
+			d.facing = d.toward()
+			ghost_to = d.hero
+			ghost_ticks = 16
 			strings_pos = d.boss
 			strings_max = 40
 			strings_ticks = 40
@@ -833,6 +890,12 @@ func advance(d):
 				if d.state=="wind":
 					d.left += 21
 					d.duration += 21
+				# Wave-8B: Hydro-Vortex pulls distant Boss inward by 1.6m for tighter follow-up combos!
+				var w_gap:float = d.ground(d.hero).distance_to(d.boss)
+				if w_gap > 2.4:
+					var pull_dir:Vector3 = (d.ground(d.hero) - d.boss).normalized()
+					var pulled:Vector3 = d.boss + pull_dir * minf(1.6,w_gap - 2.0)
+					d.boss = pulled.limit_length(maxf(4.0,d.radius - 1.15))
 				d.energy = mini(100,d.energy+9)
 				d.effect("tech_water",water_pos,NAMES[WATER_VORTEX],d.facing)
 				d.damage_boss(spec[3],spec[4])
@@ -906,8 +969,15 @@ func advance(d):
 			haki_pos = d.hero.lerp(d.boss,0.45)
 			if d.age==hit_tick:
 				if d.state=="wind":
-					d.left += 30
-					d.duration += 30
+					d.left += 34
+					d.duration += 34
+				# Wave-8B: Conqueror's Haki shockwave blasts Boss backward 3.0m!
+				var kb_dir:Vector3 = (d.boss - d.ground(d.hero))
+				kb_dir.y = 0.0
+				if kb_dir.length_squared() < 0.01: kb_dir = d.facing
+				else: kb_dir = kb_dir.normalized()
+				var pushed:Vector3 = d.boss + kb_dir * 3.0
+				d.boss = pushed.limit_length(maxf(4.0,d.radius - 1.2))
 				d.energy = mini(100,d.energy+14)
 				d.effect("tech_haki",haki_pos,NAMES[HAKI_CONQUEROR],d.facing)
 				d.effect("haki_clash",haki_pos,"BÁ VƯƠNG CHẤN THIÊN!",d.facing)

@@ -576,7 +576,9 @@ func _complete_photo_capture() -> String:
 		photo_notice_t = 2.2
 		hud.queue_redraw()
 		return ""
-	var base_dir := OS.get_executable_path().get_base_dir() if OS.has_feature("standalone") else ProjectSettings.globalize_path("res://").simplify_path()
+	var is_exported := OS.has_feature("template") or OS.has_feature("standalone") or not OS.has_feature("editor")
+	var proj_root := ProjectSettings.globalize_path("res://").simplify_path()
+	var base_dir := OS.get_executable_path().get_base_dir() if (is_exported or proj_root == "" or proj_root.begins_with("res:")) else proj_root
 	var shot_dir := base_dir.path_join("screenshots")
 	DirAccess.make_dir_recursive_absolute(shot_dir)
 	var dt_s := Time.get_datetime_string_from_system(false,false).replace(":","-").replace("T","_")
@@ -856,14 +858,17 @@ func _begin_ending_cinematic():
 	if duel.outcome == "won" and live_wide_default:
 		finish_duration = 2.15
 		finish_delay = finish_duration
-		var el_c:Color = squad.element_color(squad.active_element())
-		fx.spectacle.trigger_victory_shatter(duel.boss,duel.ground(duel.hero),el_c)
-		hud.trigger_impact_frame(0.088)
-		post_fx.pulse_chromatic(0.95,hud.GOLD,0.44)
-		post_fx.pulse_speedlines(0.88,hud.GOLD)
-		cam.shake = maxf(cam.shake,0.16)
-		sound.play("finisher_impact")
-		sound.duck_bgm(-9.5,1.85)
+		if not fx.reduced:
+			var el_c:Color = squad.element_color(squad.active_element())
+			fx.spectacle.trigger_victory_shatter(duel.boss,duel.ground(duel.hero),el_c)
+			hud.trigger_impact_frame(0.065)
+			if not cam.calm and not cam.reduced:
+				post_fx.pulse_chromatic(0.85,hud.GOLD,0.34)
+				post_fx.pulse_speedlines(0.86,hud.GOLD)
+				cam.shake = maxf(cam.shake,0.16)
+			sound.play("finisher_cut")
+			sound.play("finisher_impact")
+			sound.duck_bgm(-9.0,1.15)
 		hud.push_floater(duel.boss + Vector3.UP * 1.15,"TRẢM DIỆT · %s!" % duel.encounter.title.to_upper(),hud.GOLD,true)
 	else:
 		finish_duration = END_SECONDS
@@ -1539,11 +1544,13 @@ func drive():
 			hud.trigger_impact_frame(0.072 if e.id in ["totality","tech_kingslam"] else 0.058)
 		if live_wide_default and not cam.calm and not cam.reduced:
 			if e.id == "parry":
+				var p_mid:Vector3 = duel.ground(duel.hero).lerp(duel.boss,0.5) + Vector3.UP * 1.2
 				parry_cam_t = parry_cam_max
+				cam.trigger_parry_snap(p_mid,1.0 if (duel.ticks % 2 == 0) else -1.0)
 				sound.duck_bgm(-5.5,0.45)
-				post_fx.pulse_chromatic(0.78,hud.GOLD,0.32)
-				post_fx.pulse_speedlines(0.84,Color("ff9e38"))
-				fx.spectacle.on_event({"id":"sword_clash","pos":duel.ground(duel.hero).lerp(duel.boss,0.5) + Vector3.UP * 1.2,"dir":duel.toward()},duel)
+				post_fx.pulse_chromatic(0.72,hud.GOLD,0.28)
+				post_fx.pulse_speedlines(0.82,Color("ff9e38"))
+				fx.spectacle.on_event({"id":"parry_spark","pos":p_mid,"dir":duel.toward()},duel)
 			elif e.id == "totality":
 				ult_cam_t = ult_cam_max
 				ult_director.start_ult(duel.hero_id,ult_cam_max)

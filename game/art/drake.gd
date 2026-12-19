@@ -139,7 +139,10 @@ func _ensure_custom_dragon(b_id:String) -> bool:
 				var mn := String(mat.resource_name).to_lower()
 				if "glow" in mn or "lava" in mn or "web" in mn or "plasma" in mn:
 					sm.emission_enabled = true
-					sm.set_meta("base_en",maxf(1.5,sm.emission_energy_multiplier))
+					# Wave-8E: Keep emissive veins subtle so sculpted dragon scales stay crisp!
+					var base_e := clampf(sm.emission_energy_multiplier,0.65,1.25)
+					sm.emission_energy_multiplier = base_e
+					sm.set_meta("base_en",base_e)
 					glow_mats.append(sm)
 				else:
 					sm.next_pass = custom_outline
@@ -324,20 +327,22 @@ func pose(d,time:float,victory:=0.0):
 		if kirin_antlers: kirin_antlers.visible = (b_id == "kirin")
 		if kirin_mane: kirin_mane.visible = (b_id == "kirin")
 	if using_c:
-		var rn:Node3D = custom_rig.root
-		rn.position = Vector3(0.0,0.08 * sin(time * 2.4) + (0.65 if d.state == "wind" and d.move == "landing" else 0.0),0.0)
 		var enrage_w := 1.0 if d.phase == 2 else 0.0
 		var fl_w := (float(d.boss_flash) / 5.0) if (d.boss_flash > 0 and d.outcome == "") else 0.0
+		var is_down:bool = (d.state in ["break","stun"]) or d.outcome == "won"
+		var rn:Node3D = custom_rig.root
+		rn.position = Vector3(0.0,0.08 * sin(time * 2.4) + (0.65 if d.state == "wind" and d.move == "landing" else (-0.28 if is_down else 0.0)) - 0.14 * fl_w,0.28 * fl_w)
+		rn.rotation = Vector3(-0.22 * fl_w + (-0.26 if is_down else 0.0),0.0,0.08 * fl_w)
 		for gm in custom_rig.glow_mats:
 			var m := gm as StandardMaterial3D
-			m.emission_energy_multiplier = float(m.get_meta("base_en",2.5)) * (1.0 + 0.85 * enrage_w + 1.5 * fl_w)
-		var flap := sin(time * (4.6 if d.phase == 2 else 3.2))
-		_set_cr_bone("wing_l_0",Vector3(0.14 * flap,-0.16,-(0.45 * flap + 0.12)))
+			m.emission_energy_multiplier = clampf(float(m.get_meta("base_en",1.0)) * (1.0 + 0.35 * enrage_w + 0.85 * fl_w),0.55,1.85)
+		var flap := sin(time * (4.6 if d.phase == 2 else (1.4 if is_down else 3.2)))
+		_set_cr_bone("wing_l_0",Vector3(0.14 * flap,-0.16,-(0.45 * flap + (0.48 if is_down else 0.12))))
 		_set_cr_bone("wing_l_1",Vector3(0.08 * flap,0.0,-0.32 * flap))
-		_set_cr_bone("wing_r_0",Vector3(0.14 * flap,0.16,(0.45 * flap + 0.12)))
+		_set_cr_bone("wing_r_0",Vector3(0.14 * flap,0.16,(0.45 * flap + (0.48 if is_down else 0.12))))
 		_set_cr_bone("wing_r_1",Vector3(0.08 * flap,0.0,0.32 * flap))
-		_set_cr_bone("neck_0",Vector3(0.10 * sin(time * 2.6),0.08 * cos(time * 1.9),0.0))
-		_set_cr_bone("neck_1",Vector3(-0.08 * sin(time * 2.6),0.08 * sin(time * 1.9),0.0))
-		_set_cr_bone("jaw",Vector3(-0.52 if (d.state == "wind" or plume.visible) else -0.10,0.0,0.0))
+		_set_cr_bone("neck_0",Vector3(0.10 * sin(time * 2.6) - 0.24 * fl_w + (0.28 if is_down else 0.0),0.08 * cos(time * 1.9),0.0))
+		_set_cr_bone("neck_1",Vector3(-0.08 * sin(time * 2.6) - 0.20 * fl_w,0.08 * sin(time * 1.9),0.0))
+		_set_cr_bone("jaw",Vector3(-0.52 if (d.state == "wind" or plume.visible or fl_w > 0.2) else -0.10,0.0,0.0))
 		for ti in 3:
 			_set_cr_bone("tail_" + str(ti),Vector3(0.06 * sin(time * 3.0 - float(ti) * 0.6),0.22 * sin(time * 2.4 - float(ti) * 0.6),0.0))

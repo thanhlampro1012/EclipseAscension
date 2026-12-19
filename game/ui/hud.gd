@@ -540,7 +540,8 @@ func boss_panel(d):
 		glass_plate(BOSS_CUE,color,6.0,0.74)
 		var burning:bool = d.furnace!=null and d.furnace.burning>0
 		var burn_lbl := "Bão tuyết lôi" if d.encounter.map_theme==6 else ("Trường lôi" if d.encounter.map_theme==3 else "Dung nham")
-		var m_title:String = burn_lbl if burning else d.moves[d.move].title
+		var mv_obj = d.moves.get(d.move,null)
+		var m_title:String = burn_lbl if burning else (String(mv_obj.title) if mv_obj != null else "CÔNG KÍCH")
 		var m_sz:int = 13
 		while m_sz>10 and font.get_string_size(m_title,HORIZONTAL_ALIGNMENT_LEFT,-1,m_sz).x>142.0:
 			m_sz -= 1

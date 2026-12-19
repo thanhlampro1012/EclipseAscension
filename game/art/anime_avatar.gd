@@ -81,7 +81,15 @@ const ANIM_STATE_KEYWORDS := {
 	"skill_dragon":["skill_dragon"],
 	"skill":["skill","spell_simple_shoot","cast","magic","spell","tech","special"],
 	"ultimate":["ultimate","ult","burst","totality"],
-	"victory":["victory","dance_loop","win","celebrate","emote"]
+	"victory":["victory","dance_loop","win","celebrate","emote"],
+	"boss_idle":["boss_idle"],
+	"boss_march":["boss_march"],
+	"boss_wind_heavy":["boss_wind_heavy"],
+	"boss_slash_sweep":["boss_slash_sweep"],
+	"boss_lance_rush":["boss_lance_rush"],
+	"boss_stagger":["boss_stagger"],
+	"boss_phase2_roar":["boss_phase2_roar"],
+	"boss_defeat":["boss_defeat"]
 }
 
 var assets = null
@@ -409,7 +417,8 @@ func _convert_materials(meshes:Array):
 			if is_boss_emissive:
 				var em_copy := (orig as StandardMaterial3D).duplicate() as StandardMaterial3D
 				em_copy.emission_enabled = true
-				em_copy.emission_energy_multiplier = maxf(em_copy.emission_energy_multiplier,3.2)
+				# Wave-8E: Clamp boss emissive intensity so PBR armor texture stays crisp (zero neon bloom wash!)
+				em_copy.emission_energy_multiplier = clampf(em_copy.emission_energy_multiplier,0.85,1.45)
 				mi.set_surface_override_material(si,em_copy)
 				boss_glow_mats.append(em_copy)
 				continue
@@ -982,6 +991,7 @@ func _classify_anim_state(anim_name:String,file_stem:String) -> Array:
 		"finisher","clash","dodge_fwd","dodge_back","dodge_left","dodge_right",
 		"run_fwd","run_back","strafe_l","strafe_r","jog_combat",
 		"skill_wave","skill_blink","skill_spin","skill_slam","skill_summon","skill_flurry","skill_beam","skill_dragon",
+		"boss_idle","boss_march","boss_wind_heavy","boss_slash_sweep","boss_lance_rush","boss_stagger","boss_phase2_roar","boss_defeat",
 		"air_1","air_2","plunge","attack_3","attack_2","attack_1","ultimate","heavy","parry","guard","hurt","skill","dash","jump","victory","run","idle"
 	]
 	# Phase 6B-1 & 7A: Preserve bespoke weapon-prefixed clips (w0_victory, w2_run_fwd, ..., w6_victory)!
@@ -991,8 +1001,8 @@ func _classify_anim_state(anim_name:String,file_stem:String) -> Array:
 		for st in states:
 			if sub_an == st:
 				return [w_pref + st,155]
-	# Wave-7A/7D high-priority custom packs (eclipse_locomotion, eclipse_skill_arts)
-	if an in ["run_fwd","run_back","strafe_l","strafe_r","jog_combat","skill_wave","skill_blink","skill_spin","skill_slam","skill_summon","skill_flurry","skill_beam","skill_dragon"]:
+	# Wave-7A/7D/8C high-priority custom packs (eclipse_locomotion, eclipse_skill_arts, eclipse_boss_arts)
+	if an in ["run_fwd","run_back","strafe_l","strafe_r","jog_combat","skill_wave","skill_blink","skill_spin","skill_slam","skill_summon","skill_flurry","skill_beam","skill_dragon","boss_idle","boss_march","boss_wind_heavy","boss_slash_sweep","boss_lance_rush","boss_stagger","boss_phase2_roar","boss_defeat"]:
 		return [an,152]
 	# First pass: exact or specific animation-name match (higher priority!)
 	for st in states:
@@ -1300,10 +1310,21 @@ func _pick_combat_state(actor,d) -> String:
 					return "run_fwd" if anim_clips.has("run_fwd") else "run"
 				return "idle"
 	else:
-		if d.state in ["stun","stagger","break"]: return "hurt"
-		if d.state == "wind": return "heavy" if d.move in ["fall","ring","lance"] else "attack_1"
-		if d.state == "approach": return "run_fwd" if anim_clips.has("run_fwd") else "run"
-		return "idle"
+		if d.outcome == "won":
+			return "boss_defeat" if anim_clips.has("boss_defeat") else "hurt"
+		if d.state == "shift":
+			return "boss_phase2_roar" if anim_clips.has("boss_phase2_roar") else "heavy"
+		if d.state in ["stun","stagger","break"]:
+			return "boss_stagger" if anim_clips.has("boss_stagger") else "hurt"
+		if d.state == "wind":
+			if d.move == "lance":
+				return "boss_lance_rush" if anim_clips.has("boss_lance_rush") else "heavy"
+			if d.move in ["fall","ring"]:
+				return "boss_wind_heavy" if anim_clips.has("boss_wind_heavy") else "heavy"
+			return "boss_slash_sweep" if anim_clips.has("boss_slash_sweep") else "attack_1"
+		if d.state == "approach":
+			return "boss_march" if anim_clips.has("boss_march") else ("run_fwd" if anim_clips.has("run_fwd") else "run")
+		return "boss_idle" if anim_clips.has("boss_idle") else "idle"
 
 func spawn_afterimage(world_parent:Node,tint:Color,lifetime:=0.38) -> Node3D:
 	# Wave-2 Direction H: Bake actual current Skeleton3D posed VRM meshes into a luminous ghost afterimage!
@@ -1433,20 +1454,22 @@ func update_avatar(actor,d,live_time:float,outline_enabled:bool):
 		cur_rot[bi] = nxt
 		skeleton.set_bone_pose_rotation(bi,nxt)
 
-	# Direction-D Physical Hit-Reaction Recoil Spring across spine/chest/head!
+	# Direction-D / Wave-8C-2 Physical Hit-Reaction Recoil Spring across spine/chest/head!
 	if hit_recoil_mag > 0.004:
-		var r_pitch := -0.34 * hit_recoil_mag * hit_recoil_vec.z
-		var r_roll := 0.28 * hit_recoil_mag * hit_recoil_vec.x
-		for r_part in [["spine",0.45],["chest",0.65],["head",0.35]]:
+		var r_amp := 0.44 if is_enemy else 0.34
+		var r_pitch := -r_amp * hit_recoil_mag * hit_recoil_vec.z
+		var r_roll := (r_amp * 0.85) * hit_recoil_mag * hit_recoil_vec.x
+		var r_yaw := 0.22 * hit_recoil_mag * hit_recoil_vec.x
+		for r_part in [["spine",0.48],["chest",0.68],["head",0.42]]:
 			var b_nm := String(r_part[0])
 			var w_p := float(r_part[1])
 			if bones.has(b_nm):
 				var bi:int = bones[b_nm]
 				var p_gq:Quaternion = rest_parent_gq.get(bi,Quaternion.IDENTITY)
-				var ch_q := Quaternion.from_euler(Vector3(r_pitch * w_p,0.0,r_roll * w_p))
+				var ch_q := Quaternion.from_euler(Vector3(r_pitch * w_p,r_yaw * w_p,r_roll * w_p))
 				var loc_q := (p_gq.inverse() * ch_q * p_gq).normalized()
 				skeleton.set_bone_pose_rotation(bi,(loc_q * (cur_rot[bi] as Quaternion)).normalized())
-		hit_recoil_mag = maxf(0.0,hit_recoil_mag - dt * 5.2)
+		hit_recoil_mag = maxf(0.0,hit_recoil_mag - dt * 4.4)
 
 	# Wave-7A: Subtle Lateral Turn Banking ONLY (eliminates double forward hunching on run_fwd!)
 	if not is_enemy and d.outcome == "" and (is_loco or active_state in ["dash","dodge_fwd","dodge_back","dodge_left","dodge_right","jump","air_1","air_2"]):

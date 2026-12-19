@@ -15,6 +15,16 @@ var framing := Vector3.ZERO
 var cam_roll := 0.0
 var fov_kick := 0.0
 var impact_punch := Vector3.ZERO
+var parry_snap_t := 0.0
+var parry_snap_max := 0.24
+var parry_snap_side := 1.0
+var parry_snap_mid := Vector3.ZERO
+
+func trigger_parry_snap(mid_pt:Vector3,sign_s:=1.0):
+	if calm or reduced: return
+	parry_snap_t = parry_snap_max
+	parry_snap_side = -1.0 if sign_s < 0.0 else 1.0
+	parry_snap_mid = mid_pt
 
 func punch(dir_world:Vector3,strength:float):
 	if calm or reduced: return
@@ -459,10 +469,16 @@ func follow(d, dt:float, title:bool, snap:=false):
 			else:
 				shot = Vector3(0.64*t_pull,0.92*t_pull-0.36*t_rel,-0.085*t_pull)*sc_tech
 				target_roll = 0.038*t_pull*sc_tech
+	if not calm and not reduced and parry_snap_t > 0.0:
+		parry_snap_t = maxf(0.0,parry_snap_t - dt)
+		var pu := 1.0 - parry_snap_t / maxf(0.01,parry_snap_max)
+		var p_env := sin(pu * PI)
+		fov_kick = minf(fov_kick,-6.5 * p_env)
+		target_roll += 0.11 * parry_snap_side * p_env
 	var lens_lerp := 1.0-exp(-dt*23.0)
 	framing = framing.lerp(shot,lens_lerp)
 	cam_roll = lerpf(cam_roll,target_roll,lens_lerp)
-	fov_kick = maxf(0.0,fov_kick-dt*36.0)
+	fov_kick = move_toward(fov_kick,0.0,dt*36.0)
 	angle += framing.x
 	length -= framing.y
 	goal += fov_kick-11.0*framing.y

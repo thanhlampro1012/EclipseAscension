@@ -495,8 +495,13 @@ func build_caldera():
 
 func update_atmosphere():
 	var full := not is_low and not is_reduced
-	air.volumetric_fog_enabled = full and floor_radius > 13.0
+	var wide_cine := full and floor_radius > 13.5
+	air.volumetric_fog_enabled = wide_cine
+	air.ssil_enabled = wide_cine
+	air.ssao_intensity = 1.62 if wide_cine else 1.28
+	air.ssao_radius = 0.64 if wide_cine else 0.56
 	if air.volumetric_fog_enabled:
+		air.volumetric_fog_density = 0.0040
 		var vf_col := Color("6a5288")
 		var vf_em := Color("1c1228")
 		if is_dragon and map_theme == 0:
@@ -524,7 +529,7 @@ func update_atmosphere():
 		var use_rim := full and floor_radius > 13.5
 		rim_accent.visible = use_rim
 		if use_rim:
-			rim_accent.light_energy = 0.52 if map_theme in [5,6,2] else (0.42 if map_theme in [1,3] else 0.36)
+			rim_accent.light_energy = 0.74 if map_theme in [5,6,2] else (0.64 if map_theme in [1,3] else 0.58)
 			rim_accent.light_color = Color("5cf2ff") if map_theme == 5 else (Color("b8dcff") if map_theme in [2,6] else (Color("ff7aa2") if map_theme == 1 else (Color("c884ff") if map_theme == 3 else Color("ffd6a8"))))
 		else:
 			rim_accent.light_energy = 0.0
@@ -547,11 +552,12 @@ func quality(low:bool,reduced:bool):
 
 func grade(dragon:bool,ice:bool):
 	# Directional fill remains in all modes. Keep the haze beyond the duelling pair.
+	var wide_cine := floor_radius > 13.5
 	air.ambient_light_color = Color("af91ae" if dragon else ("91b4e7" if ice else "a69fda"))
-	air.ambient_light_energy = 0.53 if ice else 0.62
-	air.tonemap_exposure = 1.01 if dragon else (0.98 if ice else 1.04)
-	air.adjustment_contrast = 1.075 if ice else 1.065
-	air.adjustment_saturation = 1.085 if dragon else (1.06 if ice else 1.11)
+	air.ambient_light_energy = (0.38 if ice else 0.44) if wide_cine else (0.53 if ice else 0.62)
+	air.tonemap_exposure = (0.98 if dragon else (0.96 if ice else 1.00)) if wide_cine else (1.01 if dragon else (0.98 if ice else 1.04))
+	air.adjustment_contrast = 1.12 if wide_cine else (1.075 if ice else 1.065)
+	air.adjustment_saturation = 0.96 if wide_cine else (1.085 if dragon else (1.06 if ice else 1.11))
 	air.fog_light_color = Color("813952" if dragon else ("4879be" if ice else "746899"))
 	air.fog_density = 0.34 if dragon else (0.26 if ice else 0.28)
 	fill.light_color = Color("a3bcff" if dragon else ("8cdaff" if ice else "adc8ff"))

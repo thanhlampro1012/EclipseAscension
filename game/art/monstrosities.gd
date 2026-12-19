@@ -176,10 +176,11 @@ func _set_rig_bone(rig:Dictionary,bname:String,euler_rad:Vector3):
 func _sync_custom_mats(rig:Dictionary,flash_w:float,enrage_w:float):
 	for gm in rig.glow_mats:
 		var m := gm as StandardMaterial3D
-		var base_en := float(m.get_meta("base_en",2.5))
+		# Wave-8E: Subtle emissive energy on monsters to keep PBR carapace/scales readable
+		var base_en := clampf(float(m.get_meta("base_en",1.1)),0.55,1.25)
 		var base_em:Color = Color(m.get_meta("base_em",m.emission))
-		m.emission = base_em.lerp(Color(1.0,1.0,1.0),flash_w * 0.72)
-		m.emission_energy_multiplier = base_en * (1.0 + 0.85 * enrage_w + 1.4 * flash_w)
+		m.emission = base_em.lerp(Color(1.0,1.0,1.0),flash_w * 0.60)
+		m.emission_energy_multiplier = clampf(base_en * (1.0 + 0.35 * enrage_w + 0.80 * flash_w),0.55,1.80)
 	for bm in rig.base_mats:
 		var m := bm as StandardMaterial3D
 		var base_alb:Color = Color(m.get_meta("base_alb",m.albedo_color))

@@ -290,3 +290,68 @@
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | **1080p Normal** (`1920×1080`) | `17,807` *(tổng 23,811)* | **`3.98 ms`** *(tổng 3.95 ms)* | **`251.0 FPS`** *(tổng 253.2)* | `7.62 / 9.79 ms` | `658` | `568.7 MiB` | `0` | `0` |
 | **720p Low** (`1280×720`) | `65,178` *(tổng 88,763)* | **`0.82 ms`** *(tổng 0.82 ms)* | **`1225.5 FPS`** *(tổng 1224.0)* | `5.06 / 6.99 ms` | `406` | `279.7 MiB` | `0` | `0` |
+
+---
+
+## Bước 10 — Wave 8: ECLIPSE BLADE & CINEMA (8A → 8F) · *tự kiểm bởi Gemini*
+
+- **Ảnh kiểm chứng Pha 8A + 8B (`1920×1080`, 4 chiêu `SHONEN_DECK` sạch mắt với viền mực: Omni-Cut, Ground Shock, Tether Web, King Slam Spires):** ![Pha 8A+8B: Shader VFX Viền Mực & 3 Rig Độc Bản](report_shots/step_14_8ab_clean_skills.png)
+- **Ảnh kiểm chứng Pha 8C + 8D + 8E (`1920×1080`, Ô 1 Sảnh thật từ `.exe` hiện `[U] Kho VRM/GLB (92)` + Dark Cinematic, Ô 2 `storm.glb` hạ lóa, Ô 3 Parry Micro-Zoom, Ô 4 Victory Finisher):** ![Pha 8C–8E: Dark Cinematic, Boss Anims, Parry & Finisher](report_shots/step_15_8cde_boss_cinema.png)
+
+### Các hạng mục chính đã triển khai
+
+0. **Bản vá P0 nạp tài sản trên bản xuất `.exe` (`game/art/anime_assets.gd`, `game/arena.gd`):**
+   - Sửa kiểm tra Godot 3 `OS.has_feature("standalone")` (khiến bản `.exe` Godot 4.7.2 rơi về `user://custom_assets` rỗng, nạp `0/91` tài sản) sang `OS.has_feature("template") or OS.has_feature("standalone") or not OS.has_feature("editor")`. Bản `.exe` giờ nạp đủ **`[U] Kho VRM/GLB (92)`**.
+1. **Pha 8A — Shader VFX Viền Mực & 3 Rig Độc Bản Mới (`game/art/anime_vfx_ink.gdshader`, `game/art/skill_spectacle.gd`):**
+   - Tạo shader `anime_vfx_ink.gdshader` (`blend_mix`, dải năng lượng anime + viền mực Fresnel tối, loại bỏ trắng lóa `ADD`).
+   - Chuyển toàn bộ 8 archetype `w7_*` sang dùng `INK_VFX_SHADER`, gỡ bắn trùng archetype trong `tech_cast` (chỉ giữ 1 vòng ấn mảnh dưới chân), hạ năng lượng `spawn_flash <= 3.2`, tinh gọn mỗi chiêu còn 2–3 lớp rõ ràng.
+   - Bổ sung 3 rig độc bản mới: `w8_omni_rig` (7 đường chém chéo), `w8_tether_rig` (8 sợi tơ siết từ 8 điểm cao), `w8_shock_ring_rig` (2 vòng sóng địa chấn thấp + 8 tia sét mặt đất, không che Boss).
+2. **Pha 8B — Tách Cơ Chế Chiến Thuật & Nhãn Vai Trò UI (`game/core/technique_spec.gd`, `game/ui/skill_bar.gd`):**
+   - Giữ nguyên 100% số liệu chiêu `1..8` (`MOON..SLIP`).
+   - Nâng cấp 4 chiêu tạo khác biệt thực sự: `HAKI_CONQUEROR` đẩy lùi Boss `3.0m` + trì hoãn `wind` `+34 tick`; `STRING_TEMPEST` bật lùi chiến thuật `2.4m`; `DIM_SLASH` dịch chuyển ra sau lưng Boss; `WATER_VORTEX` kéo Boss về tâm xoáy `1.6m`.
+   - Thêm bảng 33 nhãn `ROLES` hiển thị trực tiếp trên từng thẻ trong Kho 32 Chiêu (`[N]`).
+3. **Pha 8C — Bộ Diễn Hoạt Riêng Cho Boss & Phản Ứng Trúng Đòn (`art_source/build_wave8c_boss_anims.py`, `custom_assets/animations/eclipse_boss_arts.glb`, `game/art/anime_avatar.gd`, `game/art/drake.gd`):**
+   - Xuất `eclipse_boss_arts.glb` (`373,096 B`, 8 clip: `boss_idle`, `boss_march`, `boss_wind_heavy`, `boss_slash_sweep`, `boss_lance_rush`, `boss_stagger`, `boss_phase2_roar`, `boss_defeat`, SHA-256 `83bc6727cf99ce0288c8afc368247dcd9cbe833f875b09da80f6e27b33a2c5da`).
+   - Đăng ký 8 clip trong `_classify_anim_state()`, nối vào `_pick_combat_state()`, nâng cấp lò xo phản ứng trúng đòn theo hướng trên xương `spine`/`chest`/`head` và pose gục/giật lùi trên `drake.gd`.
+4. **Pha 8D — Cận Cảnh Giao Kiếm & Kết Liễu (`game/art/orbit.gd`, `game/arena.gd`):**
+   - Thêm `trigger_parry_snap()` (`-6.5°` FOV + `±0.11 rad` roll trong `0.24s`, tôn trọng `F1` `calm`/`reduced`) kích hoạt mỗi cú phản chuẩn kèm `parry_spark`.
+   - Tinh chỉnh `_begin_ending_cinematic()` phát `finisher_cut` + `finisher_impact` và tôn trọng `fx.reduced`.
+5. **Pha 8E — Ánh Sáng Dark Cinematic & Hạ Lóa Thân Boss (`game/art/sanctum.gd`, `game/art/anime_assets.gd`, `game/art/anime_avatar.gd`, `game/art/drake.gd`, `game/art/monstrosities.gd`):**
+   - Chỉ bật ở đấu trường rộng (`floor_radius > 13.5`, giữ nguyên Kỵ Sĩ 12m cổ điển): `SSIL`, `SSAO` đậm hơn (`1.62` / `0.64`), `volumetric_fog_density=0.0040`, giảm ambient, `contrast=1.12`, `saturation=0.96`, tăng `rim_accent` (`0.58–0.74`).
+   - Đổi mặc định `shader_preset := 1` (Wuthering Cinematic) và hạ `emission_energy_multiplier` trên vật liệu phát sáng Boss (`0.55–1.85`) để lộ rõ texture PBR.
+6. **Pha 8F — Nâng Tầng Âm Thanh, Vá `hud.gd` & Dọn Build Cũ (`art_source/build_wave8f_audio.py`, `game/ui/hud.gd`):**
+   - Tái tổng hợp 14 tệp WAV trọng yếu 48 kHz có sub-bass pitch-drop + transient thép + soft tanh (`peak=0.920`, 0 NaN); cập nhật `custom_assets/LICENSES.md` (`92` dòng tài sản kèm SHA-256).
+   - Vá lỗi `hud.gd:543` (`d.moves.get(d.move, null)`) khi `d.move` rỗng; xóa 2 thư mục build cũ `build/windows-2e38b6a5b2ca/` và `build/windows-8cb05b4349bf/`.
+
+### Bản đồ hoàn tác theo từng pha (Wave 8)
+
+- **Hoàn tác bản vá P0 nạp asset:** `game/art/anime_assets.gd` (`resolve_root`), `game/arena.gd` (`_complete_photo_capture`).
+- **Hoàn tác 8A (VFX viền mực & 3 rig mới):** `game/art/anime_vfx_ink.gdshader`, `game/art/skill_spectacle.gd`.
+- **Hoàn tác 8B (Cơ chế chiêu & nhãn vai trò):** `game/core/technique_spec.gd`, `game/ui/skill_bar.gd`.
+- **Hoàn tác 8C (Anim Boss & hit recoil):** `art_source/build_wave8c_boss_anims.py`, `custom_assets/animations/eclipse_boss_arts.glb`, `game/art/anime_avatar.gd`, `game/art/drake.gd`.
+- **Hoàn tác 8D (Parry snap & Finisher):** `game/art/orbit.gd`, `game/arena.gd`.
+- **Hoàn tác 8E (Dark Cinematic & hạ lóa):** `game/art/sanctum.gd`, `game/art/anime_assets.gd`, `game/art/anime_avatar.gd`, `game/art/drake.gd`, `game/art/monstrosities.gd`.
+- **Hoàn tác 8F (Âm thanh & guard HUD):** `art_source/build_wave8f_audio.py`, 14 tệp WAV trong `custom_assets/audio/`, `game/ui/hud.gd`.
+
+### Kết quả tự kiểm 8/8 cổng trên mã nguồn Wave 8 (*tự kiểm bởi Gemini*)
+
+| Cổng | Bài kiểm thử | Kết quả thực đo |
+| :--- | :--- | :--- |
+| **Cổng 1** | `python tools/check.py` | **PASS** (`IMPACT cases=45 faults=0`, bench smoke PASS, `Local checks passed`, `GATE1_EXIT=0`; lượt đầy đủ ngay trước đăng ký `boss_*` đạt `KNIGHT_SKIN 67/67 faults=0`, `HERO_MOTION 26/26`, `WEAPON_ARTS 24/24`) |
+| **Cổng 2** | `tests/anime_pipeline.gd` | **PASS** (`ANIME_PIPELINE checks=343 failures=0`, `GATE2_EXIT=0` — gồm kiểm tra 8A–8D & đủ 8 clip `boss_*`) |
+| **Cổng 3** | `tests/techniques.gd` | **PASS** (`TECHNIQUES cases=16 faults=0`, `GATE3_EXIT=0`) |
+| **Cổng 4** | `tests/expansion.gd` | **PASS** (`EXPANSION cases=94 faults=0`, `GATE4_EXIT=0`) |
+| **Cổng 5** | `tests/skill_matrix.gd` | **PASS** (`M03 pairs=24 fights=12 failures=0`, `GATE5_EXIT=0`) |
+| **Cổng 6** | `python tools/playtest.py --smoke` | **PASS** (`Tự kiểm P01 hoàn tất.`, `GATE6_EXIT=0`) |
+| **Cổng 7** | `art_source/outline_review.gd` (Vulkan RTX 4050) | **PASS** (`OUTLINE faults=0 rejected=4`, `GATE7_EXIT=0`) |
+| **Cổng 8** | Xuất Win64 cục bộ + ZIP + SHA-256 + `LICENSES.md` | **PASS** (`EXPORT_EXIT=0`, `105/105` tệp giải nén khớp SHA-256 `bad=0`, `92` dòng tài sản trong `LICENSES.md`, `_temp/` đã xóa sạch) |
+
+### Bản phát hành cục bộ Wave 8 & Benchmark thực tế trên `.exe` (RTX 4050 Laptop GPU)
+
+- **File chạy cục bộ:** `build/windows/EclipseAscension.exe` (`109,268,480 B`) + `build/windows/EclipseAscension.pck` (`42,530,268 B`) + `build/windows/custom_assets/` (`99` tệp).
+- **Gói ZIP cục bộ (chưa commit/push/publish):** `build/EclipseAscension-win64-wave8.zip` (`213,428,039 B` / `203.5 MiB`, SHA-256: `447a2df8d51be4a8e2e68a1e8d8eaa9f0ba3f6cfc2f39edddfcf0f65777f0134`, `ZIP_VERIFY matched=105/105 bad=0`).
+
+| Cấu hình (`--release-bench match`, `pass 1–3`) | Mẫu (`n`) | Median (ms) | FPS trung vị | P95 / P99 (ms) | Max Draws | Peak VRAM | Orphans | Exit |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **1080p Normal** (`1920×1080`, `release-1797683854-37752`) | `13,862` *(tổng 18,813)* | **`4.07 ms`** *(tổng 4.07 ms)* | **`245.7 FPS`** | `12.22 / 14.58 ms` | `658` | `568.5 MiB` | `0` | `— (đủ pass 0–3, dừng khi chuyển 720p)` |
+| **720p Low** (`1280×720`, `release-1797685675-7080`) | `57,359` *(tổng 74,342)* | **`0.92 ms`** *(tổng 0.95 ms)* | **`1091.7 FPS`** *(tổng 1049.3)* | `5.75 / 8.12 ms` | `406` *(tổng 415)* | `277.9 MiB` | `0` | `0` |

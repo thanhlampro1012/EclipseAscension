@@ -190,7 +190,7 @@ func run():
 	expect(sp.ice_glacier_rig.visible,"Ice skill spawns dedicated 14-spire glacial iceberg rig")
 	expect(sp.fire_plumes[0].node.visible,"Fire skill spawns 4x4 animated fire+smoke flipbook plume")
 	expect(sp.bolt_curtains[0].node.visible,"Lightning skill spawns 4x4 forked lightning curtain")
-	expect(sp.slash_arcs[0].node.visible,"Slash skill spawns calligraphic cross-slash arc")
+	expect(sp.w7_shatter_rig.visible,"Dim-slash skill spawns clean ink-edge dimensional shatter lattice")
 	expect(sp.distorts[0].node.visible,"Heavy skill activates Forward+ screen-space distortion lens")
 
 	# 360-degree Lobby Photo Mode
@@ -607,6 +607,55 @@ func run():
 	arena.hud.advance_floaters(0.016)
 	expect(arena.hud.tab_slide_t < 0.5,"Wave-7F HUD tab switch triggers smooth slide-in transition")
 	arena.hud.lobby_tab = 0
+
+	# 18. Wave-8 ECLIPSE: BLADE & CINEMA Verification (8A Ink VFX & 3 New Rigs, 8B Tactical Mechanics & ROLES, 8C Boss Anims, 8D Parry Snap)
+	expect(ResourceLoader.exists("res://game/art/anime_vfx_ink.gdshader"),"Wave-8A anime_vfx_ink.gdshader exists")
+	arena.fx.spectacle.spawn_omni_cuts(Vector3(0,0,-5),Color("ff2e56"))
+	arena.fx.spectacle.spawn_tether_web(Vector3(0,0,-5),Color("ff2058"),Color("ffe070"))
+	arena.fx.spectacle.spawn_ground_shock(Vector3(0,0,-5),Color("df1030"),Color("ffd068"))
+	expect(arena.fx.spectacle.w8_omni_age >= 0.0 and arena.fx.spectacle.w8_tether_age >= 0.0 and arena.fx.spectacle.w8_shock_age >= 0.0,"Wave-8A all 3 new sculptural VFX rigs activate cleanly")
+	arena.fx.spectacle.clear()
+	expect(arena.fx.spectacle.w8_omni_age < 0.0 and arena.fx.spectacle.w8_tether_age < 0.0 and arena.fx.spectacle.w8_shock_age < 0.0,"Wave-8A all 3 new VFX rigs clear cleanly")
+	expect(arena.Duel.TechniqueSpec.ROLES.size() == 33,"Wave-8B TechniqueSpec.ROLES has all 33 tactical role entries")
+	var d_kb = arena.Duel.new(2088,arena.Duel.KNIGHT)
+	d_kb.set_arena_radius(24.0)
+	d_kb.tech.equip([29,30,31,32])
+	d_kb.hero = Vector3(0,0,2.5)
+	d_kb.boss = Vector3(0,0,-1.0)
+	var b0_z:float = d_kb.boss.z
+	d_kb.begin("recover",90)
+	d_kb.step(Vector3.ZERO,"tech2")
+	for i in 16: d_kb.step()
+	expect(d_kb.boss.z < b0_z - 2.0,"Wave-8B HAKI_CONQUEROR blasts Boss backward (%.2f -> %.2f)" % [b0_z,d_kb.boss.z])
+	var d_ds = arena.Duel.new(2088,arena.Duel.KNIGHT)
+	d_ds.set_arena_radius(24.0)
+	d_ds.tech.equip([17,18,19,20])
+	d_ds.hero = Vector3(0,0,3.2)
+	d_ds.boss = Vector3(0,0,-1.5)
+	d_ds.begin("recover",90)
+	d_ds.step(Vector3.ZERO,"tech2")
+	expect(d_ds.hero.z < d_ds.boss.z - 1.0,"Wave-8B DIM_SLASH blinks cleanly behind Boss (hero.z=%.2f boss.z=%.2f)" % [d_ds.hero.z,d_ds.boss.z])
+	var d_wv = arena.Duel.new(2088,arena.Duel.KNIGHT)
+	d_wv.set_arena_radius(24.0)
+	d_wv.tech.equip([21,22,23,24])
+	d_wv.hero = Vector3(0,0,4.5)
+	d_wv.boss = Vector3(0,0,-1.5)
+	var w_b0:float = d_wv.boss.z
+	d_wv.begin("recover",90)
+	d_wv.step(Vector3.ZERO,"tech1")
+	for i in 14: d_wv.step()
+	expect(d_wv.boss.z > w_b0 + 1.0,"Wave-8B WATER_VORTEX pulls Boss inward (%.2f -> %.2f)" % [w_b0,d_wv.boss.z])
+	for st_8c in ["boss_idle","boss_march","boss_wind_heavy","boss_slash_sweep","boss_lance_rush","boss_stagger","boss_phase2_roar","boss_defeat"]:
+		expect(vrm_av.anim_clips.has(st_8c),"Wave-8C boss animation clip ingested: " + st_8c)
+	arena.cam.calm = false
+	arena.cam.reduced = false
+	arena.cam.trigger_parry_snap(Vector3(0,1.2,0),1.0)
+	expect(arena.cam.parry_snap_t > 0.15,"Wave-8D parry micro-zoom snap activates cleanly")
+	arena.cam.parry_snap_t = 0.0
+	arena.cam.calm = true
+	arena.cam.trigger_parry_snap(Vector3(0,1.2,0),-1.0)
+	expect(arena.cam.parry_snap_t == 0.0,"Wave-8D parry micro-zoom respects F1 calm mode")
+	arena.cam.calm = false
 
 	arena.tower.stop_run()
 	arena.fx.destruction.setup_pillars(12.0,false)

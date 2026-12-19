@@ -37,7 +37,7 @@ const PRESET_NAMES := [
 	"Dark Fantasy Rim"
 ]
 
-var shader_preset := 0
+var shader_preset := 1 # Wave-8E: Default to Wuthering Cinematic soft-ramp shading
 var outline_width := 1.0
 var spring_physics := true
 var clean_robot_gear := true
@@ -60,11 +60,19 @@ var catalog := {
 
 static func resolve_root() -> String:
 	var candidates:Array[String] = []
-	if OS.has_feature("standalone"):
-		candidates.append(OS.get_executable_path().get_base_dir().path_join("custom_assets"))
+	var is_exported := OS.has_feature("template") or OS.has_feature("standalone") or not OS.has_feature("editor")
+	var exe_dir := OS.get_executable_path().get_base_dir()
+	if is_exported and exe_dir != "":
+		candidates.append(exe_dir.path_join("custom_assets"))
 	var proj_root := ProjectSettings.globalize_path("res://").simplify_path()
-	if proj_root != "":
-		candidates.append(proj_root.path_join("custom_assets"))
+	if proj_root != "" and not proj_root.begins_with("res:"):
+		var p_cand := proj_root.path_join("custom_assets")
+		if not candidates.has(p_cand):
+			candidates.append(p_cand)
+	if not is_exported and exe_dir != "":
+		var e_cand := exe_dir.path_join("custom_assets")
+		if not candidates.has(e_cand):
+			candidates.append(e_cand)
 	for c in candidates:
 		if DirAccess.dir_exists_absolute(c):
 			return c

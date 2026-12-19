@@ -9,6 +9,7 @@ const CIRCLE_SHADER = preload("res://game/art/magic_circle.gdshader")
 const VORTEX_SHADER = preload("res://game/art/vortex_shell.gdshader")
 const BURST_SHADER = preload("res://game/art/element_burst.gdshader")
 const ICE_CRYSTAL_SHADER = preload("res://game/art/ice_crystal.gdshader")
+const INK_VFX_SHADER = preload("res://game/art/anime_vfx_ink.gdshader")
 const FLIPBOOK_SHADER = preload("res://game/art/vfx_flipbook.gdshader")
 const DISTORT_SHADER = preload("res://game/art/vfx_distortion.gdshader")
 const TEX_FIRE_SHEET = preload("res://game/assets/vfx/fx_fire_flipbook.png")
@@ -108,8 +109,8 @@ var victory_shatter_age := -1.0
 var victory_shatter_max := 1.65
 # Wave-7D-1: 8 Unmistakable 3D Sculptural VFX Archetypes (zero generic identical rings!)
 var w7_wave_rig := Node3D.new()
-var w7_wave_mat:StandardMaterial3D
-var w7_wave_core:StandardMaterial3D
+var w7_wave_mat:ShaderMaterial
+var w7_wave_core:ShaderMaterial
 var w7_wave_from := Vector3.ZERO
 var w7_wave_to := Vector3.ZERO
 var w7_wave_age := -1.0
@@ -118,20 +119,20 @@ var w7_wave_max := 0.56
 var w7_spires_rig := Node3D.new()
 var w7_spires:Array[Dictionary] = []
 var w7_spires_mat:StandardMaterial3D
-var w7_spires_rim:StandardMaterial3D
+var w7_spires_rim:ShaderMaterial
 var w7_spires_age := -1.0
 var w7_spires_max := 1.05
 
 var w7_skyblade_rig := Node3D.new()
-var w7_skyblade_mat:StandardMaterial3D
-var w7_skyblade_edge:StandardMaterial3D
+var w7_skyblade_mat:ShaderMaterial
+var w7_skyblade_edge:ShaderMaterial
 var w7_skyblade_ring:MeshInstance3D
 var w7_skyblade_age := -1.0
 var w7_skyblade_max := 0.92
 
 var w7_dragon_rig := Node3D.new()
 var w7_dragon_segs:Array[Node3D] = []
-var w7_dragon_mat:StandardMaterial3D
+var w7_dragon_mat:ShaderMaterial
 var w7_dragon_from := Vector3.ZERO
 var w7_dragon_to := Vector3.ZERO
 var w7_dragon_age := -1.0
@@ -140,27 +141,48 @@ var w7_dragon_max := 0.88
 var w7_shatter_rig := Node3D.new()
 var w7_shatter_cuts:Array[Node3D] = []
 var w7_shatter_shards:Array[Dictionary] = []
-var w7_shatter_mat:StandardMaterial3D
+var w7_shatter_mat:ShaderMaterial
 var w7_shatter_age := -1.0
 var w7_shatter_max := 0.72
 
 var w7_funnel_rig := Node3D.new()
 var w7_funnel_debris:Array[Dictionary] = []
-var w7_funnel_mat:StandardMaterial3D
+var w7_funnel_mat:ShaderMaterial
 var w7_funnel_age := -1.0
 var w7_funnel_max := 1.02
 
 var w7_barrage_rig := Node3D.new()
 var w7_barrage_lances:Array[Dictionary] = []
-var w7_barrage_mat:StandardMaterial3D
+var w7_barrage_mat:ShaderMaterial
 var w7_barrage_age := -1.0
 var w7_barrage_max := 0.78
 
 var w7_domain_rig := Node3D.new()
-var w7_domain_mat:StandardMaterial3D
+var w7_domain_mat:ShaderMaterial
 var w7_domain_ring:MeshInstance3D
 var w7_domain_age := -1.0
 var w7_domain_max := 0.86
+
+# Wave-8A-2: 3 New Bespoke Anime Archetypes (Omni-Cut Barrage, Tether String Web, Ground Shock Ring + Lightning)
+var w8_omni_rig := Node3D.new()
+var w8_omni_cuts:Array[Dictionary] = []
+var w8_omni_mat:ShaderMaterial
+var w8_omni_age := -1.0
+var w8_omni_max := 0.62
+
+var w8_tether_rig := Node3D.new()
+var w8_tether_lines:Array[Dictionary] = []
+var w8_tether_mat:ShaderMaterial
+var w8_tether_age := -1.0
+var w8_tether_max := 0.78
+
+var w8_shock_ring_rig := Node3D.new()
+var w8_shock_rings:Array[MeshInstance3D] = []
+var w8_shock_bolts:Array[MeshInstance3D] = []
+var w8_shock_mat:ShaderMaterial
+var w8_shock_bolt_mat:ShaderMaterial
+var w8_shock_age := -1.0
+var w8_shock_max := 0.74
 var gatling_rig := Node3D.new()
 var strings_rig := Node3D.new()
 var strings_mat := ShaderMaterial.new()
@@ -1113,6 +1135,28 @@ func clear():
 	w7_funnel_age = -1.0; w7_funnel_rig.hide()
 	w7_barrage_age = -1.0; w7_barrage_rig.hide()
 	w7_domain_age = -1.0; w7_domain_rig.hide()
+	w8_omni_age = -1.0; w8_omni_rig.hide()
+	w8_tether_age = -1.0; w8_tether_rig.hide()
+	w8_shock_age = -1.0; w8_shock_ring_rig.hide()
+
+func _w8_ink_mat(mid_col:Color,core_col:Color,ink_col:=Color("0b0416"),alpha:=0.92,rim:=0.58) -> ShaderMaterial:
+	var sm := ShaderMaterial.new()
+	sm.shader = INK_VFX_SHADER
+	sm.set_shader_parameter("mid_color",mid_col)
+	sm.set_shader_parameter("core_color",core_col)
+	sm.set_shader_parameter("ink_color",ink_col)
+	sm.set_shader_parameter("alpha_val",alpha)
+	sm.set_shader_parameter("rim_ink",rim)
+	sm.set_shader_parameter("energy_boost",1.24)
+	sm.set_shader_parameter("fade",1.0)
+	return sm
+
+func _set_ink_mat(mat:ShaderMaterial,mid_col:Color,core_col:Color,fade_v:=1.0,ink_col:=Color("0b0416")):
+	if mat == null: return
+	mat.set_shader_parameter("mid_color",mid_col)
+	mat.set_shader_parameter("core_color",core_col)
+	mat.set_shader_parameter("ink_color",ink_col)
+	mat.set_shader_parameter("fade",clampf(fade_v,0.0,1.0))
 
 func _w7_mat(col:Color,alpha:=0.92,add_blend:=true) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
@@ -1124,10 +1168,10 @@ func _w7_mat(col:Color,alpha:=0.92,add_blend:=true) -> StandardMaterial3D:
 	return m
 
 func build_wave7_archetypes():
-	# 1. TRAVELING 6.2m CRESCENT BLADE WAVE
+	# 1. TRAVELING 6.2m CRESCENT BLADE WAVE (Ink-Edge Cel-Shader, zero white-out!)
 	add_child(w7_wave_rig)
-	w7_wave_mat = _w7_mat(Color("5cf2ff"),0.92,true)
-	w7_wave_core = _w7_mat(Color("ffffff"),0.98,true)
+	w7_wave_mat = _w8_ink_mat(Color("34d6ff"),Color("ecfbff"),Color("081428"),0.92,0.62)
+	w7_wave_core = _w8_ink_mat(Color("a8f6ff"),Color("ffffff"),Color("102844"),0.96,0.44)
 	var arc_seg := PrismMesh.new()
 	arc_seg.size = Vector3(1.15,0.22,0.72)
 	for i in 9:
@@ -1145,10 +1189,10 @@ func build_wave7_archetypes():
 
 	# 2. CASCADING 7-SPIRE EARTH / ICE / MAGMA ERUPTION LINE
 	add_child(w7_spires_rig)
-	w7_spires_mat = _w7_mat(Color("282026"),0.98,false)
+	w7_spires_mat = _w7_mat(Color("221a20"),0.98,false)
 	w7_spires_mat.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL
-	w7_spires_mat.roughness = 0.42
-	w7_spires_rim = _w7_mat(Color("ff6a1c"),0.95,true)
+	w7_spires_mat.roughness = 0.44
+	w7_spires_rim = _w8_ink_mat(Color("ff5a18"),Color("ffd868"),Color("140608"),0.90,0.58)
 	var sp_cone := CylinderMesh.new()
 	sp_cone.top_radius = 0.05; sp_cone.bottom_radius = 0.62; sp_cone.height = 1.0; sp_cone.radial_segments = 6
 	for i in 7:
@@ -1172,8 +1216,8 @@ func build_wave7_archetypes():
 
 	# 3. COLOSSAL 12m CELESTIAL SKY GREATSWORD / DIVINE SPEAR IMPALE
 	add_child(w7_skyblade_rig)
-	w7_skyblade_mat = _w7_mat(Color("ffd966"),0.95,true)
-	w7_skyblade_edge = _w7_mat(Color("ffffff"),0.98,true)
+	w7_skyblade_mat = _w8_ink_mat(Color("f4b838"),Color("fff6d2"),Color("1a1004"),0.93,0.64)
+	w7_skyblade_edge = _w8_ink_mat(Color("ffe894"),Color("ffffff"),Color("221406"),0.95,0.48)
 	var bl_body := BoxMesh.new(); bl_body.size = Vector3(1.05,8.8,0.22)
 	var bl_m := MeshInstance3D.new(); bl_m.mesh = bl_body; bl_m.position.y = 5.2; bl_m.material_override = w7_skyblade_mat
 	bl_m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; w7_skyblade_rig.add_child(bl_m)
@@ -1189,14 +1233,14 @@ func build_wave7_archetypes():
 	var bl_hilt := CylinderMesh.new(); bl_hilt.top_radius = 0.22; bl_hilt.bottom_radius = 0.22; bl_hilt.height = 2.4; bl_hilt.radial_segments = 8
 	var bh_m := MeshInstance3D.new(); bh_m.mesh = bl_hilt; bh_m.position.y = 11.2; bh_m.material_override = w7_skyblade_edge
 	bh_m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; w7_skyblade_rig.add_child(bh_m)
-	var r_tor := TorusMesh.new(); r_tor.inner_radius = 1.6; r_tor.outer_radius = 1.95; r_tor.rings = 24; r_tor.ring_segments = 6
+	var r_tor := TorusMesh.new(); r_tor.inner_radius = 1.6; r_tor.outer_radius = 1.92; r_tor.rings = 24; r_tor.ring_segments = 6
 	w7_skyblade_ring = MeshInstance3D.new(); w7_skyblade_ring.mesh = r_tor; w7_skyblade_ring.position.y = 0.16; w7_skyblade_ring.material_override = w7_skyblade_mat
 	w7_skyblade_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; w7_skyblade_rig.add_child(w7_skyblade_ring)
 	w7_skyblade_rig.hide()
 
 	# 4. ARTICULATED 12-SEGMENT 3D ELEMENTAL SPIRIT DRAGON MISSILE
 	add_child(w7_dragon_rig)
-	w7_dragon_mat = _w7_mat(Color("45f0ff"),0.95,true)
+	w7_dragon_mat = _w8_ink_mat(Color("28d6cc"),Color("e4fff8"),Color("081a24"),0.92,0.58)
 	var dr_head := PrismMesh.new(); dr_head.size = Vector3(1.15,1.85,1.05)
 	var dr_seg := SphereMesh.new(); dr_seg.radius = 0.52; dr_seg.height = 1.04; dr_seg.radial_segments = 10; dr_seg.rings = 6
 	var dr_fin := PrismMesh.new(); dr_fin.size = Vector3(1.65,0.18,0.85)
@@ -1221,7 +1265,7 @@ func build_wave7_archetypes():
 
 	# 5. VERGIL / ACHERON DIMENSIONAL SHATTER LATTICE (10 Crossing Razor Cut Planes + 16 Prism Shards)
 	add_child(w7_shatter_rig)
-	w7_shatter_mat = _w7_mat(Color("ff2e88"),0.96,true)
+	w7_shatter_mat = _w8_ink_mat(Color("dc2478"),Color("ffe6f4"),Color("120218"),0.95,0.62)
 	var cut_q := BoxMesh.new(); cut_q.size = Vector3(11.5,0.085,0.04)
 	for i in 10:
 		var cm := MeshInstance3D.new()
@@ -1245,7 +1289,7 @@ func build_wave7_archetypes():
 
 	# 6. TOWERING 10.5m SWIRLING VORTEX FUNNEL + ORBITING DEBRIS
 	add_child(w7_funnel_rig)
-	w7_funnel_mat = _w7_mat(Color("ff621c"),0.84,true)
+	w7_funnel_mat = _w8_ink_mat(Color("ee5218"),Color("ffe29c"),Color("16080c"),0.78,0.60)
 	for ri in 5:
 		var ft := TorusMesh.new()
 		var fr := 1.15 + float(ri) * 0.85
@@ -1269,7 +1313,7 @@ func build_wave7_archetypes():
 
 	# 7. GILGAMESH-STYLE 8-LANCE ROYAL BARRAGE FAN
 	add_child(w7_barrage_rig)
-	w7_barrage_mat = _w7_mat(Color("ffe070"),0.96,true)
+	w7_barrage_mat = _w8_ink_mat(Color("e8bc40"),Color("fff8da"),Color("1a1006"),0.94,0.58)
 	var ln_mesh := CylinderMesh.new(); ln_mesh.top_radius = 0.03; ln_mesh.bottom_radius = 0.16; ln_mesh.height = 3.2; ln_mesh.radial_segments = 6
 	for i in 8:
 		var lm := MeshInstance3D.new()
@@ -1280,16 +1324,75 @@ func build_wave7_archetypes():
 		w7_barrage_lances.append({"node":lm,"start":Vector3.ZERO,"end":Vector3.ZERO,"delay":float(i) * 0.045})
 	w7_barrage_rig.hide()
 
-	# 8. COLOSSAL 15m EXPANDING CONQUEROR / DOMAIN SHOCK-SHELL
+	# 8. EXPANDING DOMAIN SHELL (Crisp low-opacity ink shell — never blinds the arena!)
 	add_child(w7_domain_rig)
-	w7_domain_mat = _w7_mat(Color("ff1c42"),0.78,true)
+	w7_domain_mat = _w8_ink_mat(Color("d82448"),Color("ffd6e0"),Color("140410"),0.42,0.74)
 	var dom_sp := SphereMesh.new(); dom_sp.radius = 1.0; dom_sp.height = 2.0; dom_sp.radial_segments = 24; dom_sp.rings = 12
 	var dom_m := MeshInstance3D.new(); dom_m.mesh = dom_sp; dom_m.material_override = w7_domain_mat
 	dom_m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; w7_domain_rig.add_child(dom_m)
-	var dom_tor := TorusMesh.new(); dom_tor.inner_radius = 1.18; dom_tor.outer_radius = 1.32; dom_tor.rings = 32; dom_tor.ring_segments = 6
+	var dom_tor := TorusMesh.new(); dom_tor.inner_radius = 1.18; dom_tor.outer_radius = 1.28; dom_tor.rings = 32; dom_tor.ring_segments = 6
 	w7_domain_ring = MeshInstance3D.new(); w7_domain_ring.mesh = dom_tor; w7_domain_ring.material_override = w7_domain_mat
 	w7_domain_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; w7_domain_rig.add_child(w7_domain_ring)
 	w7_domain_rig.hide()
+
+	# 9. WAVE-8A-2: OMNI-CUT 7-ANGLE SLASH BARRAGE (for Gatling Rush & Phantom Blossom)
+	add_child(w8_omni_rig)
+	w8_omni_mat = _w8_ink_mat(Color("e62850"),Color("fff4de"),Color("14020a"),0.95,0.62)
+	var oc_mesh := BoxMesh.new(); oc_mesh.size = Vector3(7.6,0.12,0.08)
+	for i in 7:
+		var om := MeshInstance3D.new()
+		om.mesh = oc_mesh
+		om.position = Vector3(sin(float(i) * 1.45) * 0.45,1.2 + cos(float(i) * 2.1) * 0.65,cos(float(i) * 1.2) * 0.35)
+		om.rotation = Vector3(float(i) * 0.58 - 0.8,float(i) * 0.92,sin(float(i) * 1.8) * 1.1)
+		om.material_override = w8_omni_mat
+		om.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		w8_omni_rig.add_child(om)
+		w8_omni_cuts.append({"node":om,"delay":float(i) * 0.052,"base_rot":om.rotation})
+	w8_omni_rig.hide()
+
+	# 10. WAVE-8A-2: TETHER STRING WEB (8 taut converging razor strings for String Tempest & Thunder Cage)
+	add_child(w8_tether_rig)
+	w8_tether_mat = _w8_ink_mat(Color("ff2862"),Color("ffe278"),Color("18020c"),0.94,0.58)
+	var tl_mesh := CylinderMesh.new(); tl_mesh.top_radius = 0.028; tl_mesh.bottom_radius = 0.028; tl_mesh.height = 1.0; tl_mesh.radial_segments = 6
+	for i in 8:
+		var tm := MeshInstance3D.new()
+		tm.mesh = tl_mesh
+		tm.material_override = w8_tether_mat
+		tm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		w8_tether_rig.add_child(tm)
+		var ang_t := float(i) * TAU / 8.0
+		var anchor := Vector3(cos(ang_t) * 8.2,1.6 + fmod(float(i) * 1.35,4.2),sin(ang_t) * 8.2)
+		w8_tether_lines.append({"node":tm,"anchor":anchor})
+	w8_tether_rig.hide()
+
+	# 11. WAVE-8A-2: LOW GROUND SHOCK RING + RADIAL CRACK BOLTS (for Conqueror Haki & King Slam — never blinds center!)
+	add_child(w8_shock_ring_rig)
+	w8_shock_mat = _w8_ink_mat(Color("d81634"),Color("ffd068"),Color("0b0106"),0.92,0.68)
+	w8_shock_bolt_mat = _w8_ink_mat(Color("ff1e42"),Color("fff0f2"),Color("0a0004"),0.96,0.56)
+	for ri in 2:
+		var sr_m := TorusMesh.new()
+		sr_m.inner_radius = 0.90 if ri == 0 else 0.72
+		sr_m.outer_radius = 1.08 if ri == 0 else 0.84
+		sr_m.rings = 32; sr_m.ring_segments = 6
+		var sr_n := MeshInstance3D.new()
+		sr_n.mesh = sr_m
+		sr_n.position.y = 0.14 + float(ri) * 0.22
+		sr_n.material_override = w8_shock_mat
+		sr_n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		w8_shock_ring_rig.add_child(sr_n)
+		w8_shock_rings.append(sr_n)
+	var sb_mesh := BoxMesh.new(); sb_mesh.size = Vector3(0.09,0.12,3.4)
+	for bi in 8:
+		var bn := MeshInstance3D.new()
+		bn.mesh = sb_mesh
+		var ba := float(bi) * TAU / 8.0
+		bn.position = Vector3(sin(ba) * 2.8,0.28 + float(bi % 2) * 0.35,cos(ba) * 2.8)
+		bn.rotation = Vector3(0.18 if bi % 2 == 0 else -0.14,ba,0.0)
+		bn.material_override = w8_shock_bolt_mat
+		bn.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		w8_shock_ring_rig.add_child(bn)
+		w8_shock_bolts.append(bn)
+	w8_shock_ring_rig.hide()
 
 func spawn_blade_wave(origin:Vector3,target:Vector3,col1:Color,col2:Color,dur:=0.54):
 	if reduced: return
@@ -1299,8 +1402,8 @@ func spawn_blade_wave(origin:Vector3,target:Vector3,col1:Color,col2:Color,dur:=0
 	w7_wave_to = w7_wave_from + dir.normalized() * maxf(8.5,dir.length() + 3.2)
 	w7_wave_rig.position = w7_wave_from
 	w7_wave_rig.rotation.y = atan2(-dir.x,-dir.z)
-	w7_wave_mat.albedo_color = Color(col1.r,col1.g,col1.b,0.94)
-	w7_wave_core.albedo_color = Color(col2.r,col2.g,col2.b,0.98)
+	_set_ink_mat(w7_wave_mat,col1,col2,1.0,col1.darkened(0.78))
+	_set_ink_mat(w7_wave_core,col2,Color.WHITE,1.0,col1.darkened(0.65))
 	w7_wave_age = 0.0; w7_wave_max = dur
 	w7_wave_rig.show()
 
@@ -1312,7 +1415,7 @@ func spawn_cascading_spires(origin:Vector3,target:Vector3,body_col:Color,rim_col
 	if dir.length_squared() < 0.25: dir = Vector3.FORWARD * 6.0
 	var side := Vector3(-dir.z,0.0,dir.x).normalized()
 	w7_spires_mat.albedo_color = body_col
-	w7_spires_rim.albedo_color = Color(rim_col.r,rim_col.g,rim_col.b,0.95)
+	_set_ink_mat(w7_spires_rim,rim_col,rim_col.lightened(0.55),1.0,body_col.darkened(0.5))
 	for i in w7_spires.size():
 		var u := lerpf(0.22,1.12,float(i) / float(w7_spires.size() - 1))
 		var lat := (0.95 if i % 2 == 0 else -0.95) * (1.0 - 0.55 * u)
@@ -1327,8 +1430,8 @@ func spawn_sky_weapon(target:Vector3,col1:Color,col2:Color,dur:=0.92):
 	if reduced: return
 	w7_skyblade_rig.position = Vector3(target.x,14.0,target.z)
 	w7_skyblade_rig.rotation = Vector3(0.08,randf() * TAU,0.04)
-	w7_skyblade_mat.albedo_color = Color(col1.r,col1.g,col1.b,0.95)
-	w7_skyblade_edge.albedo_color = Color(col2.r,col2.g,col2.b,0.98)
+	_set_ink_mat(w7_skyblade_mat,col1,col2,1.0,col1.darkened(0.82))
+	_set_ink_mat(w7_skyblade_edge,col2,Color.WHITE,1.0,col1.darkened(0.72))
 	w7_skyblade_age = 0.0; w7_skyblade_max = dur
 	w7_skyblade_rig.show()
 
@@ -1336,21 +1439,21 @@ func spawn_spirit_dragon(origin:Vector3,target:Vector3,col:Color,dur:=0.88):
 	if reduced: return
 	w7_dragon_from = Vector3(origin.x,1.2,origin.z)
 	w7_dragon_to = Vector3(target.x,1.4,target.z)
-	w7_dragon_mat.albedo_color = Color(col.r,col.g,col.b,0.96)
+	_set_ink_mat(w7_dragon_mat,col,col.lightened(0.65),1.0,col.darkened(0.80))
 	w7_dragon_age = 0.0; w7_dragon_max = dur
 	w7_dragon_rig.show()
 
 func spawn_shatter_lattice(target:Vector3,col:Color,dur:=0.72):
 	if reduced: return
 	w7_shatter_rig.position = Vector3(target.x,0.0,target.z)
-	w7_shatter_mat.albedo_color = Color(col.r,col.g,col.b,0.96)
+	_set_ink_mat(w7_shatter_mat,col,Color("fff0fa"),1.0,col.darkened(0.82))
 	w7_shatter_age = 0.0; w7_shatter_max = dur
 	w7_shatter_rig.show()
 
 func spawn_vortex_funnel(target:Vector3,col:Color,dur:=1.02):
 	if reduced: return
 	w7_funnel_rig.position = Vector3(target.x,0.0,target.z)
-	w7_funnel_mat.albedo_color = Color(col.r,col.g,col.b,0.88)
+	_set_ink_mat(w7_funnel_mat,col,col.lightened(0.55),1.0,col.darkened(0.80))
 	w7_funnel_age = 0.0; w7_funnel_max = dur
 	w7_funnel_rig.show()
 
@@ -1360,7 +1463,7 @@ func spawn_barrage_lances(origin:Vector3,target:Vector3,col:Color,dur:=0.78):
 	if fwd.length_squared() < 0.05: fwd = Vector3.FORWARD
 	fwd = fwd.normalized()
 	var right := Vector3(-fwd.z,0.0,fwd.x)
-	w7_barrage_mat.albedo_color = Color(col.r,col.g,col.b,0.96)
+	_set_ink_mat(w7_barrage_mat,col,Color("fff8e2"),1.0,col.darkened(0.80))
 	for i in w7_barrage_lances.size():
 		var u := (float(i) / 7.0) * 2.0 - 1.0
 		var st := Vector3(origin.x,2.6 + (1.0 - absf(u)) * 2.4,origin.z) - fwd * 1.4 + right * (u * 3.8)
@@ -1378,9 +1481,31 @@ func spawn_barrage_lances(origin:Vector3,target:Vector3,col:Color,dur:=0.78):
 func spawn_domain_burst(target:Vector3,col:Color,dur:=0.86):
 	if reduced: return
 	w7_domain_rig.position = Vector3(target.x,0.1,target.z)
-	w7_domain_mat.albedo_color = Color(col.r,col.g,col.b,0.82)
+	_set_ink_mat(w7_domain_mat,col,col.lightened(0.55),1.0,col.darkened(0.82))
 	w7_domain_age = 0.0; w7_domain_max = dur
 	w7_domain_rig.show()
+
+func spawn_omni_cuts(target:Vector3,col:Color,dur:=0.62):
+	if reduced: return
+	w8_omni_rig.position = Vector3(target.x,0.0,target.z)
+	_set_ink_mat(w8_omni_mat,col,Color("fff6e6"),1.0,Color("14020a"))
+	w8_omni_age = 0.0; w8_omni_max = dur
+	w8_omni_rig.show()
+
+func spawn_tether_web(target:Vector3,col1:Color,col2:Color,dur:=0.78):
+	if reduced: return
+	w8_tether_rig.position = Vector3(target.x,0.0,target.z)
+	_set_ink_mat(w8_tether_mat,col1,col2,1.0,Color("12020a"))
+	w8_tether_age = 0.0; w8_tether_max = dur
+	w8_tether_rig.show()
+
+func spawn_ground_shock(target:Vector3,col1:Color,col2:Color,dur:=0.74):
+	if reduced: return
+	w8_shock_ring_rig.position = Vector3(target.x,0.0,target.z)
+	_set_ink_mat(w8_shock_mat,col1,col2,1.0,Color("0b0106"))
+	_set_ink_mat(w8_shock_bolt_mat,col1.lightened(0.18),Color("fff0f4"),1.0,Color("090004"))
+	w8_shock_age = 0.0; w8_shock_max = dur
+	w8_shock_ring_rig.show()
 
 func spawn_crown(pos:Vector3,core:Color,mid:Color,scale_v:=1.25,dur:=0.54):
 	if reduced: return
@@ -1525,245 +1650,188 @@ func on_event(e,d):
 					st = 4; c1 = Color("ff245e"); c2 = Color("ffe070")
 				32:
 					st = 2; c1 = Color("ff2838"); c2 = Color("ffd448")
-			spawn_circle(d.hero,2.1,c1,c2,st,0.34)
-			spawn_burst(d.hero+Vector3.UP*1.05,c1,c2,1,0.32,0.58)
-			# Wave-7D-1: Kick off archetype-distinct cast visuals immediately on invocation!
-			match sk:
-				1,6: spawn_blade_wave(d.hero,d.boss,c1,c2,0.56)
-				9,20: spawn_barrage_lances(d.hero,d.boss,c1,0.78)
-				12,16,27: spawn_spirit_dragon(d.hero,d.boss,c1,0.88)
-				15,26: spawn_vortex_funnel(d.boss,c1,1.02)
-				18,31: spawn_shatter_lattice(d.boss,c1,0.72)
-				25,32: spawn_cascading_spires(d.hero,d.boss,Color("261d1a"),c1,1.05)
-				3,23: spawn_sky_weapon(d.boss,c1,c2,0.92)
-				30: spawn_domain_burst(d.hero,c1,0.86)
+			spawn_circle(d.hero,1.45,c1,c2,st,0.22)
+			# Wave-8A: Removed duplicate archetype launch from tech_cast so every skill fires ONE crisp focal read on impact!
 		"sword_clash":
-			# Ref #2 Astral Chain High-Drama Blade-Lock Radial Spark Starburst + Violet Rim Streaks + Warp!
-			spawn_clash_starburst(pos,1.25,0.44)
-			spawn_slash_cross(pos,Color("fff6d6"),Color("ff922b"),Color("1a0422"),3,4.8,0.34)
-			spawn_bolt_curtain(pos,Color("fff0ff"),Color("c84dff"),2,6.5,0.34)
-			spawn_distortion(pos,Color("ff8832"),0.55,6.4,0.36,0.040)
-			spawn_burst(pos,Color("ff9e38"),Color("d45eff"),0,0.52,1.65)
-			spawn_flash(pos,Color("ffaa42"),7.8,0.34)
+			# Ref #2 Astral Chain High-Drama Blade-Lock Radial Spark Starburst + Violet Rim Streaks!
+			spawn_clash_starburst(pos,1.18,0.40)
+			spawn_slash_cross(pos,Color("fff6d6"),Color("ff922b"),Color("1a0422"),2,4.4,0.30)
+			spawn_burst(pos,Color("ff9e38"),Color("d45eff"),0,0.46,1.35)
+			spawn_flash(pos,Color("ffaa42"),3.2,0.28)
 		"parry_spark":
-			spawn_clash_starburst(pos,1.08,0.36)
-			spawn_slash_cross(pos,Color("fff8dc"),Color("ffae38"),Color("140424"),2,4.2,0.28)
-			spawn_burst(pos,Color("ffaa38"),Color("d45eff"),0,0.42,1.42)
-			spawn_flash(pos,Color("ffc254"),6.4,0.26)
+			spawn_clash_starburst(pos,1.02,0.34)
+			spawn_slash_cross(pos,Color("fff8dc"),Color("ffae38"),Color("140424"),2,3.8,0.24)
+			spawn_flash(pos,Color("ffc254"),2.9,0.22)
 		"haki_clash":
-			haki_dome_age = 0.0
-			haki_dome_max = 0.68
-			haki_dome_rig.position = Vector3(pos.x,0.0,pos.z)
-			haki_dome_rig.scale = Vector3.ONE*0.55
-			haki_dome_rig.show()
-			spawn_bolt_curtain(pos,Color("fff0f5"),Color("ff1438"),5,11.5,0.52)
-			spawn_distortion(pos,Color("ff1a3c"),0.9,10.5,0.48,0.048)
-			spawn_dust_ring(pos,Color("ff5568"),Color("451828"),Color("0c050a"),12.5,0.72)
-			spawn_burst(pos+Vector3.UP*0.8,Color("ff1e42"),Color("ffd452"),0,0.82,1.85)
-			spawn_flash(pos,Color("ff2442"),6.8,0.44)
+			spawn_ground_shock(pos,Color("e01438"),Color("ffd068"),0.72)
+			spawn_distortion(pos,Color("ff1a3c"),0.8,9.2,0.42,0.036)
+			spawn_flash(pos,Color("ff2442"),3.1,0.34)
 		"soru_warp":
-			spawn_dust_ring(pos,Color("b8f8ff"),Color("42c4e8"),Color("122238"),4.8,0.32)
-			spawn_burst(pos+Vector3.UP*0.8,Color("6cf5ff"),Color("ffd86b"),0,0.34,1.05)
+			spawn_dust_ring(pos,Color("b8f8ff"),Color("42c4e8"),Color("122238"),4.4,0.28)
 		"soru_burst":
-			spawn_distortion(pos,Color("ff6a24"),0.6,5.4,0.32,0.032)
-			spawn_dust_ring(pos,Color("ffbe78"),Color("784c3e"),Color("161018"),7.4,0.52)
-			spawn_burst(pos+Vector3.UP*0.9,Color("ff5e24"),Color("ffd86b"),0,0.48,1.25)
+			spawn_dust_ring(pos,Color("ffbe78"),Color("784c3e"),Color("161018"),6.8,0.46)
+			spawn_flash(pos,Color("ff6a24"),2.4,0.24)
 		"strike":
 			if d.fierce_ai:
-				spawn_slash_cross(pos,Color("ffd8dc"),Color("ff2448"),Color("1a040c"),2,4.4,0.28)
-				spawn_dust_ring(pos,Color("ff94a8"),Color("522a38"),Color("140a12"),6.2,0.42)
-				spawn_burst(pos+Vector3.UP*0.9,Color("ff2e52"),Color("ffb84d"),0,0.44,1.20)
+				spawn_slash_cross(pos,Color("ffd8dc"),Color("ff2448"),Color("1a040c"),2,4.0,0.24)
+				spawn_dust_ring(pos,Color("ff94a8"),Color("522a38"),Color("140a12"),5.6,0.38)
 		"tech_burst":
-			# 1: Nguyet Tram — Massive Traveling 6m Frost-Moon Blade Wave + Ice Shatter!
-			spawn_blade_wave(d.hero,pos,Color("48f0ff"),Color("e8ffff"),0.56)
-			spawn_ice_glacier(pos,0.85,0.78)
-			spawn_burst(pos+Vector3.UP*0.8,Color("7ef9ff"),Color("c49bff"),2,0.62,1.35)
-			spawn_flash(pos,Color("6cf5ff"),5.2,0.36)
+			# 1: Nguyet Tram — Crisp Traveling Frost-Moon Blade Wave + Low Dust
+			spawn_blade_wave(d.hero,pos,Color("30dcff"),Color("e8ffff"),0.54)
+			spawn_dust_ring(pos,Color("a8f6ff"),Color("2c6888"),Color("0c1828"),5.8,0.42)
+			spawn_flash(pos,Color("50e0ff"),2.4,0.26)
 		"tech_scissors":
-			# 2: Anh Kich — Vergil Dimensional Shatter Lattice + Violet Spatial Distortion!
-			spawn_shatter_lattice(pos,Color("d058ff"),0.68)
-			spawn_distortion(pos,Color("c84dff"),0.6,6.4,0.38,0.038)
-			spawn_burst(pos+Vector3.UP*0.9,Color("e87aff"),Color("6ef5ff"),0,0.62,1.38)
-			spawn_flash(pos,Color("d95eff"),5.2,0.34)
+			# 2: Anh Kich — Violet X-Cut Dimensional Shatter
+			spawn_shatter_lattice(pos,Color("c844ff"),0.60)
+			spawn_flash(pos,Color("c844ff"),2.4,0.24)
 		"tech_star":
-			# 3: Thien An — 12m Celestial Sky Greatsword Impale + Sky Pillar!
-			spawn_sky_weapon(pos,Color("ffd86b"),Color("ffffff"),0.94)
-			spawn_sky_pillar(pos,Color("ffcf5c"),1.28,0.82)
-			spawn_bolt_curtain(pos,Color("fff8cc"),Color("ffc847"),4,12.5,0.48)
-			spawn_aftermath(pos,6.4,Color("ffd86b"),Color("7af5ff"),0)
-			spawn_flash(pos,Color("ffd466"),6.0,0.44)
+			# 3: Thien An — 12m Celestial Sky Greatsword Impale (Clean, no blinding sky-pillar stack!)
+			spawn_sky_weapon(pos,Color("f2b838"),Color("fff8dc"),0.88)
+			spawn_aftermath(pos,5.6,Color("f2b838"),Color("7af5ff"),0)
+			spawn_flash(pos,Color("ffd058"),2.8,0.32)
 		"tech_aegis":
-			spawn_domain_burst(d.hero,Color("ffd86b"),0.78)
-			spawn_hydro_dome(d.hero,1.05,0.88)
-			spawn_circle(d.hero,6.2,Color("ffd66b"),Color("79f7c8"),0,0.88)
-			spawn_flash(d.hero,Color("ffd66b"),4.8,0.36)
+			# 4: Nhat Giap — Golden Solar Ward Dome
+			spawn_hydro_dome(d.hero,0.95,0.78)
+			spawn_circle(d.hero,5.4,Color("ffd66b"),Color("79f7c8"),0,0.76)
+			spawn_flash(d.hero,Color("ffd66b"),2.2,0.26)
 		"tech_flurry":
-			spawn_vortex_funnel(d.hero,Color("ff6ca8"),0.74)
-			spawn_slash_cross(d.hero+Vector3.UP*0.3,Color("ffeaf2"),Color("ff4f94"),Color("1a0616"),3,4.8,0.28)
-			spawn_flash(d.hero,Color("ff7fa8"),3.6,0.22)
+			# 5: Lien Vu — Sakura Pink Rapid Cross-Cuts
+			spawn_omni_cuts(pos,Color("ff5ca0"),0.46)
+			spawn_flash(d.hero,Color("ff7fa8"),2.0,0.18)
 		"tech_upper":
-			spawn_blade_wave(d.hero,pos,Color("52e8ff"),Color("fff6cc"),0.52)
-			spawn_dust_ring(d.hero,Color("a8f0ff"),Color("456888"),Color("121a28"),6.4,0.46)
-			spawn_flash(d.hero,Color("7ee4ff"),4.2,0.28)
+			# 6: Pha Khong — Rising Azure Blade Wave
+			spawn_blade_wave(d.hero,pos,Color("3cc8ff"),Color("fff2c4"),0.50)
+			spawn_dust_ring(d.hero,Color("a8f0ff"),Color("3c5e7e"),Color("101824"),5.4,0.40)
 		"tech_pierce":
-			spawn_shatter_lattice(pos,Color("ff2e4c"),0.62)
-			spawn_distortion(pos,Color("ff2e4c"),0.5,5.6,0.34,0.036)
-			spawn_burst(pos+Vector3.UP*0.9,Color("ff3b52"),Color("ffd07a"),0,0.56,1.28)
-			spawn_flash(pos,Color("ff3648"),5.0,0.32)
+			# 7: Huyet Nhat — Crimson Lance Piercer + Distortion
+			spawn_slash_cross(pos,Color("ffe2e8"),Color("ff2244"),Color("1a020a"),2,5.6,0.32)
+			spawn_distortion(pos,Color("ff2e4c"),0.5,5.2,0.30,0.032)
+			spawn_flash(pos,Color("ff3648"),2.6,0.24)
 		"tech_rain":
-			spawn_barrage_lances(d.hero,pos,Color("7ef5ff"),0.78)
-			spawn_circle(pos,6.0,Color("85f2ff"),Color("ffd980"),0,0.84)
-			spawn_burst(pos+Vector3.UP*0.6,Color("85f2ff"),Color("ffd980"),0,0.64,1.30)
-			spawn_flash(pos,Color("85f2ff"),4.8,0.34)
+			# 9: Van Kiem — 8-Lance Cyan Sword Rain Barrage
+			spawn_barrage_lances(d.hero,pos,Color("50e0ff"),0.76)
+			spawn_circle(pos,5.2,Color("68e4ff"),Color("ffd980"),0,0.68)
+			spawn_flash(pos,Color("68e4ff"),2.2,0.24)
 		"tech_meteor":
-			# 10: Thien Thach — Cascading Magma Spires + Billowing Fire+Charcoal Explosion!
-			spawn_cascading_spires(d.hero,pos,Color("241414"),Color("ff5210"),1.02)
-			spawn_fire_plume(pos,Color("fff2a8"),Color("ff4410"),Color("0d070a"),5,6.8,0.94)
-			spawn_distortion(pos,Color("ff5814"),0.9,8.8,0.48,0.046)
-			spawn_dust_ring(pos,Color("ff9e58"),Color("58362a"),Color("120b0e"),11.2,0.72)
-			spawn_aftermath(pos,6.8,Color("ff5e1a"),Color("ffd04a"),2)
-			spawn_flash(pos,Color("ff6a1c"),6.2,0.46)
+			# 10: Thien Thach — Magma Spires + Compact Fire Plume
+			spawn_cascading_spires(d.hero,pos,Color("241414"),Color("ff5210"),0.96)
+			spawn_fire_plume(pos,Color("ffe898"),Color("ff4410"),Color("0d070a"),3,5.6,0.78)
+			spawn_aftermath(pos,6.0,Color("ff5e1a"),Color("ffd04a"),2)
+			spawn_flash(pos,Color("ff6a1c"),2.9,0.34)
 		"tech_chrono":
-			spawn_vortex_funnel(pos,Color("a799ff"),1.08)
-			spawn_circle(pos,6.8,Color("a799ff"),Color("72f7ee"),6,1.22)
-			spawn_distortion(pos,Color("9c8cff"),0.8,7.4,0.52,0.040)
-			spawn_aftermath(pos,6.0,Color("a799ff"),Color("72f7ee"),6)
-			spawn_flash(pos,Color("a799ff"),4.8,0.40)
+			# 11: Thoi Khong — Indigo Astrolabe Ground Seal + Subtle Warp
+			spawn_circle(pos,6.4,Color("9a86ff"),Color("6ef5ee"),6,1.10)
+			spawn_distortion(pos,Color("9c8cff"),0.8,6.8,0.44,0.034)
+			spawn_flash(pos,Color("9a86ff"),2.2,0.28)
 		"tech_dragon_hit":
-			spawn_spirit_dragon(d.hero,pos,Color("42f5d8"),0.86)
-			spawn_bolt_curtain(pos,Color("e8fff8"),Color("32f5c8"),4,10.5,0.44)
-			spawn_burst(pos,Color("62f5d9"),Color("ffd26e"),1,0.74,1.42)
-			spawn_flash(pos,Color("62f5d9"),5.4,0.38)
+			# 12: Long Hon — Jade Spirit Dragon Spiral
+			spawn_spirit_dragon(d.hero,pos,Color("30e8c8"),0.86)
+			spawn_flash(pos,Color("48ecc8"),2.4,0.28)
 		"tech_frost":
-			# 13: Bang Ha — Cascading Glacial Spires + Asymmetric 14-Spire Iceberg!
-			spawn_cascading_spires(d.hero,pos,Color("163656"),Color("6cf7ff"),1.08)
-			spawn_ice_glacier(pos,1.28,1.18)
-			spawn_dust_ring(pos,Color("d8fbff"),Color("5ec8e8"),Color("16263c"),10.2,0.68)
-			spawn_aftermath(pos,6.6,Color("7cf7ff"),Color("d6f8ff"),1)
-			spawn_flash(pos,Color("7cf7ff"),5.2,0.40)
+			# 13: Bang Ha — Sculpted Glacial Iceberg Fan + Frost Ring
+			spawn_ice_glacier(pos,1.15,1.08)
+			spawn_dust_ring(pos,Color("d8fbff"),Color("4ca8d8"),Color("102238"),8.6,0.58)
+			spawn_aftermath(pos,5.8,Color("6ce8ff"),Color("d6f8ff"),1)
+			spawn_flash(pos,Color("6ce8ff"),2.4,0.28)
 		"tech_thunder":
-			# 14: Loi Nguc — Colossal Thunder Spear Impale + Multi-Forked Sky Bolts!
-			spawn_sky_weapon(pos,Color("78b8ff"),Color("e8f8ff"),0.82)
-			spawn_sky_pillar(pos,Color("68b4ff"),1.18,0.62)
-			spawn_bolt_curtain(pos,Color("f0fcff"),Color("72b8ff"),6,13.5,0.48)
-			spawn_distortion(pos,Color("9472ff"),0.6,6.8,0.38,0.038)
-			spawn_flash(pos,Color("a87aff"),5.6,0.32)
+			# 14: Loi Nguc — Converging Lightning Tether Cage + Forked Bolt Curtain
+			spawn_tether_web(pos,Color("5ca8ff"),Color("e8f8ff"),0.66)
+			spawn_bolt_curtain(pos,Color("e8f8ff"),Color("5ca8ff"),3,11.0,0.38)
+			spawn_flash(pos,Color("7aa8ff"),2.6,0.24)
 		"tech_inferno":
-			# 15: Viem Quyen — Towering 10.5m Swirling Fire Cyclone + Volcanic Plumes!
-			spawn_vortex_funnel(pos,Color("ff5212"),1.04)
-			spawn_sky_pillar(pos,Color("ff4e14"),1.35,0.88)
-			spawn_fire_plume(pos,Color("fff0a8"),Color("ff3d0e"),Color("0c0608"),5,6.8,0.98)
-			spawn_dust_ring(pos,Color("ff9248"),Color("522a1e"),Color("12080a"),10.4,0.68)
-			spawn_aftermath(pos,6.4,Color("ff6218"),Color("ffd84a"),2)
-			spawn_flash(pos,Color("ff6a18"),6.0,0.46)
+			# 15: Viem Quyen — Swirling Flame Vortex Funnel + Low Plume
+			spawn_vortex_funnel(pos,Color("ee4812"),0.96)
+			spawn_fire_plume(pos,Color("ffe698"),Color("ee3a0e"),Color("0c0608"),3,5.4,0.82)
+			spawn_flash(pos,Color("ff5a18"),2.6,0.30)
 		"tech_constellation":
-			# 16: Tinh Tu — 3D Star Constellation Web + Celestial Spirit Dragon!
-			spawn_spirit_dragon(d.hero,pos,Color("ffd97d"),0.92)
-			spawn_nebula_web(pos,Color("6cf2ff"),1.32,1.12)
-			spawn_circle(pos,6.2,Color("72f5ff"),Color("ffd97d"),0,0.88)
-			spawn_flash(pos,Color("ffd97d"),5.2,0.38)
+			# 16: Tinh Do — 3D Star Constellation Web
+			spawn_nebula_web(pos,Color("6cf2ff"),1.22,1.02)
+			spawn_circle(pos,5.6,Color("72f5ff"),Color("ffd97d"),0,0.78)
+			spawn_flash(pos,Color("ffd97d"),2.3,0.28)
 		"tech_soar":
-			spawn_vortex_funnel(d.hero,Color("7ef9ff"),0.68)
-			spawn_dust_ring(d.hero,Color("c8fbff"),Color("58a8c8"),Color("142032"),6.8,0.48)
-			spawn_flash(d.hero,Color("7ef9ff"),4.6,0.34)
+			# 17: Ngu Khong — Air Gust Dust Ring
+			spawn_dust_ring(d.hero,Color("c8fbff"),Color("4c98b8"),Color("101c2c"),6.2,0.44)
+			spawn_flash(d.hero,Color("6ce8ff"),2.0,0.24)
 		"tech_dimslash":
-			# 18: Hu Khong — Vergil 10-Plane Glass-Shatter Dimensional Cage!
-			spawn_shatter_lattice(pos,Color("ff2468"),0.78)
-			spawn_slash_cross(pos,Color("ffe8f4"),Color("ff1e68"),Color("120218"),5,7.6,0.40)
-			spawn_distortion(pos,Color("ff2468"),0.8,8.4,0.44,0.048)
-			spawn_aftermath(pos,6.4,Color("ff2968"),Color("c46bff"),4)
-			spawn_flash(pos,Color("ff2968"),6.0,0.42)
+			# 18: Hu Khong — Vergil/Acheron Dimensional Glass-Shatter Lattice
+			spawn_shatter_lattice(pos,Color("e82068"),0.74)
+			spawn_distortion(pos,Color("e82068"),0.7,7.6,0.38,0.040)
+			spawn_aftermath(pos,5.8,Color("e82068"),Color("c46bff"),4)
+			spawn_flash(pos,Color("e82068"),2.8,0.30)
 		"tech_blackhole":
-			# 19: Ho Den — Swirling Gravitational Accretion Funnel + Singularity Domain!
-			spawn_vortex_funnel(pos,Color("b84dff"),1.08)
-			spawn_domain_burst(pos,Color("c462ff"),0.92)
-			spawn_nebula_web(pos,Color("c970ff"),1.35,1.06)
-			spawn_distortion(pos,Color("b84dff"),1.2,9.2,0.62,0.054)
-			spawn_aftermath(pos,6.8,Color("b84dff"),Color("ff9e3d"),4)
-			spawn_flash(pos,Color("c95eff"),6.2,0.46)
+			# 19: Ho Den — Gravitational Funnel + Crisp Low Domain Rim
+			spawn_vortex_funnel(pos,Color("a844ff"),0.98)
+			spawn_domain_burst(pos,Color("9e3eff"),0.82)
+			spawn_aftermath(pos,6.0,Color("a844ff"),Color("ff9e3d"),4)
+			spawn_flash(pos,Color("b44eff"),2.7,0.32)
 		"tech_gatelances":
-			spawn_barrage_lances(d.hero,pos,Color("ffd852"),0.78)
-			spawn_bolt_curtain(pos,Color("fff6cc"),Color("ffd248"),4,11.5,0.38)
-			spawn_flash(pos,Color("ffe074"),5.2,0.28)
+			# 20: Thien Phat — Golden Gate 8-Lance Barrage Fan
+			spawn_barrage_lances(d.hero,pos,Color("f2c842"),0.74)
+			spawn_flash(pos,Color("f2c842"),2.4,0.22)
 		"tech_water":
-			# 21: Thuy Long — Coiled 3D Aqua Dragon + Translucent Hydro Dome!
-			spawn_spirit_dragon(d.hero,pos,Color("38e8ff"),0.90)
-			spawn_hydro_dome(pos,1.28,1.02)
-			spawn_dust_ring(pos,Color("e8ffff"),Color("32c8ff"),Color("0c2a42"),10.6,0.74)
-			spawn_aftermath(pos,7.0,Color("32dcff"),Color("9cf7ff"),5)
-			spawn_flash(pos,Color("3ee4ff"),5.2,0.42)
+			# 21: Thuy Long — Glassy Aqua Hydro-Dome + Water Ring
+			spawn_hydro_dome(pos,1.18,0.94)
+			spawn_dust_ring(pos,Color("e2ffff"),Color("2ab4ee"),Color("0c263e"),9.0,0.62)
+			spawn_aftermath(pos,6.2,Color("32dcff"),Color("9cf7ff"),5)
+			spawn_flash(pos,Color("38d4ff"),2.4,0.28)
 		"tech_nova":
-			# 22: Nhat Thuc — Colossal Solar-Nova Expanding Dome + Flame Pillar!
-			spawn_domain_burst(pos,Color("ff5a14"),0.92)
-			spawn_sky_pillar(pos,Color("ff5a14"),1.52,0.96)
-			spawn_fire_plume(pos,Color("fff8c4"),Color("ff4c0e"),Color("120608"),6,8.0,1.08)
-			spawn_distortion(pos,Color("ff520e"),1.0,9.8,0.52,0.050)
-			spawn_aftermath(pos,7.6,Color("ff5810"),Color("ffd647"),2)
-			spawn_flash(pos,Color("ff731c"),6.8,0.50)
+			# 22: Nhat Thuc — Solar Flare Ground Shock + Fire Plume
+			spawn_ground_shock(pos,Color("ff5210"),Color("ffe068"),0.76)
+			spawn_fire_plume(pos,Color("fff0b4"),Color("ff440e"),Color("120608"),4,6.4,0.88)
+			spawn_aftermath(pos,6.8,Color("ff5810"),Color("ffd647"),2)
+			spawn_flash(pos,Color("ff6a18"),3.0,0.34)
 		"tech_smite":
-			# 23: Than Loi — 12m Divine Judgment Sky-Sword Impale + Orbital Bolts!
-			spawn_sky_weapon(pos,Color("ffe270"),Color("ffffff"),0.96)
-			spawn_sky_pillar(pos,Color("ffde68"),1.42,0.86)
-			spawn_bolt_curtain(pos,Color("fffef0"),Color("ffd24d"),6,15.0,0.54)
-			spawn_dust_ring(pos,Color("fff2b8"),Color("786438"),Color("181410"),11.4,0.68)
-			spawn_aftermath(pos,7.4,Color("ffd866"),Color("7af7ff"),0)
-			spawn_flash(pos,Color("ffe680"),6.6,0.48)
+			# 23: Than Loi — Divine Sky Greatsword + Forked Gold Bolts
+			spawn_sky_weapon(pos,Color("f2cc52"),Color("fffaf0"),0.90)
+			spawn_bolt_curtain(pos,Color("fff8dc"),Color("f2c240"),3,12.5,0.42)
+			spawn_flash(pos,Color("f2d258"),2.8,0.32)
 		"tech_blossom":
-			# 24: Anh Nguyet — Dimensional Sakura Shatter Cage + Rapid Phantom Barrage!
-			spawn_shatter_lattice(pos,Color("ff4796"),0.66)
-			spawn_barrage_lances(d.hero,pos,Color("ff6eb2"),0.66)
-			spawn_flash(pos,Color("ff4796"),5.2,0.32)
+			# 24: Anh Nguyet — Pink-Gold 7-Angle Omni-Slash + Shatter Shards
+			spawn_omni_cuts(pos,Color("ff4492"),0.52)
+			spawn_flash(pos,Color("ff4492"),2.2,0.22)
 		"tech_earth":
-			# 25: Dia Chan — 7 Cascading Tectonic Obsidian Spires + Shockwave!
-			spawn_cascading_spires(d.hero,pos,Color("28201a"),Color("ff9e2b"),1.08)
-			spawn_dust_ring(pos,Color("e8b87a"),Color("684e3c"),Color("1a1412"),12.0,0.76)
-			spawn_distortion(pos,Color("ff8824"),0.8,8.4,0.48,0.042)
-			spawn_aftermath(pos,7.4,Color("ff9e2b"),Color("ff5210"),2)
-			spawn_flash(pos,Color("ff9e2b"),6.0,0.46)
+			# 25: Dia Chan — Cascading Obsidian Spires + Heavy Earth Dust
+			spawn_cascading_spires(d.hero,pos,Color("261c16"),Color("f29224"),1.02)
+			spawn_dust_ring(pos,Color("d8a86a"),Color("5c4230"),Color("16100e"),10.0,0.66)
+			spawn_aftermath(pos,6.6,Color("f29224"),Color("ff5210"),2)
+			spawn_flash(pos,Color("f29224"),2.5,0.30)
 		"tech_wind":
-			# 26: Cuong Phong — Traveling Emerald Wind Blade Wave + Cyclone Funnel!
-			spawn_blade_wave(d.hero,pos,Color("38f59c"),Color("d8fff0"),0.56)
-			spawn_vortex_funnel(pos,Color("32f096"),0.96)
-			spawn_dust_ring(pos,Color("a8ffdb"),Color("328868"),Color("0c201c"),10.8,0.64)
-			spawn_flash(pos,Color("42f59e"),5.2,0.36)
+			# 26: Cuong Phong — Emerald Razor Funnel + Wind Wave
+			spawn_vortex_funnel(pos,Color("2ce08e"),0.90)
+			spawn_blade_wave(d.hero,pos,Color("32ee9a"),Color("e2fff0"),0.52)
+			spawn_flash(pos,Color("38e896"),2.2,0.26)
 		"tech_nature":
-			spawn_spirit_dragon(d.hero,pos,Color("ff85c8"),0.94)
-			spawn_domain_burst(pos,Color("7cf7b8"),0.90)
-			spawn_aftermath(pos,7.2,Color("ff85c8"),Color("7cf7b8"),0)
-			spawn_flash(pos,Color("ff85c8"),5.2,0.44)
+			# 27: Huyen Moc — Sakura-Jade Spirit Dragon + Blossom Ring
+			spawn_spirit_dragon(d.hero,pos,Color("ff78be"),0.90)
+			spawn_circle(pos,6.2,Color("ff80c4"),Color("7cf7b8"),0,0.88)
+			spawn_flash(pos,Color("ff80c4"),2.2,0.28)
 		"tech_dual":
-			# 28: Bang Hoa Luong Nghi — Giant Frost-Fire Crescent Wave + Iceberg + Fire Plume!
-			spawn_blade_wave(d.hero,pos,Color("5cf2ff"),Color("ff661c"),0.58)
-			spawn_ice_glacier(pos,1.25,1.12)
-			spawn_fire_plume(pos+Vector3(0,0.4,0),Color("fff4b8"),Color("ff4410"),Color("0e070c"),4,6.4,0.96)
-			spawn_aftermath(pos,8.0,Color("5cf2ff"),Color("ff661c"),1)
-			spawn_flash(pos,Color("ff9248"),6.4,0.48)
+			# 28: Bang Hoa Luong Nghi — Glacial Iceberg + Compact Magma Plume
+			spawn_ice_glacier(pos,1.12,1.02)
+			spawn_fire_plume(pos+Vector3(0,0.4,0),Color("ffecb0"),Color("ff4410"),Color("0e070c"),3,5.4,0.82)
+			spawn_aftermath(pos,6.8,Color("5cf2ff"),Color("ff661c"),1)
+			spawn_flash(pos,Color("ff9248"),2.8,0.32)
 		"tech_gatling":
-			# 29: Lien Hoan Boc Pha — 8-Lance High-Speed Blitz Barrage + Slash Cross!
-			spawn_barrage_lances(d.hero,pos,Color("ff3b5c"),0.58)
-			spawn_slash_cross(pos,Color("fff0c2"),Color("ff2e52"),Color("18040c"),3,5.6,0.26)
-			spawn_flash(pos,Color("ff4258"),5.2,0.22)
+			# 29: Lien Hoan Boc Pha — Bespoke 7-Angle Supersonic Omni-Cut Barrage!
+			spawn_omni_cuts(pos,Color("ff2e56"),0.56)
+			spawn_flash(pos,Color("ff3e58"),2.4,0.18)
 		"tech_haki":
-			# 30: Ba Vuong Chan Thien — Colossal 15m Conqueror Haki Dome + Black-Red Lightning!
-			spawn_domain_burst(pos,Color("ff1438"),0.96)
-			spawn_bolt_curtain(pos,Color("ffe8ec"),Color("ff1030"),6,14.0,0.60)
-			spawn_distortion(pos,Color("ff1438"),1.0,12.2,0.56,0.056)
-			spawn_dust_ring(pos,Color("ff4258"),Color("3e0a16"),Color("0a0206"),14.0,0.80)
-			spawn_aftermath(pos,9.2,Color("ff1a3c"),Color("24030c"),3)
+			# 30: Ba Vuong Chan Thien — Crisp Low Ground Shock Rings + Black-Red Lightning (no blind dome!)
+			spawn_ground_shock(pos,Color("df1030"),Color("ffd068"),0.82)
+			spawn_distortion(pos,Color("ff1438"),0.9,10.2,0.46,0.040)
+			spawn_aftermath(pos,7.8,Color("df1438"),Color("24030c"),3)
+			spawn_flash(pos,Color("e81838"),3.0,0.34)
 		"tech_strings":
-			# 31: Thien Tuyen Doan Khong — 10-Plane Razor Crimson-Gold Shatter Lattice!
-			spawn_shatter_lattice(pos,Color("ff245e"),0.74)
-			spawn_burst(pos+Vector3.UP*1.1,Color("ff2962"),Color("ffe070"),0,0.58,1.55)
-			spawn_flash(pos,Color("ff295e"),5.8,0.32)
+			# 31: Thien Tuyen Doan Khong — Bespoke 8-Anchor Converging Razor Tether Web!
+			spawn_tether_web(pos,Color("ff2058"),Color("ffe070"),0.74)
+			spawn_flash(pos,Color("ff285c"),2.3,0.22)
 		"tech_kingslam":
-			# 32: Dai Dia Pha Toai — 12m Meteor Sky-Blade Impale + Cascading Spires + Huge Explosion!
-			spawn_sky_weapon(pos,Color("ff2838"),Color("ffd448"),0.96)
-			spawn_cascading_spires(d.hero,pos,Color("1e0d12"),Color("ff2838"),1.08)
-			spawn_fire_plume(pos,Color("fff2a8"),Color("ff2438"),Color("0e0508"),5,7.4,1.02)
-			spawn_distortion(pos,Color("ff2238"),1.0,11.2,0.54,0.054)
-			spawn_dust_ring(pos,Color("ffb878"),Color("522628"),Color("12080a"),13.8,0.84)
-			spawn_aftermath(pos,9.2,Color("ff2438"),Color("ffd448"),2)
-			spawn_flash(pos,Color("ff3824"),7.4,0.56)
+			# 32: Dai Dia Pha Toai — Ground Shock Ring + Cascading Tectonic Spires + Dust (distinct from Sky Sword!)
+			spawn_ground_shock(pos,Color("ff2238"),Color("ffd448"),0.82)
+			spawn_cascading_spires(d.hero,pos,Color("1e0d12"),Color("ff2838"),1.02)
+			spawn_dust_ring(pos,Color("d8a068"),Color("4c2224"),Color("100608"),11.4,0.72)
+			spawn_aftermath(pos,7.6,Color("ff2438"),Color("ffd448"),2)
+			spawn_flash(pos,Color("ff3824"),3.2,0.38)
 		"totality":
 			# Keep hero_id==0 classic totality outline_review clean; unleash huge elemental domain for heroes 1..7!
 			if d.hero_id>0:
@@ -2123,7 +2191,7 @@ func advance(dt:float):
 			victory_slash_mat.albedo_color = Color(sc0.r,sc0.g,sc0.b,0.96 * maxf(slash_env,shard_env * 0.65))
 			var sc1 := victory_shard_mat.albedo_color
 			victory_shard_mat.albedo_color = Color(sc1.r,sc1.g,sc1.b,0.94 * shard_env)
-	# Wave-7D-1: Advance all 8 Sculptural 3D VFX Archetypes cleanly!
+	# Wave-7D-1 & Wave-8A: Advance all 11 Ink-Edge Sculptural 3D VFX Archetypes cleanly!
 	if w7_wave_age >= 0.0:
 		w7_wave_age += dt
 		if w7_wave_age >= w7_wave_max or reduced:
@@ -2134,8 +2202,8 @@ func advance(dt:float):
 			w7_wave_rig.position = w7_wave_from.lerp(w7_wave_to,ease_w)
 			w7_wave_rig.scale = Vector3(0.75 + 0.95 * ease_w,1.0 + 0.35 * sin(wu * PI),0.85 + 0.55 * ease_w)
 			var fade_w := 1.0 - smoothstep(0.55,1.0,wu)
-			w7_wave_mat.albedo_color.a = 0.94 * fade_w
-			w7_wave_core.albedo_color.a = 0.98 * fade_w
+			w7_wave_mat.set_shader_parameter("fade",fade_w)
+			w7_wave_core.set_shader_parameter("fade",fade_w)
 	if w7_spires_age >= 0.0:
 		w7_spires_age += dt
 		if w7_spires_age >= w7_spires_max or reduced:
@@ -2148,22 +2216,21 @@ func advance(dt:float):
 				var pop := clampf(loc_t / 0.14,0.0,1.0)
 				var h_cur := float(sp_d.max_h) * (1.0 - pow(1.0 - pop,3.0)) * fade_s
 				(sp_d.node as Node3D).scale = Vector3(1.0 + 0.25 * pop,maxf(0.02,h_cur),1.0 + 0.25 * pop)
-			w7_spires_rim.albedo_color.a = 0.95 * fade_s
+			w7_spires_rim.set_shader_parameter("fade",fade_s)
 	if w7_skyblade_age >= 0.0:
 		w7_skyblade_age += dt
 		if w7_skyblade_age >= w7_skyblade_max or reduced:
 			w7_skyblade_age = -1.0; w7_skyblade_rig.hide()
 		else:
 			var ku := clampf(w7_skyblade_age / w7_skyblade_max,0.0,1.0)
-			# Beat 1 (0..0.16): Hover high in dramatic tension; Beat 2 (0.16..0.30): Violent vertical slam!
 			var drop_t := smoothstep(0.14,0.28,ku)
 			w7_skyblade_rig.position.y = lerpf(13.5,0.0,drop_t * drop_t)
 			var env_k := smoothstep(0.0,0.08,ku) * (1.0 - smoothstep(0.58,1.0,ku))
 			var ring_t := smoothstep(0.26,0.92,ku)
 			w7_skyblade_ring.visible = ku >= 0.25
 			w7_skyblade_ring.scale = Vector3.ONE * lerpf(0.6,5.4,1.0 - pow(1.0 - ring_t,2.2))
-			w7_skyblade_mat.albedo_color.a = 0.95 * env_k
-			w7_skyblade_edge.albedo_color.a = 0.98 * env_k
+			w7_skyblade_mat.set_shader_parameter("fade",env_k)
+			w7_skyblade_edge.set_shader_parameter("fade",env_k)
 	if w7_dragon_age >= 0.0:
 		w7_dragon_age += dt
 		if w7_dragon_age >= w7_dragon_max or reduced:
@@ -2184,7 +2251,7 @@ func advance(dt:float):
 				sn_d.visible = su_d > 0.01 and su_d < 0.99
 				if i == 0 and fwd_d.length_squared() > 0.01:
 					sn_d.rotation.y = atan2(-fwd_d.x,-fwd_d.z)
-			w7_dragon_mat.albedo_color.a = 0.96 * (1.0 - smoothstep(0.72,1.0,du))
+			w7_dragon_mat.set_shader_parameter("fade",1.0 - smoothstep(0.72,1.0,du))
 	if w7_shatter_age >= 0.0:
 		w7_shatter_age += dt
 		if w7_shatter_age >= w7_shatter_max or reduced:
@@ -2202,7 +2269,7 @@ func advance(dt:float):
 				sm.position = dv * (float(sh.r0) + blast_w * 5.8) + Vector3.UP * 1.35
 				sm.rotation = Vector3(xu * 6.0,xu * 8.0,xu * 4.5)
 				sm.scale = Vector3.ONE * (1.0 - blast_w * 0.78)
-			w7_shatter_mat.albedo_color.a = 0.96 * (1.0 - smoothstep(0.68,1.0,xu))
+			w7_shatter_mat.set_shader_parameter("fade",1.0 - smoothstep(0.68,1.0,xu))
 	if w7_funnel_age >= 0.0:
 		w7_funnel_age += dt
 		if w7_funnel_age >= w7_funnel_max or reduced:
@@ -2218,7 +2285,7 @@ func advance(dt:float):
 				var r_d := float(db.rad) * (1.1 - 0.35 * sin(fu * PI))
 				dn.position = Vector3(cos(a_d) * r_d,fmod(float(db.h0) + w7_funnel_age * 5.2,9.0),sin(a_d) * r_d)
 				dn.rotation = Vector3(a_d,a_d * 1.3,a_d * 0.7)
-			w7_funnel_mat.albedo_color.a = 0.88 * env_f
+			w7_funnel_mat.set_shader_parameter("fade",env_f)
 	if w7_barrage_age >= 0.0:
 		w7_barrage_age += dt
 		if w7_barrage_age >= w7_barrage_max or reduced:
@@ -2230,7 +2297,7 @@ func advance(dt:float):
 				var lm:Node3D = bl.node
 				lm.position = (bl.start as Vector3).lerp(bl.end as Vector3,lt * lt)
 				lm.visible = w7_barrage_age >= float(bl.delay) * 0.35 and lt < 0.99
-			w7_barrage_mat.albedo_color.a = 0.96 * (1.0 - smoothstep(0.75,1.0,bu))
+			w7_barrage_mat.set_shader_parameter("fade",1.0 - smoothstep(0.75,1.0,bu))
 	if w7_domain_age >= 0.0:
 		w7_domain_age += dt
 		if w7_domain_age >= w7_domain_max or reduced:
@@ -2238,7 +2305,57 @@ func advance(dt:float):
 		else:
 			var mu := clampf(w7_domain_age / w7_domain_max,0.0,1.0)
 			var ease_m := 1.0 - pow(1.0 - mu,2.6)
-			var rad_m := lerpf(1.2,11.5,ease_m)
-			w7_domain_rig.scale = Vector3(rad_m,rad_m * 0.65,rad_m)
+			var rad_m := lerpf(1.2,10.5,ease_m)
+			w7_domain_rig.scale = Vector3(rad_m,rad_m * 0.55,rad_m)
 			w7_domain_ring.rotation.y += dt * 4.6
-			w7_domain_mat.albedo_color.a = 0.82 * (1.0 - smoothstep(0.32,1.0,mu))
+			w7_domain_mat.set_shader_parameter("fade",1.0 - smoothstep(0.32,1.0,mu))
+	if w8_omni_age >= 0.0:
+		w8_omni_age += dt
+		if w8_omni_age >= w8_omni_max or reduced:
+			w8_omni_age = -1.0; w8_omni_rig.hide()
+		else:
+			var ou := clampf(w8_omni_age / w8_omni_max,0.0,1.0)
+			for oc in w8_omni_cuts:
+				var lt_o := clampf((w8_omni_age - float(oc.delay)) / 0.20,0.0,1.0)
+				var om:Node3D = oc.node
+				om.visible = w8_omni_age >= float(oc.delay) * 0.45 and lt_o < 0.99
+				var flash_w := sin(lt_o * PI)
+				om.scale = Vector3(lerpf(0.2,1.25,lt_o),maxf(0.18,2.1 * flash_w),1.0)
+			w8_omni_mat.set_shader_parameter("fade",1.0 - smoothstep(0.62,1.0,ou))
+	if w8_tether_age >= 0.0:
+		w8_tether_age += dt
+		if w8_tether_age >= w8_tether_max or reduced:
+			w8_tether_age = -1.0; w8_tether_rig.hide()
+		else:
+			var tu := clampf(w8_tether_age / w8_tether_max,0.0,1.0)
+			var tighten := smoothstep(0.0,0.68,tu)
+			var center_t := Vector3(0.0,1.25,0.0)
+			for tl in w8_tether_lines:
+				var anch:Vector3 = tl.anchor
+				var outer := anch * lerpf(1.0,0.22,tighten)
+				var vec := outer - center_t
+				var dist := maxf(0.2,vec.length())
+				var tn:Node3D = tl.node
+				tn.position = center_t.lerp(outer,0.5)
+				tn.scale = Vector3(lerpf(1.0,1.8,sin(tu * PI)),dist,lerpf(1.0,1.8,sin(tu * PI)))
+				tn.basis = Basis(Quaternion(Vector3.UP,vec.normalized())).scaled(tn.scale)
+			w8_tether_mat.set_shader_parameter("fade",1.0 - smoothstep(0.65,1.0,tu))
+	if w8_shock_age >= 0.0:
+		w8_shock_age += dt
+		if w8_shock_age >= w8_shock_max or reduced:
+			w8_shock_age = -1.0; w8_shock_ring_rig.hide()
+		else:
+			var rru := clampf(w8_shock_age / w8_shock_max,0.0,1.0)
+			var ease_r := 1.0 - pow(1.0 - rru,2.8)
+			for ri in w8_shock_rings.size():
+				var r_sc := lerpf(0.85 if ri == 0 else 0.45,11.8 if ri == 0 else 7.6,ease_r)
+				w8_shock_rings[ri].scale = Vector3(r_sc,1.0,r_sc)
+			for bi in w8_shock_bolts.size():
+				var bn:Node3D = w8_shock_bolts[bi]
+				var ba := float(bi) * TAU / 8.0
+				var rad_b := lerpf(1.4,8.4,ease_r)
+				bn.position = Vector3(sin(ba) * rad_b,0.24 + float(bi % 2) * 0.28,cos(ba) * rad_b)
+				bn.scale = Vector3(1.0,1.0,lerpf(0.45,1.35,sin(rru * PI)))
+			var fade_r := 1.0 - smoothstep(0.45,1.0,rru)
+			w8_shock_mat.set_shader_parameter("fade",fade_r)
+			w8_shock_bolt_mat.set_shader_parameter("fade",fade_r)

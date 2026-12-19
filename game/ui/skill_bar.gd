@@ -685,11 +685,17 @@ func draw_picker(hud,profile):
 		var sn:String = SHORT_NAMES[id]
 		hud.label(r.end.x+5,r.position.y+13,sn,10,cyan_c if selected else white_c)
 		hud.label(r.end.x+5,r.position.y+27,"%.1fs·%s"%[cd_s,PICKER_TAGS[id]],8,gold_c)
+		# Wave-8B: Crisp role pill above card bottom edge for quick deck planning
+		var role_s:String = TechniqueSpec.ROLES[id]
+		var role_r := Rect2(r.end.x+5,r.end.y+1,62,12)
+		hud.draw_rect(role_r,Color(0.06,0.12,0.24,0.88))
+		hud.draw_rect(role_r,Color(cyan_c if selected else gold_c,0.52),false,0.8)
+		hud.label(role_r.position.x+31,role_r.position.y+9.5,role_s,7,cyan_c if selected else gold_c,true)
 
 	hud.draw_line(Vector2(60,502),Vector2(1220,502),Color(gold_c,0.34),1.0)
 	var spec:Array = TechniqueSpec.SPECS[skill_cursor]
-	var head := "%s   •   %s   •   Hồi %.1f s   |   %s"%[
-		TechniqueSpec.NAMES[skill_cursor],TechniqueSpec.TAGS[skill_cursor],float(spec[2])/60.0,
+	var head := "%s  [%s]   •   %s   •   Hồi %.1f s   |   %s"%[
+		TechniqueSpec.NAMES[skill_cursor],TechniqueSpec.ROLES[skill_cursor],TechniqueSpec.TAGS[skill_cursor],float(spec[2])/60.0,
 		HeroSpec.PASSIVES[h_id]]
 	hud.label(62,524,head,12,cyan_c)
 	var desc:Array = TechniqueSpec.DESC[skill_cursor]
