@@ -488,3 +488,57 @@
 | **720p Low** (`release-1797697625-18404`, `n=62,841/85,519`, `resumes=2`) | `1.51 ms` (`660.1 FPS`) · P95/P99 `9.37/11.39 ms` · `>8ms: 11.0%` | **`0.85 ms` (`1180.6 FPS`)** · P95/P99 **`5.32/7.54 ms`** · `>8ms: 0.7%` | **FPS `+78.9%`, P95 `-43.2%`** |
 | **Sân rộng thực tế (`step_18` Shogun)** | `1,032 draws` | **`933 draws`** | **`-99 draws` (`-9.6%`)** |
 | **Peak VRAM / Orphans** | `571.6 / 278.9 MiB` · `0` | **`571.4 / 281.0 MiB` · `0`** | 0 rò rỉ |
+
+
+## Bước 13 — Wave 11: ECLIPSE REAL MATERIALS, FLUID VFX & CINEMATIC LENS (11A → 11F) · *tự kiểm bởi Gemini*
+
+- **Ảnh kiểm chứng Pha 11A + 11B + 11D + 11E (`1920×1080`, Ô 1 Sân Huyết Nguyệt sàn đá phiến Nhật PBR tối ẩm phản chiếu đỏ sâu + camera cận chiến góc thấp, Ô 2 Hố đá vỡ `dark_rock` PBR normal/roughness/AO + khe sáng gọn, Ô 3 Đỉnh Tuyết `snow_02` PBR + 3-point rim tách nổi Hero & Boss, Ô 4 `Viêm Vương` VRM chất liệu áo chàm-than + detail normal hết đen bệt):** ![Pha 11A+11B+11D+11E: PBR thật, ánh sáng 3-point, tương phản sàn & camera cận chiến](report_shots/step_20_11abde_pbr_lighting_camera.png)
+- **Ảnh kiểm chứng Pha 11C (`1920×1080`, Ô 1 Cụm băng rạn nội khối + sương lạnh flipbook Blender + `w11_gpu_frost` + khúc xạ `mode=2`, Ô 2 Xoáy lửa flipbook thể tích Blender + `w11_gpu_embers` + méo nhiệt `mode=1`, Ô 3 Hồ quang sét fractal Blender + tia bò mặt đất mảnh sắc + `w11_gpu_plasma` + sóng xung kích `mode=0`, Ô 4 Parry Clash tia lửa mảnh sắc + lưỡi liềm thư pháp `fx_slash_arc.png`):** ![Pha 11C: Flipbook Blender, GPUParticles3D & Shader méo không gian](report_shots/step_21_11c_gpu_vfx_distortion.png)
+
+### Các hạng mục chính đã triển khai (Hướng A: Poly Haven CC0 + Blender 4.3.2)
+
+1. **Pha 11A — 15 PBR CC0 1K & 5 Flipbook VFX Bake 3D (`art_source/fetch_wave11_pbr.py`, `art_source/build_wave11_vfx_sheets.py`, `custom_assets/LICENSES.md`):**
+   - Tải & xác minh MD5/1024×1024 đủ 15 tệp PBR CC0 1.0 từ Poly Haven (`dark_rock`, `japanese_stone_wall`, `patterned_slate_tiles`, `snow_02`, `metal_plate`, `fabric_leather_02`) vào `game/assets/pbr/`, chuyển sang VRAM Compressed S3TC/BPTC + mipmaps (`compress/mode=2`, `mipmaps/generate=true`, giảm `.pck` từ `64.4 MiB → 52.7 MiB`).
+   - Dùng **Blender 4.3.2 Cycles** bake 5 tệp `1024×1024` RGBA (`fx_fire_flipbook.png`, `fx_lightning_flipbook.png`, `fx_frost_mist_flipbook.png`, `fx_slash_arc.png`, `fx_smoke_ring.png`); đã re-bake sửa vòng lặp kín trên `fx_slash_arc`, gợn mép `fx_smoke_ring` và dải màu lõi lửa nóng trên `fx_fire_flipbook`. Ghi đủ nguồn, tác giả, giấy phép, dung lượng & SHA-256 vào `custom_assets/LICENSES.md`.
+2. **Pha 11B — PBR Sàn, Hố Đá Vỡ 3D, Băng Pha Lê & Chất Liệu Nhân Vật (`game/art/dial.gdshader`, `game/art/sanctum.gd`, `game/art/arena_destruction.gd`, `game/art/crater_decal.gdshader`, `game/art/anime_cel.gdshader`, `game/art/anime_avatar.gd`, `game/art/ice_crystal.gdshader`):**
+   - Gắn PBR `Albedo + Normal + ARM (AO/Roughness)` theo biome lên sàn rộng (`arena_radius > 13.5`, giữ nguyên sân cổ điển `12m`), có macro-warp xoay góc chống lặp gạch.
+   - Gắn PBR `dark_rock` (triplanar normal + roughness + AO) cho 10 hố đá vỡ và 24 mảnh đá bay; thu gọn `build_crater_veins_mesh()` nép sát khe đá vỡ.
+   - Thêm detail normal (`fabric_leather_nor_gl.jpg` cho Cloth, `metal_plate_nor_gl.jpg` cho Metal) và nâng dải `dark_fantasy_cloth` sang chàm-than có nếp gấp rõ ràng (hết đen bệt & không sáng xám).
+   - Bổ sung rạn nội khối và cổ sương tuyết trắng đục cho `ice_crystal.gdshader`.
+3. **Pha 11C — `GPUParticles3D` Chiến Đấu & Shader Méo Không Gian (`game/art/vfx_flipbook.gdshader`, `game/art/vfx_distortion.gdshader`, `game/art/skill_spectacle.gd`):**
+   - Nâng cấp `vfx_flipbook.gdshader` với `soft_depth_fade` và `alpha_erosion` (mềm mép giao sàn, tan lửa/khói tự nhiên).
+   - Nâng cấp `vfx_distortion.gdshader` thành 3 chế độ (`0` = shockwave ring, `1` = heat-haze lửa, `2` = cryo/hydro ripple).
+   - Thêm pool cố định 4 tấm `frost_plumes` và 4 hệ `GPUParticles3D` (`w11_gpu_embers`, `w11_gpu_frost`, `w11_gpu_sparks`, `w11_gpu_plasma`, tự dừng & ẩn sạch trong `clear()`), làm mảnh lưới sét `_build_ground_arc_mesh()`, thu gọn `clash_starburst_rig` để nhìn rõ mặt chiến binh khi Parry Clash.
+4. **Pha 11D — Chỉ Đạo Ánh Sáng 3-Point & Tương Phản Sàn (`game/art/dial.gdshader`, `game/art/sanctum.gd`, `game/art/post_fx.gdshader`):**
+   - Hạ độ chói sàn Huyết Nguyệt, giữ phản xạ đỏ sâu chỉ trong vũng nước, thêm `outer_vignette` gom trọng tâm vào trận đấu.
+   - Cân lại `ambient_light_energy` (`0.34–0.44`), `fill`, `tonemap_white=2.75`, `glow_hdr_threshold=1.52`, `contrast=1.13` và bổ sung 2 đèn rim không đổ bóng (`hero_rim_omni`, `boss_rim_omni`, chỉ bật trên sân rộng `>13.5m` ở chế độ Normal/Full).
+5. **Pha 11E — Camera Cận Chiến Sân Rộng (`game/art/orbit.gd`):**
+   - Trên sân rộng (`d.radius > 13.5`), kéo camera gần theo `melee_t` (giảm `length` đến `1.62m`, hạ `tilt`, FOV `51.5°–56°`), tự nới mượt cho Boss khổng lồ (`giant_pad`) & không chiến (`air_pad`), tăng độ mượt orbit/roll đòn nặng (vẫn tôn trọng `F1`/`F2` và giữ nguyên sân `12m`).
+6. **Pha 11F — Nhóm Kiểm Thử `#21`, Rà Thị Giác & Đóng Gói (`tests/anime_pipeline.gd`, `art_source/wave11_capture.gd`):**
+   - Bổ sung nhóm test `#21` (`ANIME_PIPELINE checks=392 failures=0`); sửa lỗi gọi thiếu `--` và `normal|low` khi chạy `release_bench` trên `.exe`.
+
+### Kết quả tự kiểm 8/8 cổng trên bản cuối Wave 11 (*tự kiểm bởi Gemini*)
+
+| Cổng | Bài kiểm thử | Kết quả thực đo |
+| :--- | :--- | :--- |
+| **Cổng 1** | `python tools/check.py` | **PASS** (`RESULT 846/846 failed=0`, `KNIGHT_SKIN 67/67 faults=0`, `HERO_MOTION 26/26 faults=0`, `WEAPON_ARTS 24/24 faults=0`, `IMPACT 45/45 faults=0`, exit `0`) |
+| **Cổng 2** | `tests/anime_pipeline.gd` | **PASS** (`ANIME_PIPELINE checks=392 failures=0` — gồm nhóm Wave 11 `#21`, pass lại cả sau khi nén VRAM PBR) |
+| **Cổng 3** | `tests/techniques.gd` | **PASS** (`TECHNIQUES cases=16 faults=0`, exit `0`) |
+| **Cổng 4** | `tests/expansion.gd` | **PASS** (`EXPANSION cases=94 faults=0`, exit `0`) |
+| **Cổng 5** | `tests/skill_matrix.gd` | **PASS** (`M03 pairs=24 fights=12 failures=0`, exit `0`) |
+| **Cổng 6** | `python tools/playtest.py --smoke` | **PASS** (`P01-smoke-20261220-005857-812018`, exit `0`) |
+| **Cổng 7** | `art_source/outline_review.gd` (Vulkan RTX 4050) | **PASS** (`OUTLINE faults=0 rejected=0`, exit `0`, đã xác nhận lại sau khi nén VRAM PBR) |
+| **Cổng 8** | Xuất Win64 release + Benchmark `.exe` + ZIP + SHA-256 | **PASS** (`BENCH_END ok=true` cả 1080p & 720p, `ZIP_VERIFY matched=101/101 bad=0`, `_temp/` đã xóa sạch) |
+
+### Bản phát hành cục bộ Wave 11 & So sánh Benchmark thực tế RTX 4050 (Wave 10 vs Wave 11)
+
+- **File chạy cục bộ:** `build/windows/EclipseAscension.exe` (`109,268,480 B` / `104.2 MiB`, SHA-256: `d34d36f3be1a6c49c56525ae86469b92e4f417ddf0b43cf00dd80c385c4b0562`) + `build/windows/EclipseAscension.pck` (`55,286,156 B` / `52.7 MiB`, SHA-256: `e53841034e1bc611a999a14c2e78ef211b975acf6f8c4ef9bd24a92b27eaf3d2`) + `build/windows/custom_assets/` (`99` tệp).
+- **Gói ZIP cục bộ (chưa commit/push/publish):** `build/EclipseAscension-win64-wave11.zip` (`223,502,438 B` / `213.1 MiB`, SHA-256: `d505dd8997157cd0fd89d89f05dfc9cbb954305679edc65d427855e2f82632a3`, `ZIP_VERIFY matched=101/101 bad=0`).
+
+| Cấu hình (`-- --release-bench match normal\|low`) | Wave 10 (sau tối ưu) | **Wave 11 (PBR + VFX + 3-Point)** | Ghi chú |
+| :--- | :---: | :---: | :--- |
+| **Khởi động `TITLE_US` (1080p / 720p)** | `7.41 s` / `6.28 s` | **`9.50 s` / `8.42 s`** | +2.1s do nạp thêm 15 PBR + 5 VFX 1K |
+| **1080p Normal** (`release-1797704282-20692`, `n=14,242/21,955`) | `3.98 ms` (`251.2 FPS`) · P95/P99 `8.19/10.61 ms` · `>8ms: 5.6%` | **`3.86 ms` (`259.1 FPS`)** · P95/P99 **`9.93/11.93 ms`** · `>8ms: 13.0%` | **Vượt xa mục tiêu 144 FPS** |
+| **1080p Normal — Draws / Primitives** | `612` / `485,119` | **`612` / `485,119`** | 0 phát sinh draw call |
+| **720p Low** (`release-1797704433-23432`, `n=55,201/84,343`) | `0.85 ms` (`1180.6 FPS`) · P95/P99 `5.32/7.54 ms` · `>8ms: 0.7%` | **`0.80 ms` (`1253.1 FPS`)** · P95/P99 **`5.05/8.14 ms`** · `>8ms: 1.1%` | **FPS +6.1%, P95 -5.1%** |
+| **Peak VRAM / Orphans / Resumes** | `571.4 / 281.0 MiB` · `0` · `0/2` | **`596.8 / 304.9 MiB` · `0` · `0/0`** | Chỉ **+25.4 MiB** VRAM, 0 rò rỉ |

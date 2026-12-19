@@ -13,6 +13,11 @@ uniform sampler2D normal_tex : hint_normal, filter_linear_mipmap, repeat_enable;
 uniform bool has_normal_tex = false;
 uniform float normal_scale = 0.85;
 
+uniform sampler2D detail_normal_tex : hint_normal, filter_linear_mipmap, repeat_enable;
+uniform bool has_detail_normal = false;
+uniform float detail_normal_scale = 0.35;
+uniform float detail_uv_scale = 6.0;
+
 uniform sampler2D emission_tex : source_color, hint_default_black, filter_linear_mipmap, repeat_enable;
 uniform bool has_emission_tex = false;
 uniform vec3 emission_color : source_color = vec3(0.0);
@@ -61,25 +66,38 @@ void fragment() {
 			float sat_c = max(col.r, max(col.g, col.b)) - min(col.r, min(col.g, col.b));
 			float lum_c = dot(col, vec3(0.299, 0.587, 0.114));
 			if (sat_c < 0.075 && (col.r - col.b) < 0.035 && lum_c > 0.44) {
-				col = mix(col, vec3(0.036, 0.040, 0.072), dark_fantasy_cloth * smoothstep(0.44, 0.62, lum_c));
+				// Wave-11B: Rich charcoal-indigo cloth with preserved fold contrast (no crushed flat black or pale grey!)
+				vec3 graded_sleeve = mix(vec3(0.042, 0.048, 0.078), vec3(0.095, 0.108, 0.155), smoothstep(0.46, 0.88, lum_c));
+				col = mix(col, graded_sleeve, dark_fantasy_cloth * smoothstep(0.42, 0.60, lum_c));
 			}
 		}
 	} else if (surface_kind == 2) {
 		col *= 0.76;
 	} else if (surface_kind == 0) {
-		col *= 0.84;
+		col *= 0.88;
 		if (dark_fantasy_cloth > 0.01) {
 			float lum = dot(col, vec3(0.299, 0.587, 0.114));
-			vec3 obsidian = mix(col * 0.28, vec3(0.032, 0.036, 0.068), smoothstep(0.18, 0.58, lum));
-			col = mix(col, obsidian, dark_fantasy_cloth * 0.94);
+			vec3 charcoal_indigo = mix(col * 0.44, vec3(0.095, 0.112, 0.175), smoothstep(0.22, 0.68, lum));
+			// Retain ~28% original hue/fold detail so cloth never collapses to a flat silhouette
+			charcoal_indigo = mix(charcoal_indigo, col * 0.72, 0.28);
+			col = mix(col, charcoal_indigo, dark_fantasy_cloth * 0.88);
 		}
 	}
 	if (flash_amount > 0.001) {
 		col = mix(col, vec3(1.15, 0.96, 1.04), clamp(flash_amount, 0.0, 0.82));
 	}
-	if (has_normal_tex) {
+	if (has_normal_tex && has_detail_normal && (surface_kind == 0 || surface_kind == 4)) {
+		vec3 base_n = texture(normal_tex, UV).rgb * 2.0 - 1.0;
+		vec3 det_n = texture(detail_normal_tex, UV * detail_uv_scale).rgb * 2.0 - 1.0;
+		vec3 blended_n = normalize(vec3(base_n.xy * normal_scale + det_n.xy * detail_normal_scale, max(0.25, base_n.z)));
+		NORMAL_MAP = blended_n * 0.5 + 0.5;
+		NORMAL_MAP_DEPTH = 1.0;
+	} else if (has_normal_tex) {
 		NORMAL_MAP = texture(normal_tex, UV).rgb;
 		NORMAL_MAP_DEPTH = (surface_kind == 1) ? normal_scale * 0.35 : normal_scale;
+	} else if (has_detail_normal && (surface_kind == 0 || surface_kind == 4)) {
+		NORMAL_MAP = texture(detail_normal_tex, UV * detail_uv_scale).rgb;
+		NORMAL_MAP_DEPTH = detail_normal_scale;
 	}
 	ALBEDO = col;
 	ROUGHNESS = (surface_kind == 1) ? 0.76 : ((surface_kind == 2) ? 0.38 : ((surface_kind == 4) ? min(roughness_val, 0.30) : roughness_val));
@@ -160,16 +178,17 @@ void light() {
 	} else if (surface_kind == 3) {
 		spec += vec3(1.0) * smoothstep(0.92, 0.98, nh) * 0.65;
 	} else if (surface_kind == 0) {
-		spec += mix(vec3(0.72, 0.80, 0.96), ALBEDO, 0.5) * pow(nh, 18.0) * 0.16 * cel;
+		spec += mix(vec3(0.76, 0.84, 1.0), ALBEDO * 1.45, 0.42) * pow(nh, 16.0) * 0.28 * cel;
 	}
 
 	// Crisp Anime Backlit Rim Light (separates silhouette from dark arenas cleanly)
 	if (LIGHT_IS_DIRECTIONAL && rim_strength > 0.01) {
-		float rim_pow = (surface_kind == 1) ? 0.66 : 0.48;
-		float rim_mask = smoothstep(rim_pow, 0.90, 1.0 - nv) * smoothstep(-0.28, 0.42, nl);
-		float back_bias = mix(0.32, 1.12, 1.0 - smoothstep(-0.8, 0.25, dot(VIEW, LIGHT)));
-		vec3 rim_col = (surface_kind == 1) ? vec3(1.0, 0.84, 0.78) : mix(vec3(0.86, 0.94, 1.0), ALBEDO * 1.35, 0.35);
-		spec += rim_col * rim_mask * back_bias * rim_strength * ((style_preset == 2) ? 1.22 : 0.78);
+		float rim_pow = (surface_kind == 1) ? 0.66 : ((surface_kind == 4) ? 0.42 : 0.45);
+		float rim_mask = smoothstep(rim_pow, 0.88, 1.0 - nv) * smoothstep(-0.32, 0.42, nl);
+		float back_bias = mix(0.42, 1.24, 1.0 - smoothstep(-0.8, 0.25, dot(VIEW, LIGHT)));
+		vec3 rim_col = (surface_kind == 1) ? vec3(1.0, 0.84, 0.78) : mix(vec3(0.88, 0.95, 1.0), ALBEDO * 1.45, 0.32);
+		float kind_boost = (surface_kind == 4) ? 1.28 : ((surface_kind == 0) ? 1.15 : 1.0);
+		spec += rim_col * rim_mask * back_bias * rim_strength * kind_boost * ((style_preset == 2) ? 1.22 : 0.86);
 	}
 
 	vec3 hi = flux * spec;

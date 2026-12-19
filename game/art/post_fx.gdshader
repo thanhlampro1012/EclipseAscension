@@ -83,5 +83,7 @@ void fragment() {
 		col = cool_m;
 	}
 
-	COLOR = vec4(col, 1.0);
+	// Wave-11D: Soft cinematic edge vignette active only when post_fx overlay itself is active
+	float vig = 1.0 - smoothstep(0.45, 0.88, dist) * 0.16;
+	COLOR = vec4(col * vig, 1.0);
 }

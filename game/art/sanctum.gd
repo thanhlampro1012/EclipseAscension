@@ -7,6 +7,19 @@ const PerimeterWorld = preload("res://game/art/perimeter_world.gd")
 const AnimeAssets = preload("res://game/art/anime_assets.gd")
 const WeatherFX = preload("res://game/art/weather_fx.gd")
 const Phase2Arena = preload("res://game/art/phase2_arena.gd")
+# Wave-11B: Real 1K CC0 PBR Floor Textures (Poly Haven, wide arenas only!)
+const PBR_ROCK_DIFF = preload("res://game/assets/pbr/dark_rock_diff.jpg")
+const PBR_ROCK_NOR = preload("res://game/assets/pbr/dark_rock_nor_gl.jpg")
+const PBR_ROCK_ARM = preload("res://game/assets/pbr/dark_rock_arm.jpg")
+const PBR_JSTONE_DIFF = preload("res://game/assets/pbr/japanese_stone_diff.jpg")
+const PBR_JSTONE_NOR = preload("res://game/assets/pbr/japanese_stone_nor_gl.jpg")
+const PBR_JSTONE_ARM = preload("res://game/assets/pbr/japanese_stone_arm.jpg")
+const PBR_SLATE_DIFF = preload("res://game/assets/pbr/slate_tiles_diff.jpg")
+const PBR_SLATE_NOR = preload("res://game/assets/pbr/slate_tiles_nor_gl.jpg")
+const PBR_SLATE_ARM = preload("res://game/assets/pbr/slate_tiles_arm.jpg")
+const PBR_SNOW_DIFF = preload("res://game/assets/pbr/snow_02_diff.jpg")
+const PBR_SNOW_NOR = preload("res://game/assets/pbr/snow_02_nor_gl.jpg")
+const PBR_SNOW_ARM = preload("res://game/assets/pbr/snow_02_arm.jpg")
 var hall:MirrorHall
 var perimeter:Node3D
 var weather:WeatherFX
@@ -21,7 +34,11 @@ var last_animate_t := -1.0
 var sun:DirectionalLight3D
 var fill := DirectionalLight3D.new()
 var rim_accent := DirectionalLight3D.new()
+var hero_rim_omni := OmniLight3D.new()
+var boss_rim_omni := OmniLight3D.new()
 var bounce := OmniLight3D.new()
+var _last_hero_rim := Vector3(9999,9999,9999)
+var _last_boss_rim := Vector3(9999,9999,9999)
 var air:Environment
 var dust:GPUParticles3D
 var relics:Array[Node3D] = []
@@ -123,6 +140,19 @@ func _ready():
 	rim_accent.light_energy = 0.0
 	rim_accent.shadow_enabled = false
 	add_child(rim_accent)
+	# Wave-11D: Lightweight non-shadowing 3-point tracking rim lights (wide arenas only)
+	hero_rim_omni.omni_range = 6.5
+	hero_rim_omni.omni_attenuation = 1.25
+	hero_rim_omni.light_energy = 1.35
+	hero_rim_omni.shadow_enabled = false
+	hero_rim_omni.visible = false
+	add_child(hero_rim_omni)
+	boss_rim_omni.omni_range = 9.5
+	boss_rim_omni.omni_attenuation = 1.15
+	boss_rim_omni.light_energy = 1.65
+	boss_rim_omni.shadow_enabled = false
+	boss_rim_omni.visible = false
+	add_child(boss_rim_omni)
 	bounce.omni_range = 11.0
 	bounce.omni_attenuation = 0.78
 	add_child(bounce)
@@ -545,10 +575,17 @@ func update_atmosphere():
 		var use_rim := full and floor_radius > 13.5
 		rim_accent.visible = use_rim
 		if use_rim:
-			rim_accent.light_energy = 0.74 if map_theme in [5,6,2] else (0.64 if map_theme in [1,3] else 0.58)
-			rim_accent.light_color = Color("5cf2ff") if map_theme == 5 else (Color("b8dcff") if map_theme in [2,6] else (Color("ff7aa2") if map_theme == 1 else (Color("c884ff") if map_theme == 3 else Color("ffd6a8"))))
+			rim_accent.light_energy = 0.88 if map_theme in [5,6,2] else (0.78 if map_theme in [1,3] else 0.72)
+			rim_accent.light_color = Color("5cf2ff") if map_theme == 5 else (Color("c4e4ff") if map_theme in [2,6] else (Color("ff92b6") if map_theme == 1 else (Color("d498ff") if map_theme == 3 else Color("ffe0b8"))))
 		else:
 			rim_accent.light_energy = 0.0
+	if hero_rim_omni and boss_rim_omni:
+		var use_3pt := full and floor_radius > 13.5
+		hero_rim_omni.visible = use_3pt
+		boss_rim_omni.visible = use_3pt
+		if use_3pt:
+			hero_rim_omni.light_color = Color("d8ecff") if map_theme in [0,2,4,6] else (Color("ffe0ea") if map_theme == 1 else (Color("e2d2ff") if map_theme == 3 else Color("b4fbff")))
+			boss_rim_omni.light_color = Color("ff7ca8") if map_theme == 1 else (Color("7ae4ff") if map_theme in [2,5] else (Color("c87cff") if map_theme == 3 else (Color("ffc888") if map_theme == 4 else (Color("b8dcff") if map_theme == 6 else Color("ffb670")))))
 	if petals:
 		petals.visible = full and (not is_dragon or map_theme==3)
 		petals.emitting = petals.visible
@@ -661,6 +698,7 @@ func set_floor_radius(r:float):
 		air.fog_depth_end = 43.0+(floor_radius-12.0)*2.35
 	sun.directional_shadow_max_distance = maxf(34.0,floor_radius*2.65)
 	dial.set_shader_parameter("arena_radius",floor_radius)
+	dial.set_shader_parameter("use_pbr_floor",floor_radius > 13.5)
 	furnace.set_shader_parameter("arena_radius",floor_radius)
 	if hall: hall.ice.set_shader_parameter("arena_radius",floor_radius)
 	update_atmosphere()
@@ -850,63 +888,96 @@ func select_arena(dragon:bool,mirrors=null,theme:=0,radius:=12.0):
 	air.sky.sky_material.set_shader_parameter("caldera",dragon and theme==0)
 	air.sky.sky_material.set_shader_parameter("map_theme",theme)
 	dial.set_shader_parameter("map_theme",theme)
+	# Wave-11B: Bind real CC0 1K PBR floor maps per biome (wide arenas only via use_pbr_floor)
+	if theme in [1,4]:
+		dial.set_shader_parameter("pbr_albedo",PBR_JSTONE_DIFF)
+		dial.set_shader_parameter("pbr_normal",PBR_JSTONE_NOR)
+		dial.set_shader_parameter("pbr_arm",PBR_JSTONE_ARM)
+		dial.set_shader_parameter("pbr_uv_scale",0.25)
+		dial.set_shader_parameter("pbr_normal_strength",0.92)
+		dial.set_shader_parameter("pbr_albedo_mix",0.58)
+	elif theme in [2,3]:
+		dial.set_shader_parameter("pbr_albedo",PBR_ROCK_DIFF)
+		dial.set_shader_parameter("pbr_normal",PBR_ROCK_NOR)
+		dial.set_shader_parameter("pbr_arm",PBR_ROCK_ARM)
+		dial.set_shader_parameter("pbr_uv_scale",0.20)
+		dial.set_shader_parameter("pbr_normal_strength",1.05 if theme == 3 else 0.72)
+		dial.set_shader_parameter("pbr_albedo_mix",0.64 if theme == 3 else 0.42)
+	elif theme == 6:
+		dial.set_shader_parameter("pbr_albedo",PBR_SNOW_DIFF)
+		dial.set_shader_parameter("pbr_normal",PBR_SNOW_NOR)
+		dial.set_shader_parameter("pbr_arm",PBR_SNOW_ARM)
+		dial.set_shader_parameter("pbr_uv_scale",0.18)
+		dial.set_shader_parameter("pbr_normal_strength",0.95)
+		dial.set_shader_parameter("pbr_albedo_mix",0.66)
+	else:
+		dial.set_shader_parameter("pbr_albedo",PBR_SLATE_DIFF)
+		dial.set_shader_parameter("pbr_normal",PBR_SLATE_NOR)
+		dial.set_shader_parameter("pbr_arm",PBR_SLATE_ARM)
+		dial.set_shader_parameter("pbr_uv_scale",0.22)
+		dial.set_shader_parameter("pbr_normal_strength",0.88)
+		dial.set_shader_parameter("pbr_albedo_mix",0.60)
 	furnace.set_shader_parameter("storm_mode",theme in [3,6])
 	furnace.set_shader_parameter("snow_mode",theme==6)
 	floor_mesh.material_override = furnace if dragon else dial
 	is_dragon = dragon
 	is_ice = mirrors!=null
 	grade(dragon,is_ice)
+	var wide_l := radius > 13.5
+	air.tonemap_white = 2.75 if wide_l else 2.55
+	air.glow_hdr_threshold = 1.52 if wide_l else 1.42
+	air.glow_bloom = 0.032 if wide_l else 0.038
 	if theme==1:
-		air.ambient_light_color = Color("f0a4c2")
-		air.ambient_light_energy = 0.76
-		air.fog_light_color = Color("6b2648")
-		air.fog_density = 0.18
-		air.adjustment_saturation = 1.16
-		sun.rotation_degrees = Vector3(-28,-146,0) if radius > 13.5 else Vector3(-26,-160,0)
+		air.ambient_light_color = Color("b896a8") if wide_l else Color("f0a4c2")
+		air.ambient_light_energy = 0.36 if wide_l else 0.76
+		air.fog_light_color = Color("461e34") if wide_l else Color("6b2648")
+		air.fog_density = 0.16 if wide_l else 0.18
+		air.adjustment_saturation = 1.04 if wide_l else 1.16
+		sun.rotation_degrees = Vector3(-28,-146,0) if wide_l else Vector3(-26,-160,0)
 	elif theme==2:
-		air.ambient_light_color = Color("9cc8ff")
-		air.ambient_light_energy = 0.74
-		air.fog_light_color = Color("224488")
-		air.fog_density = 0.16
-		air.adjustment_saturation = 1.14
-		sun.rotation_degrees = Vector3(-30,-136,0) if radius > 13.5 else Vector3(-26,-160,0)
+		air.ambient_light_color = Color("8ca8d4") if wide_l else Color("9cc8ff")
+		air.ambient_light_energy = 0.38 if wide_l else 0.74
+		air.fog_light_color = Color("1e3a6e") if wide_l else Color("224488")
+		air.fog_density = 0.15 if wide_l else 0.16
+		air.adjustment_saturation = 1.06 if wide_l else 1.14
+		sun.rotation_degrees = Vector3(-30,-136,0) if wide_l else Vector3(-26,-160,0)
 	elif theme==3:
-		air.ambient_light_color = Color("b698ec")
-		air.ambient_light_energy = 0.68
-		air.fog_light_color = Color("4a226c")
-		air.fog_density = 0.22
-		air.adjustment_saturation = 1.16
-		bounce.light_color = Color("ff4ca8")
-		sun.rotation_degrees = Vector3(-26,-152,0) if radius > 13.5 else Vector3(-26,-160,0)
+		air.ambient_light_color = Color("9480b8") if wide_l else Color("b698ec")
+		air.ambient_light_energy = 0.34 if wide_l else 0.68
+		air.fog_light_color = Color("321a4e") if wide_l else Color("4a226c")
+		air.fog_density = 0.20 if wide_l else 0.22
+		air.adjustment_saturation = 1.05 if wide_l else 1.16
+		bounce.light_color = Color("e84896")
+		sun.rotation_degrees = Vector3(-26,-152,0) if wide_l else Vector3(-26,-160,0)
 	elif theme==4:
-		air.ambient_light_color = Color("e4be9c")
-		air.ambient_light_energy = 0.78
-		air.fog_light_color = Color("7a5040")
+		air.ambient_light_color = Color("c2a68c") if wide_l else Color("e4be9c")
+		air.ambient_light_energy = 0.44 if wide_l else 0.78
+		air.fog_light_color = Color("644438") if wide_l else Color("7a5040")
 		air.fog_density = 0.11
 		air.tonemap_exposure = 0.94
-		air.adjustment_saturation = 1.16
-		sun.rotation_degrees = Vector3(-35,-118,0) if radius > 13.5 else Vector3(-26,-160,0)
+		air.adjustment_saturation = 1.06 if wide_l else 1.16
+		sun.rotation_degrees = Vector3(-35,-118,0) if wide_l else Vector3(-26,-160,0)
 	elif theme==5:
-		air.ambient_light_color = Color("8ed8ea")
-		air.ambient_light_energy = 0.72
-		air.fog_light_color = Color("16445a")
-		air.fog_density = 0.16
-		air.adjustment_saturation = 1.15
+		air.ambient_light_color = Color("7eb6c6") if wide_l else Color("8ed8ea")
+		air.ambient_light_energy = 0.36 if wide_l else 0.72
+		air.fog_light_color = Color("14384a") if wide_l else Color("16445a")
+		air.fog_density = 0.15 if wide_l else 0.16
+		air.adjustment_saturation = 1.05 if wide_l else 1.15
 		bounce.light_color = Color("36f2ff")
-		sun.rotation_degrees = Vector3(-24,-152,0) if radius > 13.5 else Vector3(-26,-160,0)
+		sun.rotation_degrees = Vector3(-24,-152,0) if wide_l else Vector3(-26,-160,0)
 	elif theme==6:
-		air.ambient_light_color = Color("b2c8eb")
-		air.ambient_light_energy = 0.74
-		air.fog_light_color = Color("344a72")
-		air.fog_density = 0.17
-		air.tonemap_exposure = 0.98
-		air.adjustment_saturation = 1.12
+		air.ambient_light_color = Color("96acc8") if wide_l else Color("b2c8eb")
+		air.ambient_light_energy = 0.42 if wide_l else 0.74
+		air.fog_light_color = Color("2a3e60") if wide_l else Color("344a72")
+		air.fog_density = 0.16 if wide_l else 0.17
+		air.tonemap_exposure = 0.96 if wide_l else 0.98
+		air.adjustment_saturation = 1.02 if wide_l else 1.12
 		bounce.light_color = Color("8cc2ff")
-		sun.rotation_degrees = Vector3(-31,-138,0) if radius > 13.5 else Vector3(-26,-160,0)
+		sun.rotation_degrees = Vector3(-31,-138,0) if wide_l else Vector3(-26,-160,0)
 	else:
-		air.ambient_light_energy = 0.70 if radius > 13.5 else (0.53 if is_ice else 0.62)
-		air.fog_density = 0.18 if radius > 13.5 else (0.34 if dragon else (0.26 if is_ice else 0.28))
-		sun.rotation_degrees = Vector3(-28,-132,0) if radius > 13.5 else Vector3(-26,-160,0)
+		air.ambient_light_energy = 0.40 if wide_l else (0.53 if is_ice else 0.62)
+		air.fog_density = 0.16 if wide_l else (0.34 if dragon else (0.26 if is_ice else 0.28))
+		sun.rotation_degrees = Vector3(-28,-132,0) if wide_l else Vector3(-26,-160,0)
 	set_floor_radius(radius)
 	if perimeter: perimeter.set_biome(theme,dragon,is_ice)
 	if weather: weather.configure(theme,dragon,is_ice,floor_radius)
@@ -956,13 +1027,23 @@ func animate(time:float, d,dawn:=0.0,gate_boost:=0.0):
 			q_focus = 0.78*smoothstep(0.0,5.0,float(d.age))*(1.0-smoothstep(float(td[0])+4.0,float(td[1]),float(d.age)))
 		elif d.hero_id>0 and d.action in d.WeaponSpec.ARTS:
 			q_focus = 0.55*sin(PI*clampf(float(d.age)/20.0,0.0,1.0))
-	var base_amb := 0.40 if map_theme in [4,6] else (0.51 if d.mirrors!=null else 0.58)
-	var base_fill := 0.64 if map_theme in [4,6] else (0.80 if d.mirrors!=null else 0.88)
-	var base_con := 1.095 if map_theme in [4,6] else (1.055 if d.mirrors!=null else 1.045)
-	var want_sun_e := (1.36 if map_theme in [4,6] else 1.84)*(1.0-0.18*q_focus)
+	var wide_c := floor_radius > 13.5
+	var base_amb := (0.38 if map_theme in [1,3,5] else (0.43 if map_theme in [4,6] else 0.40)) if wide_c else (0.40 if map_theme in [4,6] else (0.51 if d.mirrors!=null else 0.58))
+	var base_fill := (0.52 if map_theme in [1,3,5] else 0.60) if wide_c else (0.64 if map_theme in [4,6] else (0.80 if d.mirrors!=null else 0.88))
+	var base_con := 1.13 if wide_c else (1.095 if map_theme in [4,6] else (1.055 if d.mirrors!=null else 1.045))
+	var want_sun_e := (1.52 if map_theme in [4,6] else 1.88)*(1.0-0.18*q_focus)
 	var want_amb_e := base_amb*(1.0-0.44*q_focus)
 	var want_fill_e := base_fill*(1.0-0.40*q_focus)
 	var want_con := base_con+0.085*q_focus
+	if wide_c and not is_low and not is_reduced and hero_rim_omni and boss_rim_omni:
+		var h_rim_p:Vector3 = d.hero + Vector3(-1.6,2.35,-1.8)
+		var b_rim_p:Vector3 = d.boss + Vector3(2.2,3.1,-2.2)
+		if h_rim_p.distance_squared_to(_last_hero_rim) > 0.0025:
+			_last_hero_rim = h_rim_p
+			hero_rim_omni.position = h_rim_p
+		if b_rim_p.distance_squared_to(_last_boss_rim) > 0.0025:
+			_last_boss_rim = b_rim_p
+			boss_rim_omni.position = b_rim_p
 	if absf(want_sun_e - _last_sun_energy) > 0.0005:
 		_last_sun_energy = want_sun_e
 		sun.light_energy = want_sun_e

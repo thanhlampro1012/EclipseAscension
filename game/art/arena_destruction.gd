@@ -5,6 +5,9 @@ extends "res://game/art/forge.gd"
 # permanently on the arena floor when Bosses slam or Heroes unleash destructive elemental skills!
 
 const CRATER_SHADER = preload("res://game/art/crater_decal.gdshader")
+const TEX_ROCK_DIFF = preload("res://game/assets/pbr/dark_rock_diff.jpg")
+const TEX_ROCK_NOR = preload("res://game/assets/pbr/dark_rock_nor_gl.jpg")
+const TEX_ROCK_ARM = preload("res://game/assets/pbr/dark_rock_arm.jpg")
 const POOL_SIZE := 10
 const DEBRIS_COUNT := 24
 const PILLAR_COUNT := 6
@@ -98,14 +101,15 @@ func build_crater_veins_mesh(seed_i:int) -> ArrayMesh:
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for v_i in 8:
 		var ang := TAU * float(v_i) / 8.0 + 0.21 * sin(float(seed_i * 4 + v_i * 3))
-		var len_v := 0.68 + 0.34 * absf(cos(float(v_i * 3.7 + seed_i)))
-		var w0 := 0.068
-		var w1 := 0.016
+		# Wave-11 polish: Tight recessed magma/void fissures nestled inside the crater slabs (no spiky starfish!)
+		var len_v := 0.36 + 0.22 * absf(cos(float(v_i * 3.7 + seed_i)))
+		var w0 := 0.044
+		var w1 := 0.010
 		var dir := Vector3(cos(ang),0.0,sin(ang))
 		var side := Vector3(-dir.z,0.0,dir.x)
-		var p0 := dir * 0.18 + Vector3(0.0,0.09,0.0)
-		var pm := dir * (0.18 + len_v * 0.45) + side * (0.09 * sin(float(v_i * 5 + seed_i))) + Vector3(0.0,0.13,0.0)
-		var p1 := dir * (0.18 + len_v) + Vector3(0.0,0.045,0.0)
+		var p0 := dir * 0.14 + Vector3(0.0,0.052,0.0)
+		var pm := dir * (0.14 + len_v * 0.48) + side * (0.06 * sin(float(v_i * 5 + seed_i))) + Vector3(0.0,0.068,0.0)
+		var p1 := dir * (0.14 + len_v) + Vector3(0.0,0.036,0.0)
 		var n := Vector3.UP
 		for seg in [[p0,pm,w0,w0 * 0.65],[pm,p1,w0 * 0.65,w1]]:
 			var a:Vector3 = seg[0]; var b:Vector3 = seg[1]
@@ -137,15 +141,27 @@ func build_pool():
 		root.add_child(dec)
 
 		var stone_mat := StandardMaterial3D.new()
-		stone_mat.albedo_color = Color("161c28")
-		stone_mat.roughness = 0.28
-		stone_mat.metallic = 0.32
+		stone_mat.albedo_color = Color("5a6274")
+		stone_mat.albedo_texture = TEX_ROCK_DIFF
+		stone_mat.normal_enabled = true
+		stone_mat.normal_texture = TEX_ROCK_NOR
+		stone_mat.normal_scale = 1.35
+		stone_mat.roughness = 0.78
+		stone_mat.roughness_texture = TEX_ROCK_ARM
+		stone_mat.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_GREEN
+		stone_mat.ao_enabled = true
+		stone_mat.ao_texture = TEX_ROCK_ARM
+		stone_mat.ao_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
+		stone_mat.ao_light_affect = 0.65
+		stone_mat.uv1_triplanar = true
+		stone_mat.uv1_scale = Vector3(0.68,0.68,0.68)
+		stone_mat.metallic = 0.24
 		stone_mat.rim_enabled = true
-		stone_mat.rim = 0.45
-		stone_mat.rim_tint = 0.5
+		stone_mat.rim = 0.58
+		stone_mat.rim_tint = 0.45
 		stone_mat.emission_enabled = true
 		stone_mat.emission = Color("ff5814")
-		stone_mat.emission_energy_multiplier = 0.32
+		stone_mat.emission_energy_multiplier = 0.14
 
 		var vein_mat := StandardMaterial3D.new()
 		vein_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -172,14 +188,22 @@ func build_pool():
 			"root":root,"rim":rim,"veins":veins,"mat":mat,"stone":stone_mat,"vein_mat":vein_mat,
 			"active":false,"age":0.0,"rad":2.4,"col":Color("ff5c18")
 		})
-	# Pool of 24 3D Flying Physics Rock Debris Boulders (wet obsidian stone, NOT glowing pink cubes!)
+	# Pool of 24 3D Flying Physics Rock Debris Boulders (real PBR dark rock, NOT glowing pink cubes!)
 	var deb_mat := StandardMaterial3D.new()
-	deb_mat.albedo_color = Color("161a24")
-	deb_mat.roughness = 0.28
-	deb_mat.metallic = 0.36
+	deb_mat.albedo_color = Color("4c5466")
+	deb_mat.albedo_texture = TEX_ROCK_DIFF
+	deb_mat.normal_enabled = true
+	deb_mat.normal_texture = TEX_ROCK_NOR
+	deb_mat.normal_scale = 1.25
+	deb_mat.roughness = 0.80
+	deb_mat.roughness_texture = TEX_ROCK_ARM
+	deb_mat.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_GREEN
+	deb_mat.uv1_triplanar = true
+	deb_mat.uv1_scale = Vector3(0.85,0.85,0.85)
+	deb_mat.metallic = 0.22
 	deb_mat.emission_enabled = true
 	deb_mat.emission = Color("ff5818")
-	deb_mat.emission_energy_multiplier = 0.05
+	deb_mat.emission_energy_multiplier = 0.04
 	for j in DEBRIS_COUNT:
 		var m := MeshInstance3D.new()
 		m.mesh = slab_mid if j%3==0 else chunk_m
@@ -415,31 +439,31 @@ func add_crater(pos:Vector3,rad:float,elem:="fire",arena_r:=24.0):
 	rim.scale = Vector3(1.0,0.2,1.0)
 
 	var col := Color("ff5c18")
-	var stone_c := Color("0e1118")
+	var stone_c := Color("565e70")
 	match elem:
 		"fire","earth":
-			col = Color("ff6218"); stone_c = Color("0e1016")
+			col = Color("ff6218"); stone_c = Color("545c6e")
 		"ice","water":
-			col = Color("4ef0ff"); stone_c = Color("111d2b")
+			col = Color("4ef0ff"); stone_c = Color("4d647d")
 		"void","lightning":
-			col = Color("c454ff"); stone_c = Color("100d1c")
+			col = Color("c454ff"); stone_c = Color("524866")
 		"light","solar":
-			col = Color("ffd452"); stone_c = Color("16151f")
+			col = Color("ffd452"); stone_c = Color("635e6b")
 		"wind","nature":
-			col = Color("4cf7a8"); stone_c = Color("101918")
+			col = Color("4cf7a8"); stone_c = Color("47605c")
 
 	s.col = col
 	s.mat.set_shader_parameter("glow_col",Vector3(col.r,col.g,col.b))
 	s.mat.set_shader_parameter("heat",1.0)
 	s.mat.set_shader_parameter("seed_v",float(cursor)*2.73+flat.x*0.37)
 	s.stone.albedo_color = stone_c
-	s.stone.roughness = 0.24
-	s.stone.metallic = 0.42
+	s.stone.roughness = 0.72
+	s.stone.metallic = 0.26
 	s.stone.emission = col
-	s.stone.emission_energy_multiplier = 0.06
+	s.stone.emission_energy_multiplier = 0.04
 	if s.has("vein_mat"):
 		var vm:StandardMaterial3D = s.vein_mat
-		vm.albedo_color = Color(col.r * 1.15,col.g * 1.15,col.b * 1.15,0.92)
+		vm.albedo_color = Color(col.r * 1.05,col.g * 1.05,col.b * 1.05,0.62)
 	root.show()
 	spawn_debris(flat,10,clampf(rad/2.5,0.8,1.35))
 

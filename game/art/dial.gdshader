@@ -6,6 +6,14 @@ uniform float arena_radius = 12.0;
 uniform int map_theme = 0;
 uniform float phase2_crack = 0.0;
 uniform vec3 phase2_col = vec3(1.0, 0.30, 0.12);
+// Wave-11B: Real CC0 1K PBR Floor Maps (strictly active when arena_radius > 13.5 && use_pbr_floor)
+uniform sampler2D pbr_albedo : source_color, filter_linear_mipmap, repeat_enable;
+uniform sampler2D pbr_normal : hint_normal, filter_linear_mipmap, repeat_enable;
+uniform sampler2D pbr_arm : filter_linear_mipmap, repeat_enable;
+uniform bool use_pbr_floor = false;
+uniform float pbr_uv_scale = 0.22;
+uniform float pbr_normal_strength = 0.85;
+uniform float pbr_albedo_mix = 0.58;
 varying vec3 position;
 
 // Thin engraved lines lose coverage gradually as the camera tilts away.
@@ -122,38 +130,38 @@ void fragment() {
 	float custom_joint = 0.0;
 	float theme_wet_boost = 0.0;
 	if (map_theme == 1) {
-		// Map 1 Sakura Shrine: Staggered mossy temple flagstones + vivid fallen pink Sakura petals + rain sheen!
+		// Wave-11D: Map 1 Sakura Shrine — rich dark wet temple slate (no glaring pink washout so hero/boss pop!)
 		vec2 fp1 = p * 0.52;
 		float row1 = floor(fp1.y);
 		vec2 gv1 = fract(vec2(fp1.x + mod(row1, 2.0) * 0.5, fp1.y));
 		float sm1 = min(min(gv1.x, 1.0 - gv1.x), min(gv1.y, 1.0 - gv1.y));
 		float bvar1 = fract(row1 * 0.37 + floor(fp1.x + mod(row1, 2.0) * 0.5) * 0.61);
 		custom_joint = 1.0 - smoothstep(0.015, 0.055, sm1);
-		glaze = mix(vec3(0.022, 0.012, 0.024), vec3(0.115, 0.054, 0.082), bvar1 * 0.55 + grain * 0.45);
-		float moss1 = smoothstep(0.62, 0.85, glaze_noise(p * 0.95)) * (0.35 + 0.65 * custom_joint);
-		glaze = mix(glaze, vec3(0.042, 0.095, 0.048), moss1 * 0.65);
-		float pet_n = smoothstep(0.73, 0.85, glaze_noise(p * 2.6 + vec2(-1.8, 3.4)));
-		glaze = mix(glaze, vec3(0.52, 0.14, 0.28), pet_n * 0.72);
-		theme_floor_emit += vec3(0.32, 0.06, 0.16) * pet_n * 0.38;
-		theme_wet_boost = 0.45;
+		glaze = mix(vec3(0.014, 0.012, 0.020), vec3(0.056, 0.038, 0.052), bvar1 * 0.55 + grain * 0.45);
+		float moss1 = smoothstep(0.64, 0.86, glaze_noise(p * 0.95)) * (0.35 + 0.65 * custom_joint);
+		glaze = mix(glaze, vec3(0.028, 0.068, 0.038), moss1 * 0.58);
+		float pet_n = smoothstep(0.76, 0.88, glaze_noise(p * 2.6 + vec2(-1.8, 3.4)));
+		glaze = mix(glaze, vec3(0.36, 0.10, 0.20), pet_n * 0.55);
+		theme_floor_emit += vec3(0.24, 0.05, 0.12) * pet_n * 0.10;
+		theme_wet_boost = 0.22;
 	} else if (map_theme == 2) {
-		// Map 2 Astral Mirror Sanctuary (Ref #5): Mirror-water ripples + shimmering starlight constellations!
+		// Map 2 Astral Mirror Sanctuary (Ref #5): Mirror-water ripples + crisp restrained starlight constellations!
 		float rip2 = sin(r * 3.6 - TIME * 2.1 + stone * 2.4) * 0.5 + 0.5;
-		float star_g = pow(smoothstep(0.78, 0.96, glaze_noise(p * 4.8)), 2.0);
-		float lunar_ring = 1.0 - smoothstep(0.02, 0.14, abs(fract(r * 0.22 - TIME * 0.06) - 0.5));
-		glaze = mix(vec3(0.008, 0.022, 0.065), vec3(0.065, 0.165, 0.295), rip2 * 0.55 + grain * 0.45);
-		theme_floor_emit += vec3(0.24, 0.72, 1.0) * (lunar_ring * 0.32 + star_g * 0.65);
-		theme_wet_boost = 0.95;
+		float star_g = pow(smoothstep(0.80, 0.97, glaze_noise(p * 4.8)), 2.0);
+		float lunar_ring = 1.0 - smoothstep(0.02, 0.12, abs(fract(r * 0.22 - TIME * 0.06) - 0.5));
+		glaze = mix(vec3(0.007, 0.018, 0.052), vec3(0.048, 0.122, 0.225), rip2 * 0.55 + grain * 0.45);
+		theme_floor_emit += vec3(0.22, 0.68, 0.96) * (lunar_ring * 0.20 + star_g * 0.45);
+		theme_wet_boost = 0.72;
 	} else if (map_theme == 3) {
-		// Map 3 DMC5 Wet-Obsidian Volcanic Crater (Ref #1): Fractured basalt + glowing magenta-lava tectonic seams!
-		float f3 = 1.0 - smoothstep(0.004, 0.032, abs(glaze_noise(p * 0.72 + stone * 0.52) - 0.5));
-		float f3b = 1.0 - smoothstep(0.003, 0.018, abs(glaze_noise(p * 1.65 - grain * 0.4) - 0.5));
-		float center_glow = (1.0 - smoothstep(1.2, 4.8, r)) * (0.65 + 0.35 * sin(TIME * 2.6 + r * 2.0));
-		glaze = mix(vec3(0.008, 0.008, 0.014), vec3(0.052, 0.046, 0.072), grain * 0.75 + stone * 0.25);
+		// Map 3 DMC5 Wet-Obsidian Volcanic Crater (Ref #1): Deep basalt + taut magenta-lava seams!
+		float f3 = 1.0 - smoothstep(0.004, 0.028, abs(glaze_noise(p * 0.72 + stone * 0.52) - 0.5));
+		float f3b = 1.0 - smoothstep(0.003, 0.016, abs(glaze_noise(p * 1.65 - grain * 0.4) - 0.5));
+		float center_glow = (1.0 - smoothstep(1.2, 4.4, r)) * (0.65 + 0.35 * sin(TIME * 2.6 + r * 2.0));
+		glaze = mix(vec3(0.008, 0.008, 0.014), vec3(0.042, 0.038, 0.058), grain * 0.75 + stone * 0.25);
 		custom_joint = max(f3, f3b * 0.65);
-		theme_floor_emit += vec3(0.92, 0.18, 0.46) * (f3 * 0.78 + f3b * 0.35) * smoothstep(2.2, arena_radius * 0.92, r);
-		theme_floor_emit += vec3(1.0, 0.34, 0.58) * center_glow * 0.42;
-		theme_wet_boost = 0.85;
+		theme_floor_emit += vec3(0.86, 0.18, 0.42) * (f3 * 0.56 + f3b * 0.26) * smoothstep(2.2, arena_radius * 0.92, r);
+		theme_floor_emit += vec3(0.95, 0.30, 0.52) * center_glow * 0.28;
+		theme_wet_boost = 0.52;
 	} else if (map_theme == 4) {
 		// Map 4 Daytime Maple Courtyard (Video Ref): Crisp Eastern square garden pavers + dappled scarlet/gold maple leaves!
 		vec2 fp4 = p * 0.58;
@@ -249,14 +257,40 @@ void fragment() {
 	float fade_n = 1.0 - smoothstep(18.0, 46.0, length(VERTEX));
 	float n_gain = (map_theme == 2) ? 0.42 : ((map_theme == 3 || map_theme == 6) ? 0.52 : 0.36);
 	vec3 world_n = normalize(vec3((h0 - hx) * n_gain * fade_n, 1.0, (h0 - hz) * n_gain * fade_n));
+
+	// Wave-11B: Real 1K CC0 PBR Albedo / Normal / AO / Roughness blending on wide arenas (classic 12m untouched!)
+	float pbr_ao = 1.0;
+	float pbr_rough = -1.0;
+	if (arena_radius > 13.5 && use_pbr_floor) {
+		vec2 macro_warp = vec2(glaze_noise(p * 0.065) - 0.5, glaze_noise(p * 0.065 + vec2(11.3, -7.1)) - 0.5) * 0.16;
+		vec2 pbr_uv = p * pbr_uv_scale + macro_warp;
+		vec3 pbr_col = texture(pbr_albedo, pbr_uv).rgb;
+		vec3 pbr_arm_v = texture(pbr_arm, pbr_uv).rgb;
+		vec3 pbr_n_ts = texture(pbr_normal, pbr_uv).xyz * 2.0 - 1.0;
+		// Blend large-scale detail slightly rotated to eliminate visible tiling on 28-36m arenas
+		vec2 pbr_uv2 = vec2(p.x * 0.866 - p.y * 0.5, p.x * 0.5 + p.y * 0.866) * (pbr_uv_scale * 0.46) - macro_warp;
+		vec3 pbr_col2 = texture(pbr_albedo, pbr_uv2).rgb;
+		pbr_col = mix(pbr_col, pbr_col2, 0.34);
+		pbr_ao = mix(1.0, pbr_arm_v.r, 0.72);
+		pbr_rough = pbr_arm_v.g;
+		// Re-tint PBR stone to match each biome's dark-fantasy lighting key without washing out
+		float pbr_lum = dot(pbr_col, vec3(0.299, 0.587, 0.114));
+		vec3 graded_pbr = mix(glaze * 0.58, glaze * (0.42 + 1.18 * pbr_lum) + pbr_col * 0.055, pbr_albedo_mix);
+		if (map_theme == 6) {
+			graded_pbr = mix(glaze, pbr_col * vec3(0.26, 0.32, 0.44), 0.62);
+		}
+		glaze = graded_pbr * mix(0.62, 1.08, pbr_ao);
+		vec3 pn_w = vec3(pbr_n_ts.x * pbr_normal_strength * fade_n, 0.0, -pbr_n_ts.y * pbr_normal_strength * fade_n);
+		world_n = normalize(world_n + pn_w);
+	}
 	NORMAL = normalize((VIEW_MATRIX * vec4(world_n, 0.0)).xyz);
 
 	float occlusion = max(shadow_at(p, keeper, 0.58), shadow_at(p, knight, 0.92));
 	vec3 metal = mix(vec3(0.105, 0.064, 0.036), vec3(0.29, 0.178, 0.072), grain);
 	if (map_theme == 4) metal = mix(vec3(0.22, 0.14, 0.045), vec3(0.46, 0.32, 0.105), grain);
 	else if (map_theme == 5) metal = mix(vec3(0.05, 0.20, 0.24), vec3(0.16, 0.52, 0.60), grain);
-	float wet_scale = map_theme == 4 ? 0.18 : (map_theme == 6 ? 0.16 : 0.78);
-	float wet = clamp(smoothstep(0.54, 0.84, glaze_noise(p * 0.42 + vec2(3.1, 1.7))) * (1.0 - joint) * wet_scale + theme_wet_boost * 0.48, 0.0, 1.0);
+	float wet_scale = map_theme == 4 ? 0.14 : (map_theme == 6 ? 0.12 : 0.48);
+	float wet = clamp(smoothstep(0.56, 0.86, glaze_noise(p * 0.42 + vec2(3.1, 1.7))) * (1.0 - joint) * wet_scale + theme_wet_boost * 0.38, 0.0, 1.0);
 	// Wave-10B: Thin reflective stone puddles on wide arenas outside the center hotspot zone (r > 4.6m)
 	float puddle = 0.0;
 	vec3 puddle_refl = vec3(0.0);
@@ -268,20 +302,25 @@ void fragment() {
 			puddle *= 0.86 + 0.14 * rain_rip;
 		}
 		float pf = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.4);
-		vec3 sky_c = (map_theme == 1) ? vec3(0.55, 0.20, 0.34) : ((map_theme == 2) ? vec3(0.24, 0.58, 0.92) : ((map_theme == 3) ? vec3(0.56, 0.18, 0.52) : ((map_theme == 5) ? vec3(0.16, 0.68, 0.78) : vec3(0.32, 0.42, 0.66))));
-		puddle_refl = sky_c * pf * puddle * 0.42;
+		vec3 sky_c = (map_theme == 1) ? vec3(0.52, 0.16, 0.28) : ((map_theme == 2) ? vec3(0.24, 0.58, 0.92) : ((map_theme == 3) ? vec3(0.52, 0.18, 0.48) : ((map_theme == 5) ? vec3(0.16, 0.68, 0.78) : vec3(0.32, 0.42, 0.66))));
+		puddle_refl = sky_c * pf * puddle * 0.54;
 	}
 	// Subtle DMC5 wet-obsidian iridescent rainbow oil sheen at grazing view angles (Ref #1)
 	float fres_w = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.2) * wet;
 	float oil_ph = glaze_noise(p * 1.15) * 6.283 + r * 0.45;
-	vec3 oil_irid = (0.5 + 0.5 * cos(oil_ph + vec3(0.0, 2.09, 4.18))) * fres_w * (map_theme == 4 ? 0.04 : (map_theme == 3 ? 0.24 : 0.16));
-	ALBEDO = mix(glaze, metal, brass) * (1.0 - 0.76 * occlusion) * (1.0 - 0.16 * wet) * (1.0 - 0.22 * puddle) + oil_irid + puddle_refl;
-	// Balanced satin stone glaze (or glassy mirror-water on Map 2!) + Wave-9C anti-hotspot matte center floor
+	vec3 oil_irid = (0.5 + 0.5 * cos(oil_ph + vec3(0.0, 2.09, 4.18))) * fres_w * (map_theme == 4 ? 0.03 : (map_theme == 3 ? 0.20 : 0.12));
+	// Wave-11D: Subtle outer arena framing vignette draws the player's eye to center combat!
+	float outer_vig = (arena_radius > 13.5) ? (1.0 - 0.28 * smoothstep(arena_radius * 0.74, arena_radius * 1.02, r)) : 1.0;
+	ALBEDO = (mix(glaze, metal, brass) * (1.0 - 0.76 * occlusion) * (1.0 - 0.16 * wet) * (1.0 - 0.22 * puddle) + oil_irid + puddle_refl) * outer_vig;
+	// High dry-stone vs wet-puddle roughness separation (true PBR roughness when enabled!)
 	float center_glare_damp = (arena_radius > 13.5 && map_theme != 2) ? (1.0 - smoothstep(2.0, 8.8, r)) : 0.0;
-	METALLIC = (map_theme == 2 ? 0.36 : (map_theme == 4 ? 0.05 : 0.09)) + (map_theme == 4 ? 0.34 : 0.46) * brass + 0.12 * wet * (1.0 - 0.65 * center_glare_damp) + 0.22 * puddle;
-	float base_rgh = (map_theme == 2) ? 0.16 : ((map_theme == 3) ? 0.30 : ((map_theme == 4) ? 0.58 : 0.48));
-	ROUGHNESS = clamp(base_rgh + 0.26 * grain + 0.20 * joint - 0.12 * brass - 0.20 * wet + 0.34 * center_glare_damp - 0.28 * puddle, (map_theme == 2 || puddle > 0.35) ? 0.15 : (center_glare_damp > 0.25 ? 0.56 : (map_theme == 4 ? 0.44 : 0.22)), 0.94);
-	SPECULAR = (map_theme == 4 ? 0.14 : (map_theme == 2 ? 0.22 : 0.20)) + 0.10 * brass * (1.0 - 0.6 * center_glare_damp) + 0.12 * wet * (1.0 - 0.75 * center_glare_damp) + 0.16 * puddle;
+	METALLIC = (map_theme == 2 ? 0.30 : (map_theme == 4 ? 0.04 : 0.06)) + (map_theme == 4 ? 0.34 : 0.46) * brass + 0.10 * wet * (1.0 - 0.70 * center_glare_damp) + 0.26 * puddle;
+	float base_rgh = (map_theme == 2) ? 0.18 : ((map_theme == 3) ? 0.42 : ((map_theme == 4) ? 0.68 : 0.62));
+	if (pbr_rough >= 0.0) {
+		base_rgh = mix(base_rgh, clamp(pbr_rough * 1.05, 0.36, 0.94), 0.72);
+	}
+	ROUGHNESS = clamp(base_rgh + 0.16 * grain + 0.16 * joint - 0.14 * brass - 0.18 * wet + 0.24 * center_glare_damp - 0.42 * puddle, (map_theme == 2 || puddle > 0.35) ? 0.14 : (center_glare_damp > 0.25 ? 0.66 : (map_theme == 4 ? 0.56 : 0.30)), 0.96);
+	SPECULAR = (map_theme == 4 ? 0.12 : (map_theme == 2 ? 0.22 : 0.16)) + 0.10 * brass * (1.0 - 0.6 * center_glare_damp) + 0.10 * wet * (1.0 - 0.78 * center_glare_damp) + 0.20 * puddle;
 	vec3 rim_emit = map_theme == 1 ? vec3(0.95, 0.22, 0.34) : (map_theme == 2 ? vec3(0.28, 0.78, 1.05) : (map_theme == 3 ? vec3(0.68, 0.32, 1.15) : (map_theme == 4 ? vec3(0.92, 0.62, 0.18) : (map_theme == 5 ? vec3(0.22, 0.96, 1.15) : (map_theme == 6 ? vec3(0.75, 0.88, 1.25) : vec3(0.74, 0.31, 0.074))))));
 	vec3 p2_emit = vec3(0.0);
 	if (phase2_crack > 0.005) {

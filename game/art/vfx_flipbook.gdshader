@@ -5,6 +5,7 @@ render_mode unshaded, blend_mix, cull_disabled, depth_draw_never, shadows_disabl
 // Produces rich dark-to-incandescent anime color ramps with ZERO milky whiteout bloom!
 
 uniform sampler2D sheet_tex : filter_linear_mipmap, repeat_disable;
+uniform sampler2D depth_tex : hint_depth_texture, filter_linear_mipmap;
 uniform float progress = 0.0;      // 0..1 animation lifetime
 uniform int grid_cols = 4;         // 4 for 4x4 flipbook, 1 for static single-frame arc/ring
 uniform bool billboard = true;
@@ -13,6 +14,8 @@ uniform vec3 mid_col = vec3(1.18, 0.26, 0.06);
 uniform vec3 smoke_col = vec3(0.05, 0.04, 0.07);
 uniform float opacity = 0.92;
 uniform float spin_rad = 0.0;
+uniform float soft_depth_fade = 0.65;
+uniform float alpha_erosion = 0.0;
 
 void vertex() {
 	if (billboard) {
@@ -53,12 +56,28 @@ void fragment() {
 		tex = texture(sheet_tex, uv);
 	}
 	float fade = smoothstep(0.0, 0.08, progress) * (1.0 - smoothstep(0.76, 1.0, progress));
-	float alpha = clamp(tex.a * fade * opacity, 0.0, 0.94);
+	float raw_a = tex.a;
+	// Wave-11C: Natural tail erosion for dissolving volumetric smoke & flames
+	if (alpha_erosion > 0.01) {
+		float thresh = smoothstep(0.42, 0.98, progress) * alpha_erosion * 0.72;
+		raw_a = smoothstep(thresh, thresh + 0.24, raw_a);
+	}
+	float depth_fade = 1.0;
+	if (soft_depth_fade > 0.01) {
+		float raw_d = texture(depth_tex, SCREEN_UV).r;
+		vec3 ndc = vec3(SCREEN_UV * 2.0 - 1.0, raw_d);
+		vec4 view_scene = INV_PROJECTION_MATRIX * vec4(ndc, 1.0);
+		view_scene.xyz /= max(0.0001, view_scene.w);
+		float scene_z = -view_scene.z;
+		float frag_z = -VERTEX.z;
+		depth_fade = smoothstep(0.0, soft_depth_fade, scene_z - frag_z);
+	}
+	float alpha = clamp(raw_a * fade * opacity * depth_fade, 0.0, 0.94);
 	if (alpha < 0.015) discard;
 
 	// Rich 3-band anime ramp: dark charcoal smoke/ink -> vivid saturated element -> crisp incandescent core
-	vec3 col = mix(smoke_col, mid_col, smoothstep(0.10, 0.72, tex.g));
-	col = mix(col, core_col, smoothstep(0.32, 0.92, tex.r));
+	vec3 col = mix(smoke_col, mid_col, smoothstep(0.06, 0.56, max(tex.g, tex.r * 0.8)));
+	col = mix(col, core_col, smoothstep(0.24, 0.82, tex.r));
 	ALBEDO = col;
 	ALPHA = alpha;
 }

@@ -14,6 +14,7 @@ const FLIPBOOK_SHADER = preload("res://game/art/vfx_flipbook.gdshader")
 const DISTORT_SHADER = preload("res://game/art/vfx_distortion.gdshader")
 const TEX_FIRE_SHEET = preload("res://game/assets/vfx/fx_fire_flipbook.png")
 const TEX_BOLT_SHEET = preload("res://game/assets/vfx/fx_lightning_flipbook.png")
+const TEX_FROST_SHEET = preload("res://game/assets/vfx/fx_frost_mist_flipbook.png")
 const TEX_SLASH_ARC = preload("res://game/assets/vfx/fx_slash_arc.png")
 const TEX_SMOKE_RING = preload("res://game/assets/vfx/fx_smoke_ring.png")
 
@@ -70,8 +71,15 @@ var haki_dome_max := 0.72
 # Calligraphic Cross-Slash Arcs, Screen-Space Refractive Distortion, Glacial Iceberg Fan, Dust Rings!)
 var fire_plumes:Array[Dictionary] = []
 var fire_cursor := 0
+var frost_plumes:Array[Dictionary] = []
+var frost_cursor := 0
 var bolt_curtains:Array[Dictionary] = []
 var bolt_cursor := 0
+# Wave-11C: Fixed pooled combat GPUParticles3D rigs (zero runtime allocations!)
+var w11_gpu_embers:GPUParticles3D
+var w11_gpu_frost:GPUParticles3D
+var w11_gpu_sparks:GPUParticles3D
+var w11_gpu_plasma:GPUParticles3D
 var slash_arcs:Array[Dictionary] = []
 var slash_cursor := 0
 var distorts:Array[Dictionary] = []
@@ -254,10 +262,29 @@ func build_distinct_vfx_pools():
 		mat.set_shader_parameter("sheet_tex",TEX_FIRE_SHEET)
 		mat.set_shader_parameter("grid_cols",4)
 		mat.set_shader_parameter("billboard",true)
+		mat.set_shader_parameter("soft_depth_fade",0.75)
+		mat.set_shader_parameter("alpha_erosion",0.65)
 		mi.material_override = mat
 		add_child(mi)
 		mi.hide()
 		fire_plumes.append({"node":mi,"mat":mat,"age":-1.0,"max":0.85,"from":1.6,"to":5.2,"rise":1.8,"base_y":0.8})
+
+	# 1b. Wave-11C: Pool of 4 Animated 4x4 Cold Frost-Mist Flipbook Plumes
+	for i in 4:
+		var fmi := MeshInstance3D.new()
+		fmi.mesh = quad
+		fmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var fmat := ShaderMaterial.new()
+		fmat.shader = FLIPBOOK_SHADER
+		fmat.set_shader_parameter("sheet_tex",TEX_FROST_SHEET)
+		fmat.set_shader_parameter("grid_cols",4)
+		fmat.set_shader_parameter("billboard",true)
+		fmat.set_shader_parameter("soft_depth_fade",0.85)
+		fmat.set_shader_parameter("alpha_erosion",0.72)
+		fmi.material_override = fmat
+		add_child(fmi)
+		fmi.hide()
+		frost_plumes.append({"node":fmi,"mat":fmat,"age":-1.0,"max":1.05,"from":1.8,"to":6.4,"rise":1.1,"base_y":0.6})
 
 	# 2. Pool of 6 Animated 4x4 Forked Sky-to-Ground Lightning Curtains
 	for i in 6:
@@ -446,13 +473,13 @@ func build_distinct_vfx_pools():
 	clash_spark_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	clash_spark_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	clash_spark_mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
-	clash_spark_mat.albedo_color = Color(1.0,0.72,0.22,0.96)
+	clash_spark_mat.albedo_color = Color(1.0,0.72,0.22,0.85)
 	clash_violet_mat = clash_spark_mat.duplicate() as StandardMaterial3D
-	clash_violet_mat.albedo_color = Color(0.84,0.34,1.0,0.82)
+	clash_violet_mat.albedo_color = Color(0.84,0.34,1.0,0.68)
 	var needle_m := PrismMesh.new()
-	needle_m.size = Vector3(0.055,1.45,0.045)
+	needle_m.size = Vector3(0.018,0.62,0.016)
 	var flare_m := PrismMesh.new()
-	flare_m.size = Vector3(0.18,2.85,0.12)
+	flare_m.size = Vector3(0.055,1.15,0.045)
 	# Central incandescent 4-point cross-flare right at blade intersection
 	for fc in 2:
 		var fl := MeshInstance3D.new()
@@ -611,7 +638,45 @@ func spawn_slash_cross(pos:Vector3,core:Color,mid:Color,ink_c:Color,count:=3,siz
 		s.mat.set_shader_parameter("progress",0.0)
 		n.show()
 
-func spawn_distortion(pos:Vector3,rim:Color,from_s:=0.8,to_s:=7.8,dur:=0.42,str_v:=0.036):
+func spawn_frost_mist(pos:Vector3,count:=3,size_to:=6.4,dur:=1.02):
+	if reduced: return
+	for k in count:
+		var s:Dictionary = frost_plumes[frost_cursor]
+		frost_cursor = (frost_cursor + 1) % frost_plumes.size()
+		var ang := TAU * float(k) / float(maxi(1,count))
+		var off := Vector3.ZERO if k == 0 else Vector3(cos(ang) * 1.45,0.0,sin(ang) * 1.45)
+		s.age = -0.04 * float(k)
+		s.max = dur * (0.90 + 0.14 * float(k % 2))
+		s.from = size_to * 0.42
+		s.to = size_to * (1.08 - 0.12 * float(k))
+		s.rise = 0.95 + 0.45 * float(k % 2)
+		s.base_y = pos.y + 0.72 + 0.25 * float(k)
+		var n:MeshInstance3D = s.node
+		n.position = Vector3(pos.x + off.x,float(s.base_y),pos.z + off.z)
+		n.scale = Vector3.ONE * float(s.from)
+		s.mat.set_shader_parameter("core_col",Vector3(1.15,1.42,1.62))
+		s.mat.set_shader_parameter("mid_col",Vector3(0.42,0.88,1.25))
+		s.mat.set_shader_parameter("smoke_col",Vector3(0.10,0.22,0.38))
+		s.mat.set_shader_parameter("spin_rad",float(k) * 1.15)
+		s.mat.set_shader_parameter("opacity",0.78)
+		s.mat.set_shader_parameter("progress",0.0)
+		n.show()
+
+func spawn_combat_sparks(pos:Vector3,dir:=Vector3.UP,col:=Color("ffd468")):
+	if reduced or w11_gpu_sparks == null: return
+	w11_gpu_sparks.position = pos
+	var pm := w11_gpu_sparks.process_material as ParticleProcessMaterial
+	if pm:
+		pm.direction = dir.normalized() if dir.length_squared() > 0.01 else Vector3.UP
+	var sm := w11_gpu_sparks.draw_pass_1.surface_get_material(0) as StandardMaterial3D
+	if sm:
+		sm.albedo_color = col.lightened(0.35)
+		sm.emission = col
+	w11_gpu_sparks.show()
+	w11_gpu_sparks.restart()
+	w11_gpu_sparks.emitting = true
+
+func spawn_distortion(pos:Vector3,rim:Color,from_s:=0.8,to_s:=7.8,dur:=0.42,str_v:=0.036,mode_i:=0):
 	if reduced: return
 	var s:Dictionary = distorts[distort_cursor]
 	distort_cursor = (distort_cursor+1)%distorts.size()
@@ -626,6 +691,7 @@ func spawn_distortion(pos:Vector3,rim:Color,from_s:=0.8,to_s:=7.8,dur:=0.42,str_
 	s.mat.set_shader_parameter("rim_tint",Vector3(rim.r,rim.g,rim.b))
 	s.mat.set_shader_parameter("strength",str_v)
 	s.mat.set_shader_parameter("fade",1.0)
+	s.mat.set_shader_parameter("mode",mode_i)
 	n.show()
 
 func spawn_dust_ring(pos:Vector3,core:Color,mid:Color,smoke:Color,to_s:=9.2,dur:=0.62):
@@ -1117,6 +1183,13 @@ func clear():
 	for fp in fire_plumes:
 		fp.age = -1.0
 		fp.node.hide()
+	for frp in frost_plumes:
+		frp.age = -1.0
+		frp.node.hide()
+	for gp in [w11_gpu_embers,w11_gpu_frost,w11_gpu_sparks,w11_gpu_plasma]:
+		if gp:
+			gp.emitting = false
+			gp.hide()
 	for bc in bolt_curtains:
 		bc.age = -1.0
 		bc.node.hide()
@@ -1272,8 +1345,9 @@ static func _build_ground_arc_mesh(length_z:float,segs:int,seed_i:int,elev_end:=
 	for i in segs:
 		var a:Vector3 = pts[i]
 		var b:Vector3 = pts[i + 1]
-		var w0 := 0.14 * (1.0 - float(i) / float(segs) * 0.58)
-		var w1 := 0.14 * (1.0 - float(i + 1) / float(segs) * 0.58)
+		# Wave-11C: Razor-thin crackling lightning bolts (38% tip taper instead of thick ribbons!)
+		var w0 := 0.078 * (1.0 - float(i) / float(segs) * 0.62)
+		var w1 := 0.078 * (1.0 - float(i + 1) / float(segs) * 0.62)
 		var n := Vector3.UP
 		st.set_normal(n); st.set_uv(Vector2(float(i)/segs,0.0)); st.add_vertex(a + Vector3(-w0,0,0))
 		st.set_normal(n); st.set_uv(Vector2(float(i+1)/segs,0.0)); st.add_vertex(b + Vector3(-w1,0,0))
@@ -1617,6 +1691,53 @@ func build_wave7_archetypes():
 		w10_ground_arcs.append({"node":sn,"base_y":base_y_s,"pitch":-0.32,"sky":true})
 	w10_ground_arcs_rig.hide()
 
+	# 15. WAVE-11C: Pooled Combat GPUParticles3D Rigs (Embers, Frost Shards, Stretched Clash Sparks, Plasma Arcs)
+	w11_gpu_embers = _build_gpu_burst(48,0.92,Vector3(0.0,3.8,0.0),3.2,6.4,0.85,Color("ff8c28"),Color("ffe894"),0.08,0.20,false)
+	w11_gpu_frost = _build_gpu_burst(56,0.96,Vector3(0.0,-8.5,0.0),4.2,9.2,1.25,Color("7ee8ff"),Color("eafcff"),0.095,0.22,false)
+	w11_gpu_sparks = _build_gpu_burst(48,0.44,Vector3(0.0,-13.0,0.0),7.5,16.0,1.35,Color("ffae38"),Color("fff6d2"),0.022,0.28,true)
+	w11_gpu_plasma = _build_gpu_burst(44,0.52,Vector3(0.0,1.6,0.0),5.2,12.8,1.55,Color("5eaaff"),Color("f8fdff"),0.028,0.24,true)
+
+func _build_gpu_burst(amt:int,life:float,grav:Vector3,vmin:float,vmax:float,spread_rad:float,col_mid:Color,col_core:Color,rad_w:float,len_h:float,align_vel:bool) -> GPUParticles3D:
+	var gp := GPUParticles3D.new()
+	gp.amount = amt
+	gp.lifetime = life
+	gp.one_shot = true
+	gp.explosiveness = 0.88
+	gp.emitting = false
+	gp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	gp.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+	gp.visibility_aabb = AABB(Vector3(-14,-4,-14),Vector3(28,18,28))
+	var pm := ParticleProcessMaterial.new()
+	pm.direction = Vector3.UP
+	pm.spread = rad_to_deg(spread_rad)
+	pm.initial_velocity_min = vmin
+	pm.initial_velocity_max = vmax
+	pm.gravity = grav
+	pm.damping_min = 1.6
+	pm.damping_max = 3.2
+	pm.scale_min = 0.55
+	pm.scale_max = 1.35
+	if align_vel:
+		pm.particle_flag_align_y = true
+	else:
+		pm.angular_velocity_min = -220.0
+		pm.angular_velocity_max = 220.0
+	gp.process_material = pm
+	var m := BoxMesh.new()
+	m.size = Vector3(rad_w,len_h,rad_w)
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.albedo_color = col_core
+	mat.emission_enabled = true
+	mat.emission = col_mid
+	mat.emission_energy_multiplier = 1.65 if align_vel else 1.45
+	mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.surface_set_material(0,mat)
+	gp.draw_pass_1 = m
+	add_child(gp)
+	return gp
+
 func spawn_blade_wave(origin:Vector3,target:Vector3,col1:Color,col2:Color,dur:=0.54):
 	if reduced: return
 	w7_wave_from = Vector3(origin.x,0.0,origin.z)
@@ -1737,6 +1858,14 @@ func spawn_ice_cluster(target:Vector3,scale_v:=1.0,dur:=1.15):
 	w10_ice_scale = scale_v
 	w10_ice_age = 0.0; w10_ice_max = dur
 	w10_ice_cluster_rig.show()
+	# Wave-11C: Pair geometric crystals with volumetric frost mist, GPU crystal shards & cryo refraction!
+	spawn_frost_mist(target,3,5.8 * scale_v,dur * 0.92)
+	if w11_gpu_frost:
+		w11_gpu_frost.position = Vector3(target.x,0.35,target.z)
+		w11_gpu_frost.show()
+		w11_gpu_frost.restart()
+		w11_gpu_frost.emitting = true
+	spawn_distortion(target,Color("7ef2ff"),0.9,6.8 * scale_v,0.38,0.026,2)
 
 func spawn_fire_vortex(target:Vector3,col_core:Color,col_mid:Color,dur:=1.02):
 	if reduced: return
@@ -1744,6 +1873,14 @@ func spawn_fire_vortex(target:Vector3,col_core:Color,col_mid:Color,dur:=1.02):
 	_set_ink_mat(w10_fire_mat,col_mid,col_core,1.0,Color("120204"))
 	w10_fire_age = 0.0; w10_fire_max = dur
 	w10_fire_vortex_rig.show()
+	# Wave-11C: Layer Blender 4x4 volumetric fire/smoke flipbook + rising GPU embers + thermal heat-haze!
+	spawn_fire_plume(target + Vector3(0.0,0.75,0.0),Color("fff4b8"),Color("ff5210"),Color("32100a"),3,6.4,dur * 0.92)
+	if w11_gpu_embers:
+		w11_gpu_embers.position = Vector3(target.x,0.5,target.z)
+		w11_gpu_embers.show()
+		w11_gpu_embers.restart()
+		w11_gpu_embers.emitting = true
+	spawn_distortion(target,col_mid,1.1,6.2,0.44,0.024,1)
 
 func spawn_ground_arcs(target:Vector3,col_edge:Color,col_core:Color,dur:=0.62):
 	if reduced: return
@@ -1751,6 +1888,14 @@ func spawn_ground_arcs(target:Vector3,col_edge:Color,col_core:Color,dur:=0.62):
 	_set_ink_mat(w10_arcs_mat,col_edge,col_core,1.0,col_edge.darkened(0.84))
 	w10_arcs_age = 0.0; w10_arcs_max = dur; w10_arcs_step_acc = 0.0
 	w10_ground_arcs_rig.show()
+	# Wave-11C: Add crisp Blender 4x4 fractal lightning curtain + velocity-aligned plasma sparks + shockwave!
+	spawn_bolt_curtain(target,col_core,col_edge,2,8.8,minf(0.42,dur * 0.72))
+	if w11_gpu_plasma:
+		w11_gpu_plasma.position = Vector3(target.x,0.6,target.z)
+		w11_gpu_plasma.show()
+		w11_gpu_plasma.restart()
+		w11_gpu_plasma.emitting = true
+	spawn_distortion(target,col_edge,0.7,6.4,0.30,0.028,0)
 
 func spawn_crown(pos:Vector3,core:Color,mid:Color,scale_v:=1.25,dur:=0.54):
 	if reduced: return
@@ -1898,13 +2043,17 @@ func on_event(e,d):
 			spawn_circle(d.hero,1.45,c1,c2,st,0.22)
 			# Wave-8A: Removed duplicate archetype launch from tech_cast so every skill fires ONE crisp focal read on impact!
 		"sword_clash":
-			# Ref #2 Astral Chain High-Drama Blade-Lock Radial Spark Starburst + Violet Rim Streaks!
+			# Ref #2 Astral Chain High-Drama Blade-Lock Radial Spark Starburst + GPU Stretched Sparks + Shockwave!
 			spawn_clash_starburst(pos,1.18,0.40)
+			spawn_combat_sparks(pos,Vector3.UP,Color("ffb442"))
+			spawn_distortion(pos,Color("b45cff"),0.6,5.8,0.28,0.032,0)
 			spawn_slash_cross(pos,Color("fff6d6"),Color("ff922b"),Color("1a0422"),2,4.4,0.30)
 			spawn_burst(pos,Color("ff9e38"),Color("d45eff"),0,0.46,1.35)
 			spawn_flash(pos,Color("ffaa42"),3.2,0.28)
 		"parry_spark":
 			spawn_clash_starburst(pos,1.02,0.34)
+			spawn_combat_sparks(pos,Vector3.UP,Color("ffd45a"))
+			spawn_distortion(pos,Color("ffd068"),0.5,4.8,0.24,0.028,0)
 			spawn_slash_cross(pos,Color("fff8dc"),Color("ffae38"),Color("140424"),2,3.8,0.24)
 			spawn_flash(pos,Color("ffc254"),2.9,0.22)
 		"haki_clash":
@@ -2318,6 +2467,19 @@ func advance(dt:float):
 			fp.node.position.y = float(fp.base_y)+float(fp.rise)*u
 			fp.mat.set_shader_parameter("progress",u)
 			fp.node.show()
+	for frp in frost_plumes:
+		if float(frp.age) < -0.9: continue
+		frp.age = float(frp.age) + dt
+		if float(frp.age) >= float(frp.max) or reduced:
+			frp.age = -1.0
+			frp.node.hide()
+		elif float(frp.age) >= 0.0:
+			var u_fr := clampf(float(frp.age) / float(frp.max),0.0,1.0)
+			var ease_fr := 1.0 - pow(1.0 - u_fr,2.2)
+			frp.node.scale = Vector3.ONE * lerpf(float(frp.from),float(frp.to),ease_fr)
+			frp.node.position.y = float(frp.base_y) + float(frp.rise) * u_fr
+			frp.mat.set_shader_parameter("progress",u_fr)
+			frp.node.show()
 	for bc in bolt_curtains:
 		if float(bc.age)<0.0: continue
 		bc.age = float(bc.age)+dt
@@ -2423,8 +2585,8 @@ func advance(dt:float):
 			var sc := lerpf(0.55,1.95,smoothstep(0.0,0.55,cu))
 			clash_starburst_rig.scale = Vector3.ONE * sc
 			clash_starburst_rig.rotation.z += dt * 1.4
-			clash_spark_mat.albedo_color = Color(1.0,0.74,0.24,0.96 * env)
-			clash_violet_mat.albedo_color = Color(0.84,0.36,1.0,0.85 * env)
+			clash_spark_mat.albedo_color = Color(1.0,0.74,0.24,0.85 * env)
+			clash_violet_mat.albedo_color = Color(0.84,0.36,1.0,0.68 * env)
 	if victory_shatter_age >= 0.0:
 		victory_shatter_age += dt
 		if victory_shatter_age >= victory_shatter_max or reduced:

@@ -431,12 +431,16 @@ func follow(d, dt:float, title:bool, snap:=false):
 		aim += dir*minf(2.1,gap*0.35)
 		length += 0.47+minf(2.1,gap*0.15)
 		goal = 62+minf(gap*0.48,8)
-		# Phase 6 Step 3: Heroic low-angle ARPG framing strictly on live wide arenas (zero change on classic 12m tests!)
+		# Wave-11E: Tight cinematic over-the-shoulder melee framing on wide arenas (classic 12m untouched!)
 		if d.radius > 13.5:
-			length = maxf(4.25,length - 0.78)
-			tilt = maxf(0.145,tilt - 0.062)
-			aim.y += 0.16
-			goal = maxf(56.0,goal - 2.5)
+			var melee_t := 1.0 - smoothstep(3.2,10.5,gap)
+			var is_giant := String(d.encounter.id) in ["sky_wyvern","dragon","titan","behemoth","arachnid","eldritch","storm"]
+			var giant_pad := lerpf(0.55,1.85,smoothstep(4.5,13.0,gap)) if is_giant else 0.0
+			var air_pad := clampf((d.hero.y - 1.2) * 0.45,0.0,1.65)
+			length = maxf(3.45,length - lerpf(0.88,1.62,melee_t) + giant_pad + air_pad)
+			tilt = maxf(0.115,tilt - lerpf(0.055,0.095,melee_t))
+			aim.y += lerpf(0.18,0.06,melee_t) + (0.35 if is_giant else 0.0)
+			goal = lerpf(56.0,51.5,melee_t) + (3.0 if is_giant else 0.0)
 	# A local lens move leaves control yaw and aim untouched. Ease back even
 	# when the player cancels or an enemy interrupts the windup.
 	var shot := Vector3.ZERO
@@ -452,10 +456,10 @@ func follow(d, dt:float, title:bool, snap:=false):
 		elif d.radius > 13.5 and d.action in ["light3","heavy","plunge","counter","air2"]:
 			var h_u := clampf(float(d.age) / 16.0,0.0,1.0)
 			var h_wave := sin(PI * h_u)
-			var h_str := 1.0 if d.action in ["heavy","plunge","counter"] else 0.65
-			shot = Vector3(0.24 * h_wave * h_str,0.52 * h_wave * h_str,-0.045 * h_wave * h_str) * maxf(0.45,close_scale)
-			target_roll = (0.042 if d.action in ["heavy","plunge"] else -0.028) * h_wave * maxf(0.45,close_scale)
-			fov_kick = maxf(fov_kick,(9.5 if d.action in ["heavy","plunge"] else 6.0) * h_wave)
+			var h_str := 1.15 if d.action in ["heavy","plunge","counter"] else 0.78
+			shot = Vector3(0.30 * h_wave * h_str,0.68 * h_wave * h_str,-0.058 * h_wave * h_str) * maxf(0.50,close_scale)
+			target_roll = (0.062 if d.action in ["heavy","plunge"] else -0.042) * h_wave * maxf(0.50,close_scale)
+			fov_kick = maxf(fov_kick,(11.5 if d.action in ["heavy","plunge","counter"] else 7.2) * h_wave)
 		elif d.action=="totality" or d.action in d.WeaponSpec.ARTS:
 			var data:Array = d.attack_data(d.action)
 			var contact:float = data[0]

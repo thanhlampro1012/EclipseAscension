@@ -783,6 +783,59 @@ func run():
 	expect(not AnimeAvatar._anim_file_cache.is_empty(),"Perf _anim_file_cache caches parsed GLB animation clips across avatars")
 	expect(arena.hero.star.active_avatar != null and arena.hero.star.active_avatar.last_aura_val >= 0.0,"Perf sync_render_settings caches aura uniform state")
 
+	# 21. Wave-11 ECLIPSE: REAL MATERIALS, FLUID VFX & CINEMATIC LENS Verification (11A..11E)
+	var w11_pbr_paths := [
+		"res://game/assets/pbr/dark_rock_diff.jpg","res://game/assets/pbr/dark_rock_nor_gl.jpg","res://game/assets/pbr/dark_rock_arm.jpg",
+		"res://game/assets/pbr/japanese_stone_diff.jpg","res://game/assets/pbr/japanese_stone_nor_gl.jpg","res://game/assets/pbr/japanese_stone_arm.jpg",
+		"res://game/assets/pbr/slate_tiles_diff.jpg","res://game/assets/pbr/slate_tiles_nor_gl.jpg","res://game/assets/pbr/slate_tiles_arm.jpg",
+		"res://game/assets/pbr/snow_02_diff.jpg","res://game/assets/pbr/snow_02_nor_gl.jpg","res://game/assets/pbr/snow_02_arm.jpg",
+		"res://game/assets/pbr/metal_plate_nor_gl.jpg","res://game/assets/pbr/metal_plate_arm.jpg","res://game/assets/pbr/fabric_leather_nor_gl.jpg"
+	]
+	var w11_vfx_paths := [
+		"res://game/assets/vfx/fx_fire_flipbook.png","res://game/assets/vfx/fx_lightning_flipbook.png",
+		"res://game/assets/vfx/fx_frost_mist_flipbook.png","res://game/assets/vfx/fx_slash_arc.png","res://game/assets/vfx/fx_smoke_ring.png"
+	]
+	var w11_loaded_ok := true
+	for wp in w11_pbr_paths:
+		if not ResourceLoader.exists(wp) or not (load(wp) is Texture2D):
+			w11_loaded_ok = false
+	for vp in w11_vfx_paths:
+		if not ResourceLoader.exists(vp) or not (load(vp) is Texture2D):
+			w11_loaded_ok = false
+	expect(w11_loaded_ok,"Wave-11A all 15 CC0 1K PBR maps and 5 Blender VFX sheets load cleanly as Texture2D")
+	arena.stage.is_low = false; arena.stage.is_reduced = false
+	arena.stage.set_floor_radius(12.0)
+	expect(not bool(arena.stage.dial.get_shader_parameter("use_pbr_floor")),"Wave-11B PBR floor stays off on classic 12m arena")
+	expect(not arena.stage.hero_rim_omni.visible and not arena.stage.boss_rim_omni.visible,"Wave-11D 3-point rim omnis stay off on classic 12m arena")
+	arena.stage.set_floor_radius(24.0)
+	expect(bool(arena.stage.dial.get_shader_parameter("use_pbr_floor")),"Wave-11B PBR floor enables cleanly on wide 24m arena")
+	expect(arena.stage.hero_rim_omni.visible and arena.stage.boss_rim_omni.visible,"Wave-11D 3-point rim omnis activate cleanly on wide 24m arena")
+	arena.stage.is_low = true; arena.stage.update_atmosphere()
+	expect(not arena.stage.hero_rim_omni.visible and not arena.stage.boss_rim_omni.visible,"Wave-11D 3-point rim omnis hide cleanly in Low quality mode")
+	arena.stage.is_low = false; arena.stage.update_atmosphere()
+	var w11_stone:StandardMaterial3D = arena.fx.destruction.slots[0].stone
+	expect(w11_stone.albedo_texture != null and w11_stone.normal_enabled and w11_stone.normal_texture != null,"Wave-11B 3D crater stone material binds real PBR albedo + normal maps")
+	expect(arena.fx.spectacle.w11_gpu_embers is GPUParticles3D and arena.fx.spectacle.w11_gpu_frost is GPUParticles3D and arena.fx.spectacle.w11_gpu_sparks is GPUParticles3D and arena.fx.spectacle.w11_gpu_plasma is GPUParticles3D,"Wave-11C all 4 pooled GPUParticles3D combat rigs exist")
+	arena.fx.spectacle.spawn_ice_cluster(Vector3(0,0,-3),1.0,1.0)
+	arena.fx.spectacle.spawn_fire_vortex(Vector3(2,0,-3),Color.YELLOW,Color.ORANGE,1.0)
+	arena.fx.spectacle.spawn_ground_arcs(Vector3(-2,0,-3),Color.CYAN,Color.WHITE,0.6)
+	arena.fx.spectacle.spawn_combat_sparks(Vector3(0,1,-2),Vector3.UP,Color.GOLD)
+	expect(arena.fx.spectacle.w11_gpu_frost.emitting and arena.fx.spectacle.w11_gpu_embers.emitting and arena.fx.spectacle.w11_gpu_plasma.emitting and arena.fx.spectacle.w11_gpu_sparks.emitting,"Wave-11C all 4 GPUParticles3D rigs emit cleanly on elemental/clash spawns")
+	arena.fx.spectacle.clear()
+	expect(not arena.fx.spectacle.w11_gpu_frost.emitting and not arena.fx.spectacle.w11_gpu_embers.emitting and not arena.fx.spectacle.w11_gpu_plasma.emitting and not arena.fx.spectacle.w11_gpu_sparks.emitting,"Wave-11C clear() stops all 4 GPUParticles3D rigs cleanly")
+	# 11E: Tighter wide-arena melee camera vs classic 12m arena
+	var d_c12 = arena.Duel.new(2088,arena.Duel.KNIGHT)
+	d_c12.hero = Vector3(0,0,2.0); d_c12.boss = Vector3(0,0,-2.0); d_c12.locked = true
+	arena.cam.calm = false; arena.cam.reduced = false
+	arena.cam.follow(d_c12,0.016,false,true)
+	var dist_12:float = arena.cam.position.distance_to(d_c12.hero)
+	var d_c24 = arena.Duel.new(2088,arena.Duel.SHOGUN)
+	d_c24.set_arena_radius(24.0)
+	d_c24.hero = Vector3(0,0,2.0); d_c24.boss = Vector3(0,0,-2.0); d_c24.locked = true
+	arena.cam.follow(d_c24,0.016,false,true)
+	var dist_24:float = arena.cam.position.distance_to(d_c24.hero)
+	expect(dist_24 < dist_12 - 0.5,"Wave-11E wide-arena melee camera frames closer than classic 12m (%.2fm < %.2fm)" % [dist_24,dist_12])
+
 	arena.tower.stop_run()
 	arena.fx.destruction.setup_pillars(12.0,false)
 	arena.stage.set_floor_radius(12.0)

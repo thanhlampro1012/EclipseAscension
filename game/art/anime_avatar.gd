@@ -13,6 +13,8 @@ const CEL_SHADER = preload("res://game/art/anime_cel.gdshader")
 const OUTLINE_SHADER = preload("res://game/art/anime_outline.gdshader")
 const OVERLAY_SHADER = preload("res://game/art/anime_vrm_overlay.gdshader")
 const AFTERIMAGE_SHADER = preload("res://game/art/afterimage.gdshader")
+const TEX_FABRIC_NOR = preload("res://game/assets/pbr/fabric_leather_nor_gl.jpg")
+const TEX_METAL_NOR = preload("res://game/assets/pbr/metal_plate_nor_gl.jpg")
 const Arsenal3D = preload("res://game/art/arsenal_3d.gd")
 const AnimeAssets = preload("res://game/art/anime_assets.gd")
 const HeroSpec = preload("res://game/core/hero_spec.gd")
@@ -486,6 +488,17 @@ func _convert_materials(meshes:Array):
 			cel.shader = CEL_SHADER
 			cel.set_shader_parameter("surface_kind",kind)
 			cel.set_shader_parameter("style_preset",assets.shader_preset)
+			# Wave-11B: Attach real CC0 micro-detail normal maps on Cloth (0) & Metal/Armor (4) only
+			if kind == 0:
+				cel.set_shader_parameter("detail_normal_tex",TEX_FABRIC_NOR)
+				cel.set_shader_parameter("has_detail_normal",true)
+				cel.set_shader_parameter("detail_normal_scale",0.36)
+				cel.set_shader_parameter("detail_uv_scale",7.5)
+			elif kind == 4:
+				cel.set_shader_parameter("detail_normal_tex",TEX_METAL_NOR)
+				cel.set_shader_parameter("has_detail_normal",true)
+				cel.set_shader_parameter("detail_normal_scale",0.52)
+				cel.set_shader_parameter("detail_uv_scale",4.5)
 
 			var has_alb := false
 			var alb_tex:Texture2D = null

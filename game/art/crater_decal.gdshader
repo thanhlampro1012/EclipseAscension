@@ -62,11 +62,12 @@ void fragment() {
 	float ember = clamp(0.42 + 0.58 * heat, 0.34, 1.0);
 	float vein_glow = cracks * (0.65 + 0.35 * sin(TIME * 2.4 + rw * 8.0)) * ember;
 
-	vec3 stone_dark = mix(scorch_col, vec3(0.006, 0.008, 0.016), pit_wall);
-	vec3 pit_radiance = mix(glow_col * 1.15, vec3(1.55, 1.42, 1.52), smoothstep(0.45, 0.95, deep_core));
-	vec3 col = mix(stone_dark + glow_col * vein_glow * 1.45, pit_radiance * ember, pit_mask);
-	float alpha = clamp(max(scorch * 0.90, max(cracks * 0.95, pit_mask * 0.98)), 0.0, 0.98);
-	alpha *= 1.0 - smoothstep(0.86, 1.0, r);
+	vec3 stone_dark = mix(scorch_col, vec3(0.004, 0.006, 0.012), pit_wall);
+	float inner_ring_cut = smoothstep(0.18, 0.36, rw) * (1.0 - smoothstep(0.36, 0.54, rw));
+	vec3 pit_radiance = mix(glow_col * 0.88, vec3(1.32, 1.22, 1.30), smoothstep(0.55, 0.98, deep_core));
+	vec3 col = mix(stone_dark * (1.0 - 0.35 * inner_ring_cut) + glow_col * vein_glow * 1.18, pit_radiance * ember * 0.88, pit_mask);
+	float alpha = clamp(max(scorch * 0.86, max(cracks * 0.90, pit_mask * 0.94)), 0.0, 0.96);
+	alpha *= 1.0 - smoothstep(0.76, 1.0, r);
 
 	ALBEDO = col;
 	ALPHA = alpha;
