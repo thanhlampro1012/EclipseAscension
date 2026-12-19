@@ -262,11 +262,12 @@ void fragment() {
 	float oil_ph = glaze_noise(p * 1.15) * 6.283 + r * 0.45;
 	vec3 oil_irid = (0.5 + 0.5 * cos(oil_ph + vec3(0.0, 2.09, 4.18))) * fres_w * (map_theme == 4 ? 0.04 : (map_theme == 3 ? 0.24 : 0.16));
 	ALBEDO = mix(glaze, metal, brass) * (1.0 - 0.76 * occlusion) * (1.0 - 0.16 * wet) + oil_irid;
-	// Balanced satin stone glaze (or glassy mirror-water on Map 2!)
-	METALLIC = (map_theme == 2 ? 0.36 : (map_theme == 4 ? 0.05 : 0.09)) + (map_theme == 4 ? 0.34 : 0.46) * brass + 0.12 * wet;
-	float base_rgh = (map_theme == 2) ? 0.12 : ((map_theme == 3) ? 0.26 : ((map_theme == 4) ? 0.56 : 0.44));
-	ROUGHNESS = clamp(base_rgh + 0.26 * grain + 0.20 * joint - 0.12 * brass - 0.24 * wet, map_theme == 2 ? 0.06 : (map_theme == 4 ? 0.42 : 0.14), 0.92);
-	SPECULAR = (map_theme == 4 ? 0.16 : 0.24) + 0.12 * brass + 0.16 * wet;
+	// Balanced satin stone glaze (or glassy mirror-water on Map 2!) + Wave-9C anti-hotspot matte center floor
+	float center_glare_damp = (arena_radius > 13.5 && map_theme != 2) ? (1.0 - smoothstep(2.0, 8.8, r)) : 0.0;
+	METALLIC = (map_theme == 2 ? 0.36 : (map_theme == 4 ? 0.05 : 0.09)) + (map_theme == 4 ? 0.34 : 0.46) * brass + 0.12 * wet * (1.0 - 0.65 * center_glare_damp);
+	float base_rgh = (map_theme == 2) ? 0.16 : ((map_theme == 3) ? 0.30 : ((map_theme == 4) ? 0.58 : 0.48));
+	ROUGHNESS = clamp(base_rgh + 0.26 * grain + 0.20 * joint - 0.12 * brass - 0.20 * wet + 0.34 * center_glare_damp, map_theme == 2 ? 0.12 : (center_glare_damp > 0.25 ? 0.56 : (map_theme == 4 ? 0.44 : 0.22)), 0.94);
+	SPECULAR = (map_theme == 4 ? 0.14 : (map_theme == 2 ? 0.22 : 0.20)) + 0.10 * brass * (1.0 - 0.6 * center_glare_damp) + 0.12 * wet * (1.0 - 0.75 * center_glare_damp);
 	vec3 rim_emit = map_theme == 1 ? vec3(0.95, 0.22, 0.34) : (map_theme == 2 ? vec3(0.28, 0.78, 1.05) : (map_theme == 3 ? vec3(0.68, 0.32, 1.15) : (map_theme == 4 ? vec3(0.92, 0.62, 0.18) : (map_theme == 5 ? vec3(0.22, 0.96, 1.15) : (map_theme == 6 ? vec3(0.75, 0.88, 1.25) : vec3(0.74, 0.31, 0.074))))));
 	vec3 p2_emit = vec3(0.0);
 	if (phase2_crack > 0.005) {

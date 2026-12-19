@@ -587,13 +587,13 @@ def build_duelist_boss():
 # ==============================================================================
 def build_storm_dragon():
     reset_scene()
-    m_scale = make_pbr_mat("storm_cobalt_scale", "boss_storm", (1, 1, 1, 1), metallic=0.52, roughness=0.30, emit_strength=1.2)
-    m_plate = make_pbr_mat("storm_indigo_armor", "boss_behemoth", (0.78, 0.80, 1.0, 1.0), metallic=0.64, roughness=0.28, emit_strength=0.9)
-    m_gold = make_pbr_mat("storm_raijin_gold", "boss_gold", (1, 1, 1, 1), metallic=0.90, roughness=0.20)
-    m_glow = make_pbr_mat("storm_glow_plasma", None, (0.64, 0.88, 1.0, 1.0), metallic=0.05, roughness=0.10,
-                          emit_rgba=(0.56, 0.76, 1.0, 1.0), emit_strength=6.4)
-    m_web = make_pbr_mat("storm_wing_web", None, (0.16, 0.10, 0.36, 1.0), metallic=0.12, roughness=0.38,
-                         emit_rgba=(0.56, 0.32, 1.0, 1.0), emit_strength=2.2)
+    m_scale = make_pbr_mat("storm_cobalt_scale", "boss_storm", (1, 1, 1, 1), metallic=0.44, roughness=0.38, emit_strength=0.0)
+    m_plate = make_pbr_mat("storm_indigo_armor", "boss_storm", (0.78, 0.82, 0.96, 1.0), metallic=0.58, roughness=0.34, emit_strength=0.0)
+    m_gold = make_pbr_mat("storm_raijin_gold", "boss_gold", (1, 1, 1, 1), metallic=0.88, roughness=0.22)
+    m_glow = make_pbr_mat("storm_glow_plasma", None, (0.56, 0.84, 1.0, 1.0), metallic=0.05, roughness=0.14,
+                          emit_rgba=(0.48, 0.72, 1.0, 1.0), emit_strength=2.2)
+    m_web = make_pbr_mat("storm_wing_web", None, (0.10, 0.08, 0.22, 1.0), metallic=0.10, roughness=0.48,
+                         emit_rgba=(0.24, 0.18, 0.48, 1.0), emit_strength=0.35)
     mats = [m_scale, m_plate, m_gold, m_glow, m_web]
 
     bones = [

@@ -95,6 +95,8 @@ var dash_refill := 0
 var boss_evade_cd := 0
 var boss_strafe_dir := 1.0
 var parries := 0
+var parry_chain := 0
+var parry_chain_ticks := 0
 var dodges := 0
 var hits := 0
 var landed := 0
@@ -278,19 +280,52 @@ func strike():
 		combo_hits += 3
 		combo_timer = 270
 		peak_combo = maxi(peak_combo,combo_hits)
-		freeze = 6
-		invul = 15
-		begin("recover",67+opening)
-		parry_open = true
-		effect("parry",hero,"Đoạt ấn")
-		if agile_combat or hero_id>0 or fierce_ai:
-			effect("haki_clash",hero.lerp(boss,0.5),"BÁ VƯƠNG SẮC!",facing)
+		# Wave-9D: 3-Beat Rhythmic Parry Chain ("keng-keng-KENG!") for Swordsman Bosses (Shogun & Duelist)!
+		if parry_chain_ticks > 0:
+			parry_chain += 1
+		else:
+			parry_chain = 1
+		parry_chain_ticks = 165
+		var is_chain_boss:bool = fierce_ai and encounter.id in ["shogun","duelist"]
+		if is_chain_boss and data.follow_up != "" and parry_chain < 3:
+			freeze = 5
+			invul = 16
+			begin("link",12)
+			parry_open = true
+			effect("parry",hero,"LIÊN PHẢN ×%d!" % parry_chain)
+			effect("haki_clash",hero.lerp(boss,0.5),"KENG ×%d" % parry_chain,facing)
+		elif is_chain_boss and parry_chain >= 3:
+			parry_chain = 0
+			parry_chain_ticks = 0
+			stagger = 100
+			energy = mini(100,energy + 25)
+			freeze = 8
+			invul = 22
+			begin("recover",74 + opening)
+			parry_open = true
+			effect("parry",hero,"LIÊN PHẢN ×3 · PHÁ THẾ!")
+			effect("haki_clash",hero.lerp(boss,0.5),"PHÁ THẾ ×3!",facing)
+		else:
+			freeze = 6
+			invul = 15
+			begin("recover",67 + opening)
+			parry_open = true
+			effect("parry",hero,"Đoạt ấn")
+			if agile_combat or hero_id > 0 or fierce_ai:
+				effect("haki_clash",hero.lerp(boss,0.5),"BÁ VƯƠNG SẮC!",facing)
 		return
 	var blocked:bool = guard and data.kind != "circle"
 	hurt(data.power,blocked)
 
 func hurt(power:int,blocked:bool):
 	var def_m := HeroSpec.defense_mult(hero_id) if hero_id!=0 else 1.0
+	var gs_armor := false
+	# Wave-9D: Greatsword Hyper-Armor during last 8 ticks before heavy/plunge contact!
+	if weapon == WeaponSpec.GREATSWORD and action in ["heavy","plunge"]:
+		var d_a := attack_data(action)
+		if age >= maxi(1,int(d_a[0]) - 8) and age <= int(d_a[0]):
+			gs_armor = true
+			def_m *= 0.5
 	var damage:int = ceili(power * (0.25 if blocked else 1.0) * (0.65 if assist else 1.0) * def_m)
 	damage = tech.absorb_damage(self,damage)
 	var before := hp
@@ -304,17 +339,19 @@ func hurt(power:int,blocked:bool):
 	if not blocked:
 		combo_hits = 0
 		combo_timer = 0
+		parry_chain = 0
+		parry_chain_ticks = 0
 		flight_ticks = 0
 	invul = 27
 	freeze = 4
 	var push := (ground(hero) - boss).normalized()
-	hero += push*(0.25 if blocked else 0.85)
+	hero += push*(0.25 if (blocked or gs_armor) else 0.85)
 	constrain()
-	var notice := "Đỡ  " if blocked else ""
+	var notice := "SIÊU GIÁP  " if gs_armor else ("Đỡ  " if blocked else "")
 	if before>hp: notice += "−"+str(before-hp)
 	if rescued: notice += ("  •  " if before>hp else "")+"Luyện tập giữ 1 HP"
 	effect("hurt",hero,notice)
-	if not blocked:
+	if not blocked and not gs_armor:
 		start("hurt")
 		chain = 0
 	if hp == 0: outcome = "lost"
@@ -324,6 +361,20 @@ func damage_boss(amount:int, poise:int):
 	if hero_id != 0:
 		amount = roundi(float(amount)*HeroSpec.damage_mult(hero_id,hero.y>0.1,action,phase))
 		poise = roundi(float(poise)*HeroSpec.poise_mult(hero_id))
+	# Wave-9D: Distinct Weapon Identities for weapons 2..6 (preserves 0=SINGLE & 1=DUAL for regression suites!)
+	var w_dist:float = ground(hero).distance_to(boss)
+	if weapon == WeaponSpec.GREATSWORD:
+		poise = roundi(float(poise) * 1.20)
+	elif weapon == WeaponSpec.SPEAR and action in ["light3","heavy"] and w_dist >= 2.2 and w_dist <= 4.4:
+		amount = roundi(float(amount) * 1.15)
+	elif weapon == WeaponSpec.SCYTHE and action in ["light3","heavy"]:
+		if hp < MAX_HP: hp = mini(MAX_HP,hp + 1)
+		if w_dist > 2.0:
+			var s_pull:Vector3 = (ground(hero) - boss).normalized()
+			boss = (boss + s_pull * minf(0.85,w_dist - 1.8)).limit_length(maxf(4.0,radius - 1.15))
+	elif weapon == WeaponSpec.STAFF and action == "heavy" and state == "wind":
+		left += 12
+		duration += 12
 	if flight_ticks>0 and action=="plunge":
 		amount = roundi(float(amount)*1.28)
 		poise = roundi(float(poise)*1.25)
@@ -338,13 +389,15 @@ func damage_boss(amount:int, poise:int):
 	bhp -= dealt
 	landed += 1
 	boss_flash = 5
-	combo_hits += 3 if action=="totality" else (2 if (amount>=14 or TechniqueSpec.is_tech_action(action)) else 1)
+	combo_hits += (3 if action=="totality" else (2 if (amount>=14 or TechniqueSpec.is_tech_action(action)) else 1)) + (2 if (weapon==WeaponSpec.CHAKRAM and action in ["light3","heavy"]) else 0)
 	combo_timer = 270
 	peak_combo = maxi(peak_combo,combo_hits)
 	if hero_id == HeroSpec.RONIN and action == "light3" and hp < MAX_HP:
 		hp = mini(MAX_HP,hp+2)
 	if action!="totality" and action not in WeaponSpec.ARTS:
-		var gain := 4 if action=="echo" else (2 if (weapon==WeaponSpec.SCYTHE or hero_id==HeroSpec.FROSTMOON) else 1)
+		var gain := 4 if action=="echo" else (2 if (weapon in [WeaponSpec.SCYTHE,WeaponSpec.STAFF] or hero_id==HeroSpec.FROSTMOON) else 1)
+		if weapon == WeaponSpec.CHAKRAM and action in ["light3","heavy"]:
+			gain += 3
 		energy = mini(100,energy+gain)
 	effect("hit",boss,str(dealt),facing)
 	freeze = 5 if amount>=7 else 2
@@ -707,6 +760,9 @@ func step(axis := Vector3.ZERO, press := "", holding := false):
 	if freeze > 0:
 		freeze -= 1
 		return
+	if parry_chain_ticks > 0:
+		parry_chain_ticks -= 1
+		if parry_chain_ticks == 0: parry_chain = 0
 	dash_cd = maxi(0,dash_cd-1)
 	if dash_refill > 0:
 		dash_refill -= 1

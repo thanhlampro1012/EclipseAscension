@@ -125,22 +125,21 @@ def gen_boss_textures(sz=512):
     n_med = fbm(sz, (4, 8, 16, 32), (0.45, 0.25, 0.20, 0.10), seed=202)
     crk, cell_id = voronoi_cracks(sz, 10, seed=303)
 
-    # 1. Dark Paladin Damascus & Gothic Filigree (Knight)
-    panel_x = np.abs(np.sin(xx * math.tau * 4.0))
-    panel_y = np.abs(np.sin(yy * math.tau * 4.0))
+    # 1. Dark Paladin Brushed Forged Steel & Subtle Filigree (Knight — zero glowing dot speckle!)
+    panel_x = np.abs(np.sin(xx * math.tau * 3.0))
+    panel_y = np.abs(np.sin(yy * math.tau * 3.0))
     seam = np.minimum(panel_x, panel_y)
-    bevel = np.clip(seam * 9.0, 0.0, 1.0)
-    filigree = np.clip(np.sin((xx + yy) * math.tau * 8.0 + n_med * 5.0) * 0.5 + 0.5, 0.0, 1.0)
-    filigree_mask = ((seam > 0.10) & (seam < 0.22) & (filigree > 0.52)).astype(np.float32)
-    damascus = np.sin(xx * math.tau * 10.0 + n_fine * 8.5) * 0.5 + 0.5
-    h = bevel * 0.65 + damascus * 0.12 + filigree_mask * 0.28 + n_fine * 0.08
-    alb = _mix(_c((0.08, 0.09, 0.14)), _c((0.20, 0.22, 0.30)), damascus * 0.6 + bevel * 0.4)
-    alb = _mix(alb, _c((0.88, 0.66, 0.24)), filigree_mask * 0.85)
-    alb = _mix(_c((0.03, 0.03, 0.05)), alb, bevel)
-    rgh = np.clip(0.32 - filigree_mask * 0.14 + (1.0 - bevel) * 0.35 + n_fine * 0.10, 0.12, 0.78)
-    em_vein = np.clip(1.0 - crk * 6.5, 0.0, 1.0) * (n_med > 0.52)
-    emit = _c((1.0, 0.32, 0.10)) * em_vein[:, :, None] * 0.9
-    save_pack("boss_knight", alb, h, rgh, 4.2, emit)
+    bevel = np.clip(seam * 11.0, 0.0, 1.0)
+    brushed = np.sin(yy * math.tau * 42.0 + n_fine * 3.5) * 0.5 + 0.5
+    scratch = np.clip((n_fine - 0.66) * 3.2, 0.0, 1.0)
+    trim_band = (np.abs(seam - 0.14) < 0.032).astype(np.float32)
+    h = bevel * 0.68 + brushed * 0.10 + trim_band * 0.22 + n_fine * 0.08 - scratch * 0.08
+    alb = _mix(_c((0.06, 0.07, 0.10)), _c((0.18, 0.20, 0.26)), brushed * 0.45 + bevel * 0.45 + scratch * 0.25)
+    alb = _mix(alb, _c((0.68, 0.52, 0.22)), trim_band * 0.72)
+    alb = _mix(_c((0.02, 0.02, 0.04)), alb, bevel)
+    rgh = np.clip(0.38 - trim_band * 0.12 + (1.0 - bevel) * 0.30 + n_fine * 0.14, 0.22, 0.86)
+    emit = np.zeros_like(alb)
+    save_pack("boss_knight", alb, h, rgh, 4.4, emit)
 
     # 2. Crimson O-Yoroi Laced Samurai Armor (Shogun)
     lam_y = (yy * 14.0) % 1.0
@@ -183,14 +182,14 @@ def gen_boss_textures(sz=512):
     emit = _c((1.0, 0.88, 0.44)) * (gold_inlay * (ring_pat < 0.09))[:, :, None]
     save_pack("boss_archon", alb, h, rgh, 3.8, emit)
 
-    # 5. Shattered-Planet Rift Basalt (Behemoth — Ref #4)
+    # 5. Shattered-Planet Rift Basalt (Behemoth — dark sculpted slate, zero cyan wireframe grid!)
     crk_b, id_b = voronoi_cracks(sz, 9, seed=505)
-    rift = np.clip(1.0 - crk_b * 5.2, 0.0, 1.0)
+    rift = np.clip(1.0 - crk_b * 7.5, 0.0, 1.0) * (n_med > 0.62)
     slab_h = np.clip(crk_b * 2.2, 0.0, 1.0) * (0.65 + 0.35 * id_b) + n_fine * 0.25
-    alb = _mix(_c((0.08, 0.11, 0.18)), _c((0.24, 0.34, 0.44)), n_med * 0.6 + id_b * 0.4)
-    alb = _mix(alb, _c((0.18, 0.92, 1.0)), rift * 0.85)
-    rgh = np.clip(0.68 - rift * 0.50 + n_fine * 0.18, 0.15, 0.92)
-    emit = _c((0.14, 0.94, 1.0)) * (rift ** 1.4)[:, :, None] * 1.2
+    alb = _mix(_c((0.06, 0.08, 0.14)), _c((0.20, 0.26, 0.36)), n_med * 0.6 + id_b * 0.4)
+    alb = _mix(alb, _c((0.18, 0.72, 0.88)), rift * 0.45)
+    rgh = np.clip(0.68 - rift * 0.28 + n_fine * 0.18, 0.24, 0.92)
+    emit = _c((0.14, 0.86, 0.98)) * (rift ** 1.6)[:, :, None] * 0.42
     save_pack("boss_behemoth", alb, slab_h, rgh, 5.2, emit)
 
     # 6. Storm Antler Iron & Frost-Bark Plate (Kirin — Ref #6)
@@ -204,16 +203,15 @@ def gen_boss_textures(sz=512):
     emit = _c((0.40, 0.90, 1.0)) * (frost_crack ** 1.5)[:, :, None]
     save_pack("boss_kirin", alb, h, rgh, 4.8, emit)
 
-    # 7. Colossal Ancient Solar Bronze Monolith (Titan)
+    # 7. Colossal Ancient Solar Bronze Monolith (Titan — weathered stone-bronze, zero noisy dots!)
     crk_t, id_t = voronoi_cracks(sz, 8, seed=707)
-    rune_ring = np.abs(np.sin(yy * math.tau * 6.0)) * np.abs(np.cos(xx * math.tau * 6.0))
-    glyph = ((rune_ring > 0.72) & (crk_t > 0.22)).astype(np.float32)
-    h = np.clip(crk_t * 2.5, 0.0, 1.0) * 0.62 + glyph * 0.25 + n_fine * 0.18
-    alb = _mix(_c((0.14, 0.10, 0.12)), _c((0.52, 0.38, 0.18)), n_med * 0.5 + id_t * 0.5)
-    alb = _mix(alb, _c((1.0, 0.76, 0.24)), glyph * 0.9)
-    rgh = np.clip(0.42 - glyph * 0.22 + n_fine * 0.18, 0.14, 0.82)
-    emit = _c((1.0, 0.62, 0.14)) * (np.clip(1.0 - crk_t * 5.0, 0.0, 1.0) * 0.7 + glyph * 0.45)[:, :, None]
-    save_pack("boss_titan", alb, h, rgh, 5.0, emit)
+    bevel_t = np.clip(crk_t * 3.0, 0.0, 1.0)
+    h = bevel_t * 0.68 + n_fine * 0.18 + n_med * 0.14
+    alb = _mix(_c((0.10, 0.08, 0.09)), _c((0.36, 0.26, 0.14)), n_med * 0.55 + id_t * 0.45)
+    alb = _mix(alb, _c((0.68, 0.50, 0.20)), np.clip((n_fine - 0.55) * 2.5, 0.0, 1.0) * 0.45)
+    rgh = np.clip(0.48 + n_fine * 0.18 + (1.0 - bevel_t) * 0.22, 0.24, 0.88)
+    emit = _c((1.0, 0.52, 0.10)) * (np.clip(1.0 - crk_t * 8.5, 0.0, 1.0) * (n_med > 0.62))[:, :, None] * 0.55
+    save_pack("boss_titan", alb, h, rgh, 5.2, emit)
 
     # 8. Kitsune Crimson-Ivory Silk Brocade & Spirit Flame (Fox)
     wave_k = np.sin(xx * math.tau * 8.0 + np.sin(yy * math.tau * 4.0) * 1.5) * 0.5 + 0.5
@@ -237,23 +235,26 @@ def gen_boss_textures(sz=512):
     emit = _c((0.78, 0.30, 1.0)) * (trim_band * (lace > 0.2))[:, :, None] * 0.9
     save_pack("boss_duelist", alb, h, rgh, 3.4, emit)
 
-    # 10. Overlapping Dragon Scales — Volcanic (Dragon) & Thunder (Storm / Sky Wyvern)
-    sc_u = (xx * 18.0 + (np.floor(yy * 18.0) % 2) * 0.5) % 1.0 - 0.5
-    sc_v = (yy * 18.0) % 1.0
-    sc_d = np.sqrt(sc_u * sc_u * 2.4 + (sc_v * 0.92) ** 2)
-    scale_h = np.clip(1.0 - sc_d * 1.15, 0.0, 1.0) ** 0.75
-    scale_seam = np.clip(1.0 - scale_h * 3.8, 0.0, 1.0)
-    # Volcanic Dragon
-    alb_d = _mix(_c((0.08, 0.04, 0.06)), _c((0.36, 0.07, 0.06)), scale_h * 0.85 + n_fine * 0.15)
-    alb_d = _mix(alb_d, _c((1.0, 0.36, 0.06)), scale_seam * 0.75 * (n_med > 0.42))
-    rgh_d = np.clip(0.38 - scale_h * 0.14 + scale_seam * 0.25, 0.18, 0.75)
-    em_d = _c((1.0, 0.30, 0.04)) * (scale_seam * (n_med > 0.44))[:, :, None] * 1.1
-    save_pack("boss_dragon", alb_d, scale_h + n_fine * 0.10, rgh_d, 5.4, em_d)
-    # Thunder Storm Dragon
-    alb_s = _mix(_c((0.07, 0.08, 0.20)), _c((0.20, 0.24, 0.54)), scale_h * 0.82 + n_fine * 0.18)
-    alb_s = _mix(alb_s, _c((0.55, 0.88, 1.0)), scale_seam * 0.8 * (n_med > 0.45))
-    em_s = _c((0.56, 0.82, 1.0)) * (scale_seam * (n_med > 0.46))[:, :, None] * 1.25
-    save_pack("boss_storm", alb_s, scale_h + n_fine * 0.10, rgh_d, 5.4, em_s)
+    # 10. Wave-9C: Organic Overlapping Dragon Scales (Volcanic Dragon & Storm Raijin — ZERO glowing wireframe grid!)
+    warp_u = (n_med - 0.5) * 0.24
+    warp_v = (n_fine - 0.5) * 0.18
+    sc_u = ((xx + warp_u) * 20.0 + (np.floor((yy + warp_v) * 20.0) % 2) * 0.5) % 1.0 - 0.5
+    sc_v = ((yy + warp_v) * 20.0) % 1.0
+    sc_d = np.sqrt(sc_u * sc_u * 2.2 + (sc_v * 0.90) ** 2)
+    scale_h = np.clip(1.0 - sc_d * 1.18, 0.0, 1.0) ** 0.72
+    scale_seam = np.clip(1.0 - scale_h * 4.2, 0.0, 1.0)
+    # Matte dark organic crevices instead of bright neon wireframe seams!
+    alb_d = _mix(_c((0.05, 0.03, 0.04)), _c((0.28, 0.06, 0.05)), scale_h * 0.86 + n_fine * 0.14)
+    alb_d = _mix(_c((0.02, 0.01, 0.02)), alb_d, np.clip(1.0 - scale_seam * 0.85, 0.15, 1.0))
+    rgh_d = np.clip(0.46 - scale_h * 0.14 + scale_seam * 0.28 + n_fine * 0.10, 0.26, 0.88)
+    em_d = _c((0.95, 0.28, 0.05)) * (np.clip(1.0 - sc_d * 2.5, 0.0, 1.0) * (n_med > 0.72))[:, :, None] * 0.28
+    save_pack("boss_dragon", alb_d, scale_h + n_fine * 0.12, rgh_d, 5.8, em_d)
+    # Thunder Storm Dragon: Deep indigo-obsidian layered armor scales, subtle slate-blue ridge highlights (no cyan grid!)
+    alb_s = _mix(_c((0.04, 0.05, 0.10)), _c((0.14, 0.18, 0.34)), scale_h * 0.84 + n_fine * 0.16)
+    alb_s = _mix(alb_s, _c((0.28, 0.36, 0.56)), np.clip((scale_h - 0.55) * 2.2, 0.0, 1.0) * 0.45)
+    alb_s = _mix(_c((0.02, 0.02, 0.05)), alb_s, np.clip(1.0 - scale_seam * 0.88, 0.12, 1.0))
+    em_s = np.zeros_like(alb_s)
+    save_pack("boss_storm", alb_s, scale_h + n_fine * 0.12, rgh_d, 5.8, em_s)
 
     # 11. Crystal Mirror Gown (Empress) & Abyssal Chitin (Arachnid) & Eldritch Gold-Void
     crk_i, id_i = voronoi_cracks(sz, 14, seed=808)
@@ -261,9 +262,10 @@ def gen_boss_textures(sz=512):
     em_e = _c((0.44, 0.92, 1.0)) * np.clip(1.0 - crk_i * 6.0, 0.0, 1.0)[:, :, None] * 0.9
     save_pack("boss_empress", alb_e, crk_i * 0.7 + id_i * 0.3, np.clip(0.18 + n_fine * 0.14, 0.08, 0.45), 4.6, em_e)
 
-    alb_a = _mix(_c((0.08, 0.03, 0.12)), _c((0.28, 0.08, 0.34)), scale_h * 0.8 + n_fine * 0.2)
-    em_a = _c((1.0, 0.18, 0.58)) * (scale_seam * (n_med > 0.46))[:, :, None] * 1.15
-    save_pack("boss_arachnid", alb_a, scale_h * 0.85 + n_fine * 0.15, np.clip(0.26 + n_fine * 0.15, 0.12, 0.60), 5.0, em_a)
+    alb_a = _mix(_c((0.06, 0.02, 0.09)), _c((0.22, 0.07, 0.26)), scale_h * 0.82 + n_fine * 0.18)
+    alb_a = _mix(_c((0.02, 0.01, 0.04)), alb_a, np.clip(1.0 - scale_seam * 0.82, 0.18, 1.0))
+    em_a = _c((0.92, 0.16, 0.48)) * (np.clip(1.0 - sc_d * 2.4, 0.0, 1.0) * (n_med > 0.74))[:, :, None] * 0.32
+    save_pack("boss_arachnid", alb_a, scale_h * 0.85 + n_fine * 0.15, np.clip(0.36 + n_fine * 0.15, 0.22, 0.72), 5.0, em_a)
 
     # 12. Compact 512x512 Brushed Ornate Boss Gold & Cosmic Eldritch Filigree
     br_g = np.sin(yy * math.tau * 36.0 + n_fine * 4.0) * 0.5 + 0.5

@@ -127,6 +127,11 @@ var boss_p2_scale := 0.0
 var boss_theme_col := Color("ff3b55")
 var hero_crest_rig:Node3D
 var hero_crest_mat:StandardMaterial3D
+# Wave-9A: 3D Dark-Fantasy Eclipse Mantle (Pauldrons + Collar Scarf + Dynamic Split-Hem Flowing Cape!)
+var hero_dark_mantle:Node3D
+var hero_mantle_panels:Array[Node3D] = []
+var hero_mantle_cloth_mat:StandardMaterial3D
+var hero_mantle_trim_mat:StandardMaterial3D
 
 # External Skeletal Animation Library (Retargeted Mixamo / Quaternius CC0 / Blender .glb clips)
 var anim_clips := {}     # state_name -> Dictionary {length, loop, priority, tracks: {canon_bone -> {times, rots}}}
@@ -315,6 +320,10 @@ func clear_avatar():
 	boss_theme_col = Color("ff3b55")
 	hero_crest_rig = null
 	hero_crest_mat = null
+	hero_dark_mantle = null
+	hero_mantle_panels.clear()
+	hero_mantle_cloth_mat = null
+	hero_mantle_trim_mat = null
 	weapon_root_r = null
 	weapon_root_l = null
 	single_blade = null
@@ -710,6 +719,7 @@ func _setup_weapon_attachments():
 			flight_wings.visible = false
 			hero_crest_rig = _build_sovereign_halo_rig(back_piv,false)
 			hero_crest_rig.visible = false
+			hero_dark_mantle = _build_hero_dark_mantle(back_piv)
 		else:
 			boss_p2_crown = _build_sovereign_halo_rig(back_piv,true)
 			boss_p2_crown.scale = Vector3.ONE * 0.01
@@ -773,6 +783,102 @@ func _build_sovereign_halo_rig(parent:Node3D,enemy_flag:bool) -> Node3D:
 		smi.rotation.z = a - PI * 0.5
 		smi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		rig.add_child(smi)
+	return rig
+
+func _build_hero_dark_mantle(parent:Node3D) -> Node3D:
+	# Wave-9A: Sculpted Dark-Fantasy Swordsman Mantle (forged pauldrons, high collar & 3-panel flowing split cape!)
+	var rig := Node3D.new()
+	rig.name = "HeroDarkMantle"
+	rig.position = Vector3(0.0,0.02,-0.02)
+	parent.add_child(rig)
+	hero_mantle_cloth_mat = StandardMaterial3D.new()
+	hero_mantle_cloth_mat.albedo_color = Color("111422")
+	hero_mantle_cloth_mat.roughness = 0.72
+	hero_mantle_cloth_mat.metallic = 0.08
+	hero_mantle_cloth_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	hero_mantle_trim_mat = StandardMaterial3D.new()
+	hero_mantle_trim_mat.albedo_color = Color("c8a052")
+	hero_mantle_trim_mat.roughness = 0.28
+	hero_mantle_trim_mat.metallic = 0.86
+	hero_mantle_trim_mat.emission_enabled = true
+	hero_mantle_trim_mat.emission = Color("3ad8ff")
+	hero_mantle_trim_mat.emission_energy_multiplier = 0.32
+
+	# High sculpted eclipse collar wrapping neck (compact, sits cleanly under jaw/head!)
+	var col_m := CylinderMesh.new()
+	col_m.top_radius = 0.082; col_m.bottom_radius = 0.115; col_m.height = 0.068; col_m.radial_segments = 14
+	var collar := MeshInstance3D.new()
+	collar.mesh = col_m
+	collar.position = Vector3(0.0,0.068,-0.095)
+	collar.rotation_degrees.x = -8.0
+	collar.material_override = hero_mantle_cloth_mat
+	collar.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	rig.add_child(collar)
+
+	var clasp_m := PrismMesh.new()
+	clasp_m.size = Vector3(0.062,0.048,0.022)
+	var clasp := MeshInstance3D.new()
+	clasp.mesh = clasp_m
+	clasp.position = Vector3(0.0,0.048,0.025)
+	clasp.material_override = hero_mantle_trim_mat
+	clasp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	rig.add_child(clasp)
+
+	# Sleek fitted dark-fantasy armored shoulder guards (hugging real shoulders, zero chunky pads!)
+	var p_mesh := SphereMesh.new()
+	p_mesh.radius = 0.072; p_mesh.height = 0.062; p_mesh.radial_segments = 12; p_mesh.rings = 6
+	var p_rim := TorusMesh.new()
+	p_rim.inner_radius = 0.060; p_rim.outer_radius = 0.074; p_rim.rings = 14; p_rim.ring_segments = 5
+	for side_i in 2:
+		var sx := -1.0 if side_i == 0 else 1.0
+		var piv_p := Node3D.new()
+		piv_p.position = Vector3(sx * 0.155,0.032,-0.095)
+		piv_p.rotation_degrees = Vector3(6.0,0.0,-sx * 32.0)
+		var pm := MeshInstance3D.new()
+		pm.mesh = p_mesh
+		pm.scale = Vector3(1.18,0.72,1.02)
+		pm.material_override = hero_mantle_cloth_mat
+		pm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		piv_p.add_child(pm)
+		var rm := MeshInstance3D.new()
+		rm.mesh = p_rim
+		rm.position.y = -0.016
+		rm.material_override = hero_mantle_trim_mat
+		rm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		piv_p.add_child(rm)
+		rig.add_child(piv_p)
+
+	# 3-panel split-hem flowing swordsman cloak (sits cleanly behind shoulder blades)
+	hero_mantle_panels.clear()
+	var specs := [
+		[-0.105, 0.15, 0.78, -0.20],
+		[0.0,    0.20, 0.94,  0.0],
+		[0.105,  0.15, 0.78,  0.20]
+	]
+	for sp in specs:
+		var p_node := Node3D.new()
+		p_node.position = Vector3(float(sp[0]),0.045,0.012)
+		p_node.rotation.y = float(sp[3]) * 0.45
+		p_node.rotation.z = float(sp[3]) * 0.35
+		var cm := BoxMesh.new()
+		cm.size = Vector3(float(sp[1]),float(sp[2]),0.014)
+		var cmi := MeshInstance3D.new()
+		cmi.mesh = cm
+		cmi.position = Vector3(0.0,-float(sp[2]) * 0.5,0.028)
+		cmi.material_override = hero_mantle_cloth_mat
+		cmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		p_node.add_child(cmi)
+		# Crisp metallic bottom hem trim
+		var tm := BoxMesh.new()
+		tm.size = Vector3(float(sp[1]) * 0.92,0.026,0.018)
+		var tmi := MeshInstance3D.new()
+		tmi.mesh = tm
+		tmi.position = Vector3(0.0,-float(sp[2]) + 0.015,0.030)
+		tmi.material_override = hero_mantle_trim_mat
+		tmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		p_node.add_child(tmi)
+		rig.add_child(p_node)
+		hero_mantle_panels.append(p_node)
 	return rig
 
 func apply_boss_theme(boss_id:String):
@@ -1526,10 +1632,23 @@ func update_avatar(actor,d,live_time:float,outline_enabled:bool):
 				extra_weapons[4].rotation.y += dt * c_spd
 		var st_h:Array = HeroSpec.STYLES[clampi(d.hero_id,0,HeroSpec.COUNT - 1)]
 		var glow_c := Color(String(st_h[4]))
+		# Wave-9A: Grade bright school-shirt whites into rich dark-fantasy eclipse cloth even before first hero change!
 		if applied_palette_hero != d.hero_id:
 			applied_palette_hero = d.hero_id
 			for km in katana_mats:
 				km.emission = Color("ff6218") if d.weapon == 5 else glow_c
+			if not is_enemy:
+				var coat_hex:String = String(st_h[6]) if st_h.size() > 6 else "14192a"
+				var coat_c := Color(coat_hex).darkened(0.28)
+				if hero_mantle_cloth_mat:
+					hero_mantle_cloth_mat.albedo_color = coat_c
+				if hero_mantle_trim_mat:
+					hero_mantle_trim_mat.emission = glow_c
+					hero_mantle_trim_mat.albedo_color = Color("d8b060").lerp(glow_c,0.28)
+				for ci in cel_mats.size():
+					var k_s:int = cel_kinds[ci] if ci < cel_kinds.size() else 0
+					if k_s == 0:
+						cel_mats[ci].set_shader_parameter("dark_fantasy_cloth",0.92 if not is_builtin_demo else 0.45)
 			if is_builtin_demo:
 				var hair_t:Vector3 = st_h[0] if st_h[0] is Vector3 else Vector3.ONE
 				var cloth_t:Vector3 = st_h[1] if st_h[1] is Vector3 else Vector3.ONE
@@ -1539,6 +1658,14 @@ func update_avatar(actor,d,live_time:float,outline_enabled:bool):
 						cel_mats[ci].set_shader_parameter("tint_override",hair_t)
 					elif k_s == 0:
 						cel_mats[ci].set_shader_parameter("tint_override",cloth_t)
+		# Wave-9A: Dynamic velocity-coupled wind billow on split-hem Dark-Fantasy cape panels!
+		if hero_dark_mantle and not hero_mantle_panels.is_empty():
+			var h_spd_m := Vector2(smooth_world_vel.x,smooth_world_vel.z).length()
+			var billow := clampf(0.18 + h_spd_m * 0.068,0.18,0.78)
+			for pi in hero_mantle_panels.size():
+				var pn:Node3D = hero_mantle_panels[pi]
+				var sway := sin(anim_t * (3.2 + h_spd_m * 0.55) + float(pi) * 1.15) * (0.06 + 0.04 * minf(h_spd_m,6.0))
+				pn.rotation.x = billow + sway
 		if flight_wings:
 			var show_fw:bool = d.flight_ticks > 0 and d.outcome == ""
 			flight_wings.visible = show_fw

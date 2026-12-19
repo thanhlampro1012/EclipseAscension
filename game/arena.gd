@@ -1546,7 +1546,17 @@ func drive():
 			if e.id == "parry":
 				var p_mid:Vector3 = duel.ground(duel.hero).lerp(duel.boss,0.5) + Vector3.UP * 1.2
 				parry_cam_t = parry_cam_max
-				cam.trigger_parry_snap(p_mid,1.0 if (duel.ticks % 2 == 0) else -1.0)
+				var pc_sign := 1.0 if (duel.ticks % 2 == 0) else -1.0
+				var pc_txt := String(e.get("text",""))
+				if "×3" in pc_txt:
+					cam.trigger_parry_snap(p_mid,pc_sign)
+					cam.shake = maxf(cam.shake,0.16)
+					hud.push_floater(p_mid + Vector3.UP * 0.55,"LIÊN PHẢN ×3 · PHÁ THẾ!",hud.GOLD,true)
+				elif "×2" in pc_txt:
+					cam.trigger_parry_snap(p_mid,pc_sign)
+					hud.push_floater(p_mid + Vector3.UP * 0.48,"LIÊN PHẢN ×2!",hud.CYAN,true)
+				else:
+					cam.trigger_parry_snap(p_mid,pc_sign)
 				sound.duck_bgm(-5.5,0.45)
 				post_fx.pulse_chromatic(0.72,hud.GOLD,0.28)
 				post_fx.pulse_speedlines(0.82,Color("ff9e38"))

@@ -355,3 +355,62 @@
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | **1080p Normal** (`1920×1080`, `release-1797683854-37752`) | `13,862` *(tổng 18,813)* | **`4.07 ms`** *(tổng 4.07 ms)* | **`245.7 FPS`** | `12.22 / 14.58 ms` | `658` | `568.5 MiB` | `0` | `— (đủ pass 0–3, dừng khi chuyển 720p)` |
 | **720p Low** (`1280×720`, `release-1797685675-7080`) | `57,359` *(tổng 74,342)* | **`0.92 ms`** *(tổng 0.95 ms)* | **`1091.7 FPS`** *(tổng 1049.3)* | `5.75 / 8.12 ms` | `406` *(tổng 415)* | `277.9 MiB` | `0` | `0` |
+
+
+---
+
+## Bước 11 — Wave 9: ECLIPSE DARK FANTASY & BLADE CRAFT (9A → 9E) · *tự kiểm bởi Gemini*
+
+- **Ảnh kiểm chứng Pha 9A + 9C (`1920×1080`, Ô 1 Sảnh thật từ `.exe` `[U] Kho VRM/GLB (92)` hết điểm chói giữa sàn + áo choàng Dark-Fantasy, Ô 2 `storm.glb` sạch hẳn lưới cyan trên ngực/chân, Ô 3 `Studio 360° Pro` — `Viêm Vương` cổ áo/giáp vai gọn & tối màu, Ô 4 `Thái Cổ Thần Vương`):** ![Pha 9A+9C: Dark-Fantasy Hero, Boss PBR sạch & Sàn hết lóa](report_shots/step_16_9ac_dark_hero_boss_floor.png)
+- **Ảnh kiểm chứng Pha 9B + 9D (`1920×1080`, Ô 1 `Omni-Cut` dải kiếm cong đỏ máu, Ô 2 `Ground Shock` vòng mực xé viền + tia sét zig-zag không che Kỵ Sĩ, Ô 3 `Victory Finisher` chém X vàng sắc nét, Ô 4 `LIÊN PHẢN ×2!` Parry Chain kèm tia nổ hướng tâm):** ![Pha 9B+9D: Dải kiếm cong, VFX xé viền & Liên Phản 3 nhịp](report_shots/step_17_9bd_ribbon_vfx_parrychain.png)
+
+### Các hạng mục chính đã triển khai
+
+1. **Pha 9A — Nâng Cấp Hero Dark-Fantasy (`game/art/anime_cel.gdshader`, `game/art/anime_avatar.gd`):**
+   - Thêm uniform `dark_fantasy_cloth` (`0.92` cho nhân vật VRM, `0.45` cho demo) hạ độ chói áo sơ-mi trắng về sắc obsidian tối (`smoothstep(0.18, 0.58, lum)`, trộn `0.94`), giữ nguyên màu da tự nhiên.
+   - Bổ sung `hero_dark_mantle` gắn gọn lên xương lưng (cổ áo đứng, khuy ngực, 2 giáp vai thu gọn sát thân và 3 dải tà xẻ đuôi đung đưa theo `smooth_world_vel`).
+2. **Pha 9B — Dải Kiếm Cong, VFX Xé Viền Mực & Sét Zig-Zag (`game/art/anime_vfx_ink.gdshader`, `game/art/skill_spectacle.gd`):**
+   - Viết lại `anime_vfx_ink.gdshader` thêm nhiễu hai tầng xé viền painterly (`jag_amount`, `edge_noise`).
+   - Bổ sung `_build_crescent_ribbon_mesh()` và `_build_zigzag_bolt_mesh()`, chuyển `w8_omni_rig`, `w8_shock_ring_rig` và `victory_shatter_rig` sang dải kiếm cong, sét zig-zag 6 đoạn và `INK_VFX_SHADER`.
+3. **Pha 9C — Dọn PBR Boss & Giảm Chói Tâm Sàn (`art_source/pbr_lib.py`, `art_source/build_wave7_new_bosses.py`, `art_source/build_wave6a_bosses.py`, `game/art/dial.gdshader`):**
+   - Loại bỏ họa tiết lưới/đốm phát sáng thừa trên các vật liệu Boss (`boss_storm`, `boss_dragon`, `boss_knight`, `boss_titan`, `boss_arachnid`, `boss_behemoth`).
+   - Sau lượt rà ảnh đầu tiên, dọn nốt `boss_behemoth` về đá phiến tối ít nứt và đổi `m_plate` của `storm.glb` sang `boss_storm` (`emit_strength=0.0`), xóa sạch hoàn toàn lưới cyan trên ngực/chân Lôi Đế Hắc Long; đồng thời xuất lại `fox.glb`, `duelist.glb`, `storm.glb`, `knight.glb`, `construct.glb`, `behemoth.glb`, `archon.glb` và cập nhật `7` dòng SHA-256 trong `custom_assets/LICENSES.md`.
+   - Bổ sung `center_glare_damp` trong `dial.gdshader` để dập điểm chói trắng giữa sân rộng (giữ nguyên sân Kỵ Sĩ cổ điển `floor_radius <= 13.5`).
+4. **Pha 9D — Chuỗi Liên Phản 3 Nhịp & Bản Sắc 7 Vũ Khí (`game/core/shogun.gd`, `game/core/duelist.gd`, `game/core/duel.gd`, `game/arena.gd`):**
+   - Thêm đòn kết chuỗi `"flurry_fin"` cho `shogun.gd` và `duelist.gd`; nối chuỗi `"twin" → "return" → "flurry_fin"` khi `fierce_ai == true` kèm chữ nổi `"LIÊN PHẢN ×2!"` / `"LIÊN PHẢN ×3 · PHÁ THẾ!"` (phản lần 3 đẩy `stagger = 100`).
+   - Tách bản sắc chiến đấu cho 5 vũ khí mở rộng (giữ nguyên `SINGLE=0`, `DUAL=1` và `knight`/`dragon`/`empress`): `GREATSWORD` (Siêu Giáp giảm 50% sát thương & không bị ngắt trong 8 tick cuối trước chạm đòn), `SPEAR` (+15% sát thương tầm chuẩn), `SCYTHE` (+1 HP & kéo Boss 0.85m), `STAFF` (+12 tick trễ `wind` & +2 Q), `CHAKRAM` (+2 combo & +3 Q).
+5. **Pha 9E — Kiểm Thử & Chụp Đối Chứng (`tests/anime_pipeline.gd`, `art_source/wave9_capture.gd`):**
+   - Thêm nhóm kiểm thử `#19` xác nhận `hero_dark_mantle`, `jag_amount`, Chuỗi Liên Phản 3 nhịp và bản sắc vũ khí; sửa test xả `d_pc.invul = 0` trước cú phản #2/#3 để khớp đúng luật `invul = 16` trong `duel.gd`.
+   - Gỡ gán sai `arena.hud.banner_t` trong `wave9_capture.gd`, chụp sạch với `CAP9_ERR_COUNT=0`.
+
+### Bản đồ hoàn tác theo từng pha (Wave 9)
+
+- **Hoàn tác 9A (Hero Dark-Fantasy):** `game/art/anime_cel.gdshader`, `game/art/anime_avatar.gd`.
+- **Hoàn tác 9B (VFX xé viền, dải kiếm cong, sét zig-zag):** `game/art/anime_vfx_ink.gdshader`, `game/art/skill_spectacle.gd`.
+- **Hoàn tác 9C (PBR Boss & sàn hết lóa):** `art_source/pbr_lib.py`, `art_source/build_wave7_new_bosses.py`, `custom_assets/bosses/*.glb`, `custom_assets/LICENSES.md`, `game/art/dial.gdshader`.
+- **Hoàn tác 9D (Liên Phản & 7 vũ khí):** `game/core/shogun.gd`, `game/core/duelist.gd`, `game/core/duel.gd`, `game/arena.gd`.
+- **Hoàn tác 9E (Test & script chụp):** `tests/anime_pipeline.gd`, `art_source/wave9_capture.gd`, `art_source/report_shots/step_16_9ac_dark_hero_boss_floor.png`, `art_source/report_shots/step_17_9bd_ribbon_vfx_parrychain.png`.
+
+### Kết quả tự kiểm 8/8 cổng trên mã nguồn Wave 9 (*tự kiểm bởi Gemini*)
+
+| Cổng | Bài kiểm thử | Kết quả thực đo |
+| :--- | :--- | :--- |
+| **Cổng 1** | `python tools/check.py` | **PASS** (`RESULT 846/846 failed=0`, `KNIGHT_SKIN 67/67 faults=0`, `HERO_MOTION 26/26 faults=0`, `WEAPON_ARTS 24/24 faults=0`, `IMPACT 45/45 faults=0`, `GATE1_EXIT=0`) |
+| **Cổng 2** | `tests/anime_pipeline.gd` | **PASS** (`ANIME_PIPELINE checks=351 failures=0`, `GATE2_EXIT=0` — gồm nhóm Wave 9 `#19`) |
+| **Cổng 3** | `tests/techniques.gd` | **PASS** (`TECHNIQUES cases=16 faults=0`, `GATE3_EXIT=0`) |
+| **Cổng 4** | `tests/expansion.gd` | **PASS** (`EXPANSION cases=94 faults=0`, `GATE4_EXIT=0`) |
+| **Cổng 5** | `tests/skill_matrix.gd` | **PASS** (`M03 pairs=24 fights=12 failures=0`, `GATE5_EXIT=0`) |
+| **Cổng 6** | `python tools/playtest.py --smoke` | **PASS** (`Tự kiểm P01 hoàn tất.`, `GATE6_EXIT=0`) |
+| **Cổng 7** | `art_source/outline_review.gd` (Vulkan RTX 4050) | **PASS** (`OUTLINE faults=0 rejected=1`, `GATE7_EXIT=0`) |
+| **Cổng 8** | Xuất Win64 cục bộ + Benchmark `.exe` + ZIP + SHA-256 + `LICENSES.md` | **PASS** (`EXPORT_EXIT=0`, `BENCH_1080_EXIT=0`, `BENCH_720_EXIT=0`, `ZIP_VERIFY matched=105/105 bad=0`, `92` dòng SHA-256 trong `LICENSES.md`, `_temp/` đã xóa sạch) |
+
+### Bản phát hành cục bộ Wave 9 & Benchmark thực tế trên `.exe` (RTX 4050 Laptop GPU)
+
+- **File chạy cục bộ:** `build/windows/EclipseAscension.exe` (`109,268,480 B`, SHA-256: `d34d36f3be1a6c49c56525ae86469b92e4f417ddf0b43cf00dd80c385c4b0562`) + `build/windows/EclipseAscension.pck` (`42,540,284 B`, SHA-256: `f30faa6a6e21bb4b8a36eee85e8ccebf47505fe0f081a99567c419b57236b9c8`) + `build/windows/custom_assets/` (`99` tệp).
+- **Gói ZIP cục bộ (chưa commit/push/publish):** `build/EclipseAscension-win64-wave9.zip` (`213,523,153 B` / `203.6 MiB`, SHA-256: `7a379516b4825959f32f1dc3957194628463e173ab21abccd11199a06aa38d3c`, `ZIP_VERIFY matched=105/105 bad=0`).
+- *Ghi chú tự kiểm:* Lệnh chụp Movie Maker riêng cho sảnh (`--write-movie`) ghi đủ 6 frame PNG + `f.wav` rồi thoát `-1073741819`; cả hai lượt `--release-bench` trên cùng `.exe` đều chạy trọn `pass 0–3` với `ok=true`, `resumes=0`, `orphans=0` và `Exit=0`.
+
+| Cấu hình (`--release-bench match`, `pass 1–3`) | Mẫu (`n`) | Median (ms) | FPS trung vị | P95 / P99 (ms) | Max Draws | Peak VRAM | Orphans | Exit |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **1080p Normal** (`1920×1080`, `release-1797687690-38460`) | `17,613` *(tổng 23,698)* | **`4.14 ms`** *(tổng 4.13 ms)* | **`241.7 FPS`** *(tổng 242.2)* | `7.69 / 9.90 ms` *(tổng 7.83 / 10.07)* | `658` | `568.4 MiB` | `0` | `0` |
+| **720p Low** (`1280×720`, `release-1797687810-40500`) | `71,273` *(tổng 93,156)* | **`0.78 ms`** *(tổng 0.79 ms)* | **`1277.1 FPS`** *(tổng 1261.0)* | `4.80 / 6.13 ms` *(tổng 4.90 / 6.66)* | `406` *(tổng 415)* | `278.0 MiB` | `0` | `0` |

@@ -35,6 +35,8 @@ uniform float aura_glow = 0.0;
 uniform vec3 aura_color = vec3(0.32, 0.88, 1.0);
 uniform float flash_amount = 0.0;
 uniform vec3 tint_override = vec3(1.0, 1.0, 1.0);
+// Wave-9A: Dark-Fantasy cloth grading for VRoid heroes (tames bright school-shirt whites into deep eclipse attire!)
+uniform float dark_fantasy_cloth = 0.0;
 
 varying vec3 v_bitangent;
 varying vec3 v_local_pos;
@@ -58,6 +60,11 @@ void fragment() {
 		col *= 0.76;
 	} else if (surface_kind == 0) {
 		col *= 0.84;
+		if (dark_fantasy_cloth > 0.01) {
+			float lum = dot(col, vec3(0.299, 0.587, 0.114));
+			vec3 obsidian = mix(col * 0.28, vec3(0.032, 0.036, 0.068), smoothstep(0.18, 0.58, lum));
+			col = mix(col, obsidian, dark_fantasy_cloth * 0.94);
+		}
 	}
 	if (flash_amount > 0.001) {
 		col = mix(col, vec3(1.15, 0.96, 1.04), clamp(flash_amount, 0.0, 0.82));

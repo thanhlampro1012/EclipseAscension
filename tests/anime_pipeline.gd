@@ -657,6 +657,48 @@ func run():
 	expect(arena.cam.parry_snap_t == 0.0,"Wave-8D parry micro-zoom respects F1 calm mode")
 	arena.cam.calm = false
 
+	# 19. Wave-9 ECLIPSE: DARK FANTASY & BLADE CRAFT Verification (9A Mantle, 9B Jagged VFX, 9D Parry Chain & 7-Weapon Identities)
+	expect(vrm_av.hero_dark_mantle != null and vrm_av.hero_mantle_panels.size() == 3,"Wave-9A Dark-Fantasy mantle & 3 flowing split-hem panels attached to VRM hero")
+	var ink_sh := load("res://game/art/anime_vfx_ink.gdshader") as Shader
+	expect(ink_sh != null and ("jag_amount" in ink_sh.code),"Wave-9B anime_vfx_ink.gdshader includes jagged painterly edge tear uniform")
+	var d_pc = arena.Duel.new(2088,arena.Duel.SHOGUN)
+	d_pc.fierce_ai = true
+	d_pc.set_arena_radius(24.0)
+	d_pc.hero = Vector3(0,0,2.2)
+	d_pc.boss = Vector3(0,0,-0.8)
+	d_pc.telegraph("twin")
+	d_pc.left = 1
+	d_pc.action = "parry"; d_pc.age = 4
+	d_pc.strike()
+	expect(d_pc.parry_chain == 1 and d_pc.state == "link","Wave-9D Shogun parry #1 triggers Parry Chain x1 & links straight to return")
+	d_pc.telegraph("return")
+	d_pc.left = 1; d_pc.invul = 0
+	d_pc.action = "parry"; d_pc.age = 4
+	d_pc.strike()
+	expect(d_pc.parry_chain == 2 and d_pc.state == "link","Wave-9D Shogun parry #2 triggers Parry Chain x2 & links to flurry_fin")
+	d_pc.telegraph("flurry_fin")
+	d_pc.left = 1; d_pc.invul = 0
+	d_pc.action = "parry"; d_pc.age = 4
+	d_pc.strike()
+	expect(d_pc.parry_chain == 0 and d_pc.stagger >= 100,"Wave-9D Shogun parry #3 shatters boss posture (stagger=100)!")
+	var d_gs = arena.Duel.new(2088,arena.Duel.KNIGHT)
+	d_gs.set_weapon(arena.Duel.WeaponSpec.GREATSWORD)
+	d_gs.action = "heavy"; d_gs.age = 16
+	var hp_pre:int = d_gs.hp
+	d_gs.hurt(20,false)
+	expect(d_gs.action == "heavy" and d_gs.hp == hp_pre - 10,"Wave-9D Greatsword grants Hyper-Armor (halved dmg, uninterruptible) before heavy contact")
+	var d_sc = arena.Duel.new(2088,arena.Duel.KNIGHT)
+	d_sc.set_weapon(arena.Duel.WeaponSpec.SCYTHE)
+	d_sc.hp = 80; d_sc.action = "heavy"; d_sc.hero = Vector3(0,0,3.2); d_sc.boss = Vector3(0,0,-0.8)
+	var b_sc0:float = d_sc.boss.z
+	d_sc.damage_boss(10,10)
+	expect(d_sc.hp == 81 and d_sc.boss.z > b_sc0 + 0.5,"Wave-9D Scythe siphons +1 HP and pulls distant boss inward on heavy")
+	var d_st = arena.Duel.new(2088,arena.Duel.KNIGHT)
+	d_st.set_weapon(arena.Duel.WeaponSpec.STAFF)
+	d_st.action = "heavy"; d_st.state = "wind"; d_st.left = 20; d_st.duration = 40
+	d_st.damage_boss(10,10)
+	expect(d_st.left == 32,"Wave-9D Staff heavy delays boss windup by +12 ticks")
+
 	arena.tower.stop_run()
 	arena.fx.destruction.setup_pillars(12.0,false)
 	arena.stage.set_floor_radius(12.0)

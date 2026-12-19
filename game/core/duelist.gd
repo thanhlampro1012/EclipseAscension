@@ -32,8 +32,9 @@ static func build_moves() -> Dictionary:
 		"lance":  make_move("lance","Thiên vũ đột kích","line",39,30,69,26,1.08,18.0,2.55,8),
 		"fall":   make_move("fall","Ngân hà kiếm ấn","seal",44,28,74,24,2.65,0.0,0.0,1),
 		"ring":   make_move("ring","Vòng tinh vũ","circle",47,32,77,22,14.5,0.0,0.0,1),
-		"twin":   make_move("twin","Song kiếm lưu tinh","line",34,13,58,20,1.22,1.50,3.35,5,"return"),
-		"return": make_move("return","Hồi vũ tuyệt trảm","line",28,30,56,25,1.28,1.55,3.45,5)
+		"twin":       make_move("twin","Song kiếm lưu tinh","line",34,13,58,20,1.22,1.50,3.35,5,"return"),
+		"return":     make_move("return","Hồi vũ tuyệt trảm","line",28,14,56,25,1.28,1.55,3.45,5,"flurry_fin"),
+		"flurry_fin": make_move("flurry_fin","Ngân hà đoạn ảnh","line",26,34,54,28,1.36,1.65,3.65,5)
 	}
 
 static func _static_init():

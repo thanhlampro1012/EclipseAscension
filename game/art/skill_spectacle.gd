@@ -101,8 +101,8 @@ var clash_starburst_age := -1.0
 var clash_starburst_max := 0.44
 # Phase 6B-2: Boss Defeat Victory Finisher — Cross-Screen Light Cut + 36 Elemental Light-Shards + Triumph Ring!
 var victory_shatter_rig := Node3D.new()
-var victory_slash_mat:StandardMaterial3D
-var victory_shard_mat:StandardMaterial3D
+var victory_slash_mat:ShaderMaterial
+var victory_shard_mat:ShaderMaterial
 var victory_shards:Array[Dictionary] = []
 var victory_ring:MeshInstance3D
 var victory_shatter_age := -1.0
@@ -456,19 +456,13 @@ func build_distinct_vfx_pools():
 		clash_starburst_rig.add_child(nd)
 	clash_starburst_rig.hide()
 
-	# 11. Phase 6B-2: Boss Victory Finisher — X-Slash Light Cut + 36 Rising Light Shards + Triumph Ring!
+	# 11. Wave-9B: Boss Victory Finisher — Curved Ink-Edge X-Slash + 36 Shards (zero white blowout!)
 	add_child(victory_shatter_rig)
-	victory_slash_mat = StandardMaterial3D.new()
-	victory_slash_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	victory_slash_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	victory_slash_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	victory_slash_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	victory_slash_mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
-	victory_slash_mat.albedo_color = Color(1.0,0.92,0.58,0.96)
-	victory_shard_mat = victory_slash_mat.duplicate() as StandardMaterial3D
-	victory_shard_mat.albedo_color = Color(0.55,0.94,1.0,0.92)
-	var cut_m := BoxMesh.new()
-	cut_m.size = Vector3(11.5,0.22,0.08)
+	victory_slash_mat = _w8_ink_mat(Color("f0b83a"),Color("fff6da"),Color("160804"),0.92,0.68)
+	victory_slash_mat.set_shader_parameter("jag_amount",0.58)
+	victory_shard_mat = _w8_ink_mat(Color("34c8f2"),Color("e8fbff"),Color("081426"),0.92,0.58)
+	victory_shard_mat.set_shader_parameter("jag_amount",0.32)
+	var cut_m := _build_crescent_ribbon_mesh(11.6,0.92,0.85,18)
 	for ci in 2:
 		var cm := MeshInstance3D.new()
 		cm.name = "CutPlane_" + str(ci)
@@ -479,13 +473,13 @@ func build_distinct_vfx_pools():
 		cm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		victory_shatter_rig.add_child(cm)
 	var v_ring_m := TorusMesh.new()
-	v_ring_m.inner_radius = 1.65
-	v_ring_m.outer_radius = 1.92
-	v_ring_m.rings = 32
-	v_ring_m.ring_segments = 8
+	v_ring_m.inner_radius = 1.68
+	v_ring_m.outer_radius = 1.88
+	v_ring_m.rings = 36
+	v_ring_m.ring_segments = 6
 	victory_ring = MeshInstance3D.new()
 	victory_ring.mesh = v_ring_m
-	victory_ring.position = Vector3(0.0,0.25,0.0)
+	victory_ring.position = Vector3(0.0,0.22,0.0)
 	victory_ring.material_override = victory_slash_mat
 	victory_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	victory_shatter_rig.add_child(victory_ring)
@@ -517,16 +511,16 @@ func trigger_victory_shatter(boss_pos:Vector3,hero_pos:Vector3,elem_col:Color):
 	fwd.y = 0.0
 	if fwd.length_squared() > 0.01:
 		victory_shatter_rig.rotation.y = atan2(-fwd.x,-fwd.z)
-	victory_slash_mat.albedo_color = Color(1.0,0.94,0.62,0.98)
-	victory_shard_mat.albedo_color = Color(elem_col.r,elem_col.g,elem_col.b,0.95)
+	_set_ink_mat(victory_slash_mat,elem_col.lerp(Color("f0b83a"),0.55),Color("fff4d4"),1.0,Color("120410"))
+	_set_ink_mat(victory_shard_mat,elem_col,Color("e8fbff"),1.0,Color("081020"))
 	victory_shatter_rig.show()
 	spawn_dust_ring(Vector3(boss_pos.x,0.0,boss_pos.z),Color("fff4c2"),elem_col,Color("0e1424"),10.5,0.85)
-	spawn_slash_cross(Vector3(boss_pos.x,0.0,boss_pos.z),Color("fff8dc"),elem_col,Color("1a0a24"),4,7.4,0.44)
+	spawn_slash_cross(Vector3(boss_pos.x,0.0,boss_pos.z),Color("fff8dc"),elem_col,Color("1a0a24"),3,6.4,0.38)
 	flash_light.position = boss_pos + Vector3.UP * 2.2
 	flash_light.light_color = Color("fff0b8").lerp(elem_col,0.45)
-	flash_energy = 7.2
+	flash_energy = 3.2
 	flash_age = 0.0
-	flash_max = 0.65
+	flash_max = 0.55
 	flash_light.show()
 
 func spawn_fire_plume(pos:Vector3,core:Color,mid:Color,smoke:Color,count:=3,size_to:=5.2,dur:=0.78):
@@ -1158,6 +1152,59 @@ func _set_ink_mat(mat:ShaderMaterial,mid_col:Color,core_col:Color,fade_v:=1.0,in
 	mat.set_shader_parameter("ink_color",ink_col)
 	mat.set_shader_parameter("fade",clampf(fade_v,0.0,1.0))
 
+static func _build_crescent_ribbon_mesh(span_len:float,max_width:float,arc_depth:float,segs:=16) -> ArrayMesh:
+	# Wave-9B: Tapered, bowed 3D anime crescent blade ribbon (sharp razor tips, volumetric bow!)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in segs:
+		var u0 := float(i) / float(segs)
+		var u1 := float(i + 1) / float(segs)
+		var t0 := u0 * 2.0 - 1.0
+		var t1 := u1 * 2.0 - 1.0
+		var w0 := max_width * pow(maxf(0.0,1.0 - t0 * t0),0.65)
+		var w1 := max_width * pow(maxf(0.0,1.0 - t1 * t1),0.65)
+		var x0 := t0 * span_len * 0.5
+		var x1 := t1 * span_len * 0.5
+		var z0 := -arc_depth * (1.0 - t0 * t0)
+		var z1 := -arc_depth * (1.0 - t1 * t1)
+		var p00 := Vector3(x0,-w0 * 0.5,z0)
+		var p01 := Vector3(x0, w0 * 0.5,z0 + w0 * 0.18)
+		var p10 := Vector3(x1,-w1 * 0.5,z1)
+		var p11 := Vector3(x1, w1 * 0.5,z1 + w1 * 0.18)
+		var n0 := Vector3(0.0,0.0,1.0)
+		st.set_normal(n0); st.set_uv(Vector2(u0,0.0)); st.add_vertex(p00)
+		st.set_normal(n0); st.set_uv(Vector2(u1,0.0)); st.add_vertex(p10)
+		st.set_normal(n0); st.set_uv(Vector2(u1,1.0)); st.add_vertex(p11)
+		st.set_normal(n0); st.set_uv(Vector2(u0,0.0)); st.add_vertex(p00)
+		st.set_normal(n0); st.set_uv(Vector2(u1,1.0)); st.add_vertex(p11)
+		st.set_normal(n0); st.set_uv(Vector2(u0,1.0)); st.add_vertex(p01)
+	return st.commit()
+
+static func _build_zigzag_bolt_mesh(length_z:float,jitter:float,width:float,seed_i:int) -> ArrayMesh:
+	# Wave-9B: Jagged 6-segment branching lightning ribbon replacing straight BoxMesh sticks!
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var pts:Array[Vector3] = []
+	var segs := 6
+	for i in segs + 1:
+		var u := float(i) / float(segs)
+		var jx := 0.0 if (i == 0 or i == segs) else sin(float(i * 7 + seed_i * 13) * 1.7) * jitter
+		var jy := 0.0 if (i == 0 or i == segs) else cos(float(i * 5 + seed_i * 11) * 2.1) * jitter * 0.48
+		pts.append(Vector3(jx,jy,u * length_z))
+	for i in segs:
+		var a:Vector3 = pts[i]
+		var b:Vector3 = pts[i + 1]
+		var w0 := width * (1.0 - float(i) / float(segs) * 0.62)
+		var w1 := width * (1.0 - float(i + 1) / float(segs) * 0.62)
+		var n := Vector3(0.0,1.0,0.0)
+		st.set_normal(n); st.set_uv(Vector2(float(i)/segs,0.0)); st.add_vertex(a + Vector3(-w0,0,0))
+		st.set_normal(n); st.set_uv(Vector2(float(i+1)/segs,0.0)); st.add_vertex(b + Vector3(-w1,0,0))
+		st.set_normal(n); st.set_uv(Vector2(float(i+1)/segs,1.0)); st.add_vertex(b + Vector3(w1,0,0))
+		st.set_normal(n); st.set_uv(Vector2(float(i)/segs,0.0)); st.add_vertex(a + Vector3(-w0,0,0))
+		st.set_normal(n); st.set_uv(Vector2(float(i+1)/segs,1.0)); st.add_vertex(b + Vector3(w1,0,0))
+		st.set_normal(n); st.set_uv(Vector2(float(i)/segs,1.0)); st.add_vertex(a + Vector3(w0,0,0))
+	return st.commit()
+
 func _w7_mat(col:Color,alpha:=0.92,add_blend:=true) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -1335,14 +1382,15 @@ func build_wave7_archetypes():
 	w7_domain_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; w7_domain_rig.add_child(w7_domain_ring)
 	w7_domain_rig.hide()
 
-	# 9. WAVE-8A-2: OMNI-CUT 7-ANGLE SLASH BARRAGE (for Gatling Rush & Phantom Blossom)
+	# 9. WAVE-8A-2 / 9B: OMNI-CUT 7-ANGLE CURVED TAPERED BLADE RIBBONS (zero blocky boxes!)
 	add_child(w8_omni_rig)
-	w8_omni_mat = _w8_ink_mat(Color("e62850"),Color("fff4de"),Color("14020a"),0.95,0.62)
-	var oc_mesh := BoxMesh.new(); oc_mesh.size = Vector3(7.6,0.12,0.08)
+	w8_omni_mat = _w8_ink_mat(Color("e62850"),Color("fff4de"),Color("14020a"),0.96,0.66)
+	w8_omni_mat.set_shader_parameter("jag_amount",0.56)
+	var oc_mesh := _build_crescent_ribbon_mesh(8.4,0.72,1.15,16)
 	for i in 7:
 		var om := MeshInstance3D.new()
 		om.mesh = oc_mesh
-		om.position = Vector3(sin(float(i) * 1.45) * 0.45,1.2 + cos(float(i) * 2.1) * 0.65,cos(float(i) * 1.2) * 0.35)
+		om.position = Vector3(sin(float(i) * 1.45) * 0.45,1.25 + cos(float(i) * 2.1) * 0.65,cos(float(i) * 1.2) * 0.35)
 		om.rotation = Vector3(float(i) * 0.58 - 0.8,float(i) * 0.92,sin(float(i) * 1.8) * 1.1)
 		om.material_override = w8_omni_mat
 		om.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -1353,7 +1401,8 @@ func build_wave7_archetypes():
 	# 10. WAVE-8A-2: TETHER STRING WEB (8 taut converging razor strings for String Tempest & Thunder Cage)
 	add_child(w8_tether_rig)
 	w8_tether_mat = _w8_ink_mat(Color("ff2862"),Color("ffe278"),Color("18020c"),0.94,0.58)
-	var tl_mesh := CylinderMesh.new(); tl_mesh.top_radius = 0.028; tl_mesh.bottom_radius = 0.028; tl_mesh.height = 1.0; tl_mesh.radial_segments = 6
+	w8_tether_mat.set_shader_parameter("jag_amount",0.28)
+	var tl_mesh := CylinderMesh.new(); tl_mesh.top_radius = 0.022; tl_mesh.bottom_radius = 0.022; tl_mesh.height = 1.0; tl_mesh.radial_segments = 6
 	for i in 8:
 		var tm := MeshInstance3D.new()
 		tm.mesh = tl_mesh
@@ -1365,15 +1414,18 @@ func build_wave7_archetypes():
 		w8_tether_lines.append({"node":tm,"anchor":anchor})
 	w8_tether_rig.hide()
 
-	# 11. WAVE-8A-2: LOW GROUND SHOCK RING + RADIAL CRACK BOLTS (for Conqueror Haki & King Slam — never blinds center!)
+	# 11. WAVE-8A-2 / 9B: LOW JAGGED GROUND SHOCK RINGS + 8 REAL ZIG-ZAG LIGHTNING BOLTS (never plain toruses/bars!)
 	add_child(w8_shock_ring_rig)
-	w8_shock_mat = _w8_ink_mat(Color("d81634"),Color("ffd068"),Color("0b0106"),0.92,0.68)
-	w8_shock_bolt_mat = _w8_ink_mat(Color("ff1e42"),Color("fff0f2"),Color("0a0004"),0.96,0.56)
+	w8_shock_mat = _w8_ink_mat(Color("d81634"),Color("ffd068"),Color("0b0106"),0.90,0.72)
+	w8_shock_mat.set_shader_parameter("jag_amount",0.68)
+	w8_shock_mat.set_shader_parameter("edge_noise",22.0)
+	w8_shock_bolt_mat = _w8_ink_mat(Color("ff1e42"),Color("fff0f2"),Color("0a0004"),0.96,0.62)
+	w8_shock_bolt_mat.set_shader_parameter("jag_amount",0.48)
 	for ri in 2:
 		var sr_m := TorusMesh.new()
-		sr_m.inner_radius = 0.90 if ri == 0 else 0.72
-		sr_m.outer_radius = 1.08 if ri == 0 else 0.84
-		sr_m.rings = 32; sr_m.ring_segments = 6
+		sr_m.inner_radius = 0.88 if ri == 0 else 0.70
+		sr_m.outer_radius = 1.08 if ri == 0 else 0.86
+		sr_m.rings = 36; sr_m.ring_segments = 6
 		var sr_n := MeshInstance3D.new()
 		sr_n.mesh = sr_m
 		sr_n.position.y = 0.14 + float(ri) * 0.22
@@ -1381,13 +1433,12 @@ func build_wave7_archetypes():
 		sr_n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		w8_shock_ring_rig.add_child(sr_n)
 		w8_shock_rings.append(sr_n)
-	var sb_mesh := BoxMesh.new(); sb_mesh.size = Vector3(0.09,0.12,3.4)
 	for bi in 8:
 		var bn := MeshInstance3D.new()
-		bn.mesh = sb_mesh
+		bn.mesh = _build_zigzag_bolt_mesh(3.8,0.42,0.16,bi + 1)
 		var ba := float(bi) * TAU / 8.0
-		bn.position = Vector3(sin(ba) * 2.8,0.28 + float(bi % 2) * 0.35,cos(ba) * 2.8)
-		bn.rotation = Vector3(0.18 if bi % 2 == 0 else -0.14,ba,0.0)
+		bn.position = Vector3(sin(ba) * 2.2,0.28 + float(bi % 2) * 0.35,cos(ba) * 2.2)
+		bn.rotation = Vector3(0.10 if bi % 2 == 0 else -0.08,ba,0.0)
 		bn.material_override = w8_shock_bolt_mat
 		bn.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		w8_shock_ring_rig.add_child(bn)
@@ -2187,10 +2238,8 @@ func advance(dt:float):
 				sn.position = Vector3(vel.x * t_sh * 1.45,float(sh.base_y) + vel.y * t_sh * 1.15 - 1.1 * vu * vu,vel.z * t_sh * 1.45)
 				sn.rotation = spn * victory_shatter_age
 				sn.scale = Vector3.ONE * maxf(0.05,(1.15 - 0.85 * vu))
-			var sc0 := victory_slash_mat.albedo_color
-			victory_slash_mat.albedo_color = Color(sc0.r,sc0.g,sc0.b,0.96 * maxf(slash_env,shard_env * 0.65))
-			var sc1 := victory_shard_mat.albedo_color
-			victory_shard_mat.albedo_color = Color(sc1.r,sc1.g,sc1.b,0.94 * shard_env)
+			victory_slash_mat.set_shader_parameter("fade",maxf(slash_env,shard_env * 0.52))
+			victory_shard_mat.set_shader_parameter("fade",shard_env)
 	# Wave-7D-1 & Wave-8A: Advance all 11 Ink-Edge Sculptural 3D VFX Archetypes cleanly!
 	if w7_wave_age >= 0.0:
 		w7_wave_age += dt
