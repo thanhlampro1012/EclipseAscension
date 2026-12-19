@@ -2,7 +2,7 @@ extends "res://game/core/selector.gd"
 
 const ID := "eldritch"
 const AttackSpec = preload("res://game/core/attack_spec.gd")
-const PATTERNS = [["prism","frost","snow","prism"],["snow","prism","frost","prism","snow"]]
+const PATTERNS = [["prism","frost","snow","prism"],["void_converge","snow","prism","frost","prism"]]
 static var catalog_error := ""
 var remaining := []
 var last_phase := 0
@@ -30,7 +30,8 @@ static func build_moves() -> Dictionary:
 	return {
 		"prism": make_move("prism","Ánh nhìn hư vô","line",48,34,82,28,1.15,0.0,48.0,1),
 		"frost": make_move("frost","Xúc tu thôn phệ","seal",44,30,74,26,3.25,0.0,0.0,1),
-		"snow":  make_move("snow","Sóng điên loạn đa nhãn","circle",48,34,80,25,16.5,0.0,0.0,1)
+		"snow":  make_move("snow","Sóng điên loạn đa nhãn","circle",48,34,80,25,16.5,0.0,0.0,1),
+		"void_converge": make_move("void_converge","Hư không hội tụ","seal",44,16,74,27,3.50,0.0,0.0,1,"prism")
 	}
 
 static func _static_init():

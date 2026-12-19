@@ -183,6 +183,27 @@ var w8_shock_mat:ShaderMaterial
 var w8_shock_bolt_mat:ShaderMaterial
 var w8_shock_age := -1.0
 var w8_shock_max := 0.74
+
+# Wave-10C: 3 Physically Distinct 3D Elemental Geometry Rigs (Ice Cluster, Fire Vortex Helix, Ground Arcs)
+var w10_ice_cluster_rig := Node3D.new()
+var w10_ice_spires:Array[Dictionary] = []
+var w10_ice_age := -1.0
+var w10_ice_max := 1.15
+var w10_ice_scale := 1.0
+
+var w10_fire_vortex_rig := Node3D.new()
+var w10_fire_helices:Array[MeshInstance3D] = []
+var w10_fire_embers:Array[Dictionary] = []
+var w10_fire_mat:ShaderMaterial
+var w10_fire_age := -1.0
+var w10_fire_max := 1.02
+
+var w10_ground_arcs_rig := Node3D.new()
+var w10_ground_arcs:Array[Dictionary] = []
+var w10_arcs_mat:ShaderMaterial
+var w10_arcs_age := -1.0
+var w10_arcs_max := 0.62
+var w10_arcs_step_acc := 0.0
 var gatling_rig := Node3D.new()
 var strings_rig := Node3D.new()
 var strings_mat := ShaderMaterial.new()
@@ -306,7 +327,7 @@ func build_distinct_vfx_pools():
 		var sp := shard(ice_glacier_rig,Vector3(cos(ang)*ring_r,h_sp*0.36,sin(ang)*ring_r),0.36+0.12*float(k%2),h_sp,"7ef9ff")
 		sp.material_override = ice_mat
 		sp.rotation = Vector3(sin(ang)*0.48,ang,-cos(ang)*0.48)
-		sp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		sp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	ice_glacier_rig.hide()
 
 	# 7. Ref #3 Tiles 2 & 6 — Towering Volumetric Sky-to-Ground Light / Flame / Thunder Pillars (pool of 3)
@@ -1132,6 +1153,10 @@ func clear():
 	w8_omni_age = -1.0; w8_omni_rig.hide()
 	w8_tether_age = -1.0; w8_tether_rig.hide()
 	w8_shock_age = -1.0; w8_shock_ring_rig.hide()
+	w10_ice_age = -1.0; w10_ice_cluster_rig.hide()
+	w10_fire_age = -1.0; w10_fire_vortex_rig.hide()
+	w10_arcs_age = -1.0; w10_ground_arcs_rig.hide()
+	w10_arcs_step_acc = 0.0
 
 func _w8_ink_mat(mid_col:Color,core_col:Color,ink_col:=Color("0b0416"),alpha:=0.92,rim:=0.58) -> ShaderMaterial:
 	var sm := ShaderMaterial.new()
@@ -1197,6 +1222,59 @@ static func _build_zigzag_bolt_mesh(length_z:float,jitter:float,width:float,seed
 		var w0 := width * (1.0 - float(i) / float(segs) * 0.62)
 		var w1 := width * (1.0 - float(i + 1) / float(segs) * 0.62)
 		var n := Vector3(0.0,1.0,0.0)
+		st.set_normal(n); st.set_uv(Vector2(float(i)/segs,0.0)); st.add_vertex(a + Vector3(-w0,0,0))
+		st.set_normal(n); st.set_uv(Vector2(float(i+1)/segs,0.0)); st.add_vertex(b + Vector3(-w1,0,0))
+		st.set_normal(n); st.set_uv(Vector2(float(i+1)/segs,1.0)); st.add_vertex(b + Vector3(w1,0,0))
+		st.set_normal(n); st.set_uv(Vector2(float(i)/segs,0.0)); st.add_vertex(a + Vector3(-w0,0,0))
+		st.set_normal(n); st.set_uv(Vector2(float(i+1)/segs,1.0)); st.add_vertex(b + Vector3(w1,0,0))
+		st.set_normal(n); st.set_uv(Vector2(float(i)/segs,1.0)); st.add_vertex(a + Vector3(w0,0,0))
+	return st.commit()
+
+static func _build_helix_ribbon_mesh(turns:float,height:float,r_bot:float,r_top:float,width:float,segs:=32) -> ArrayMesh:
+	# Wave-10C: 3D tapered helical ribbon mesh for swirling heat-fire vortexes!
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in segs:
+		var u0 := float(i) / float(segs)
+		var u1 := float(i + 1) / float(segs)
+		var a0 := u0 * TAU * turns
+		var a1 := u1 * TAU * turns
+		var r0 := lerpf(r_bot,r_top,pow(u0,0.85))
+		var r1 := lerpf(r_bot,r_top,pow(u1,0.85))
+		var w0 := width * sin(u0 * PI * 0.92 + 0.14)
+		var w1 := width * sin(u1 * PI * 0.92 + 0.14)
+		var c0 := Vector3(cos(a0) * r0,u0 * height,sin(a0) * r0)
+		var c1 := Vector3(cos(a1) * r1,u1 * height,sin(a1) * r1)
+		var rad0 := Vector3(cos(a0),0.15,sin(a0)).normalized()
+		var rad1 := Vector3(cos(a1),0.15,sin(a1)).normalized()
+		var p00 := c0 - Vector3.UP * (w0 * 0.5) - rad0 * (w0 * 0.22)
+		var p01 := c0 + Vector3.UP * (w0 * 0.5) + rad0 * (w0 * 0.22)
+		var p10 := c1 - Vector3.UP * (w1 * 0.5) - rad1 * (w1 * 0.22)
+		var p11 := c1 + Vector3.UP * (w1 * 0.5) + rad1 * (w1 * 0.22)
+		st.set_normal(rad0); st.set_uv(Vector2(u0,0.0)); st.add_vertex(p00)
+		st.set_normal(rad1); st.set_uv(Vector2(u1,0.0)); st.add_vertex(p10)
+		st.set_normal(rad1); st.set_uv(Vector2(u1,1.0)); st.add_vertex(p11)
+		st.set_normal(rad0); st.set_uv(Vector2(u0,0.0)); st.add_vertex(p00)
+		st.set_normal(rad1); st.set_uv(Vector2(u1,1.0)); st.add_vertex(p11)
+		st.set_normal(rad0); st.set_uv(Vector2(u0,1.0)); st.add_vertex(p01)
+	return st.commit()
+
+static func _build_ground_arc_mesh(length_z:float,segs:int,seed_i:int,elev_end:=0.08) -> ArrayMesh:
+	# Wave-10C: Jagged multi-segment lightning arc crawling along the arena floor (or shooting skyward!)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var pts:Array[Vector3] = []
+	for i in segs + 1:
+		var u := float(i) / float(segs)
+		var jx := 0.0 if i == 0 else sin(float(i * 11 + seed_i * 7) * 1.93) * (0.48 + 0.36 * u)
+		var jy := 0.08 if i == 0 else lerpf(0.14,elev_end,u) + absf(cos(float(i * 9 + seed_i * 13) * 1.71)) * 0.44 * (1.0 - 0.35 * u)
+		pts.append(Vector3(jx,jy,u * length_z))
+	for i in segs:
+		var a:Vector3 = pts[i]
+		var b:Vector3 = pts[i + 1]
+		var w0 := 0.14 * (1.0 - float(i) / float(segs) * 0.58)
+		var w1 := 0.14 * (1.0 - float(i + 1) / float(segs) * 0.58)
+		var n := Vector3.UP
 		st.set_normal(n); st.set_uv(Vector2(float(i)/segs,0.0)); st.add_vertex(a + Vector3(-w0,0,0))
 		st.set_normal(n); st.set_uv(Vector2(float(i+1)/segs,0.0)); st.add_vertex(b + Vector3(-w1,0,0))
 		st.set_normal(n); st.set_uv(Vector2(float(i+1)/segs,1.0)); st.add_vertex(b + Vector3(w1,0,0))
@@ -1445,6 +1523,100 @@ func build_wave7_archetypes():
 		w8_shock_bolts.append(bn)
 	w8_shock_ring_rig.hide()
 
+	# 12. WAVE-10C-1: 3-Ring Concentric Hexagonal Ice Crystal Cluster emerging sequentially from y=0!
+	add_child(w10_ice_cluster_rig)
+	w10_ice_spires.clear()
+	var w10_ice_mat := ShaderMaterial.new()
+	w10_ice_mat.shader = ICE_CRYSTAL_SHADER
+	var hex_m := CylinderMesh.new()
+	hex_m.top_radius = 0.03
+	hex_m.bottom_radius = 0.34
+	hex_m.height = 1.0
+	hex_m.radial_segments = 6
+	var rings_cfg := [
+		[5,0.65,2.15,3.25,0.00,0.62], # Ring 0: inner tall upright core
+		[7,1.65,1.65,2.75,0.08,0.82], # Ring 1: mid outward fan
+		[10,2.85,1.10,2.10,0.16,1.02] # Ring 2: outer jagged perimeter
+	]
+	for r_i in rings_cfg.size():
+		var cfg:Array = rings_cfg[r_i]
+		var cnt:int = int(cfg[0])
+		var rad_b:float = float(cfg[1])
+		var h_min:float = float(cfg[2])
+		var h_max:float = float(cfg[3])
+		var delay_r:float = float(cfg[4])
+		var tilt_b:float = float(cfg[5])
+		for k in cnt:
+			var ang := TAU * float(k) / float(cnt) + float(r_i) * 0.42 + sin(float(k * 5 + r_i)) * 0.14
+			var h_sp := lerpf(h_min,h_max,absf(cos(float(k * 3 + r_i * 7))))
+			var piv := Node3D.new()
+			var out_dir := Vector3(cos(ang),0.0,sin(ang))
+			piv.position = out_dir * rad_b
+			var tilt_ax := Vector3.UP.cross(out_dir).normalized()
+			piv.basis = Basis(tilt_ax,tilt_b * 0.72)
+			var sp := MeshInstance3D.new()
+			sp.mesh = hex_m
+			sp.position = Vector3(0.0,h_sp * 0.46,0.0)
+			sp.scale = Vector3(0.75 + 0.35 * float((k + r_i) % 3) * 0.5,h_sp,0.75 + 0.35 * float((k + 1) % 3) * 0.5)
+			sp.material_override = w10_ice_mat
+			sp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			piv.add_child(sp)
+			w10_ice_cluster_rig.add_child(piv)
+			w10_ice_spires.append({"node":piv,"delay":delay_r + float(k % 3) * 0.025,"h":h_sp})
+	w10_ice_cluster_rig.hide()
+
+	# 13. WAVE-10C-2: Swirling 3D Helical Heat-Fire Vortex + Orbiting Ember Ring!
+	add_child(w10_fire_vortex_rig)
+	w10_fire_helices.clear()
+	w10_fire_embers.clear()
+	w10_fire_mat = _w8_ink_mat(Color("ff4410"),Color("ffe888"),Color("120204"),0.94,0.78)
+	w10_fire_mat.set_shader_parameter("jag_amount",0.62)
+	w10_fire_mat.set_shader_parameter("edge_noise",20.0)
+	for hi in 4:
+		var hm := MeshInstance3D.new()
+		hm.mesh = _build_helix_ribbon_mesh(1.85 if hi % 2 == 0 else 1.45,5.8 + float(hi % 2) * 1.1,0.95 + float(hi) * 0.22,2.15 + float(hi) * 0.32,0.58 - float(hi % 2) * 0.14,28)
+		hm.rotation.y = TAU * float(hi) / 4.0
+		hm.material_override = w10_fire_mat
+		hm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		w10_fire_vortex_rig.add_child(hm)
+		w10_fire_helices.append(hm)
+	var emb_m := PrismMesh.new()
+	emb_m.size = Vector3(0.22,0.28,0.18)
+	for ei in 12:
+		var em := MeshInstance3D.new()
+		em.mesh = emb_m
+		em.material_override = w10_fire_mat
+		em.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		w10_fire_vortex_rig.add_child(em)
+		w10_fire_embers.append({"node":em,"ang":TAU * float(ei) / 12.0,"r":1.4 + float(ei % 4) * 0.65,"spd":3.2 + float(ei % 3) * 1.1,"h":0.35 + float(ei % 5) * 0.72})
+	w10_fire_vortex_rig.hide()
+
+	# 14. WAVE-10C-3: Crawling Ground Lightning Arcs (10 radial floor bolts + 4 skyward forks!)
+	add_child(w10_ground_arcs_rig)
+	w10_ground_arcs.clear()
+	w10_arcs_mat = _w8_ink_mat(Color("4caeff"),Color("f2fbff"),Color("060818"),0.96,0.68)
+	w10_arcs_mat.set_shader_parameter("jag_amount",0.54)
+	w10_arcs_mat.set_shader_parameter("edge_noise",24.0)
+	for ai in 10:
+		var an := MeshInstance3D.new()
+		an.mesh = _build_ground_arc_mesh(6.8,7,ai + 1,0.16)
+		var base_y_a := TAU * float(ai) / 10.0
+		an.rotation = Vector3(0.0,base_y_a,0.0)
+		an.material_override = w10_arcs_mat
+		an.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		w10_ground_arcs_rig.add_child(an)
+		w10_ground_arcs.append({"node":an,"base_y":base_y_a,"pitch":0.0,"sky":false})
+	for si in 4:
+		var sn := MeshInstance3D.new()
+		sn.mesh = _build_ground_arc_mesh(5.2,6,si + 21,3.8)
+		var base_y_s := TAU * float(si) / 4.0 + 0.39
+		sn.rotation = Vector3(-0.32,base_y_s,0.0)
+		sn.material_override = w10_arcs_mat
+		sn.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		w10_ground_arcs_rig.add_child(sn)
+		w10_ground_arcs.append({"node":sn,"base_y":base_y_s,"pitch":-0.32,"sky":true})
+	w10_ground_arcs_rig.hide()
+
 func spawn_blade_wave(origin:Vector3,target:Vector3,col1:Color,col2:Color,dur:=0.54):
 	if reduced: return
 	w7_wave_from = Vector3(origin.x,0.0,origin.z)
@@ -1557,6 +1729,28 @@ func spawn_ground_shock(target:Vector3,col1:Color,col2:Color,dur:=0.74):
 	_set_ink_mat(w8_shock_bolt_mat,col1.lightened(0.18),Color("fff0f4"),1.0,Color("090004"))
 	w8_shock_age = 0.0; w8_shock_max = dur
 	w8_shock_ring_rig.show()
+
+func spawn_ice_cluster(target:Vector3,scale_v:=1.0,dur:=1.15):
+	if reduced: return
+	w10_ice_cluster_rig.position = Vector3(target.x,0.0,target.z)
+	w10_ice_cluster_rig.rotation.y = randf() * TAU
+	w10_ice_scale = scale_v
+	w10_ice_age = 0.0; w10_ice_max = dur
+	w10_ice_cluster_rig.show()
+
+func spawn_fire_vortex(target:Vector3,col_core:Color,col_mid:Color,dur:=1.02):
+	if reduced: return
+	w10_fire_vortex_rig.position = Vector3(target.x,0.0,target.z)
+	_set_ink_mat(w10_fire_mat,col_mid,col_core,1.0,Color("120204"))
+	w10_fire_age = 0.0; w10_fire_max = dur
+	w10_fire_vortex_rig.show()
+
+func spawn_ground_arcs(target:Vector3,col_edge:Color,col_core:Color,dur:=0.62):
+	if reduced: return
+	w10_ground_arcs_rig.position = Vector3(target.x,0.0,target.z)
+	_set_ink_mat(w10_arcs_mat,col_edge,col_core,1.0,col_edge.darkened(0.84))
+	w10_arcs_age = 0.0; w10_arcs_max = dur; w10_arcs_step_acc = 0.0
+	w10_ground_arcs_rig.show()
 
 func spawn_crown(pos:Vector3,core:Color,mid:Color,scale_v:=1.25,dur:=0.54):
 	if reduced: return
@@ -1715,6 +1909,7 @@ func on_event(e,d):
 			spawn_flash(pos,Color("ffc254"),2.9,0.22)
 		"haki_clash":
 			spawn_ground_shock(pos,Color("e01438"),Color("ffd068"),0.72)
+			spawn_ground_arcs(pos,Color("ff1a3c"),Color("fff0e0"),0.58)
 			spawn_distortion(pos,Color("ff1a3c"),0.8,9.2,0.42,0.036)
 			spawn_flash(pos,Color("ff2442"),3.1,0.34)
 		"soru_warp":
@@ -1727,8 +1922,9 @@ func on_event(e,d):
 				spawn_slash_cross(pos,Color("ffd8dc"),Color("ff2448"),Color("1a040c"),2,4.0,0.24)
 				spawn_dust_ring(pos,Color("ff94a8"),Color("522a38"),Color("140a12"),5.6,0.38)
 		"tech_burst":
-			# 1: Nguyet Tram — Crisp Traveling Frost-Moon Blade Wave + Low Dust
+			# 1: Nguyet Tram — Crisp Traveling Frost-Moon Blade Wave + Ground Ice Cluster
 			spawn_blade_wave(d.hero,pos,Color("30dcff"),Color("e8ffff"),0.54)
+			spawn_ice_cluster(pos,0.88,0.92)
 			spawn_dust_ring(pos,Color("a8f6ff"),Color("2c6888"),Color("0c1828"),5.8,0.42)
 			spawn_flash(pos,Color("50e0ff"),2.4,0.26)
 		"tech_scissors":
@@ -1750,8 +1946,9 @@ func on_event(e,d):
 			spawn_omni_cuts(pos,Color("ff5ca0"),0.46)
 			spawn_flash(d.hero,Color("ff7fa8"),2.0,0.18)
 		"tech_upper":
-			# 6: Pha Khong — Rising Azure Blade Wave
+			# 6: Pha Khong — Rising Azure Blade Wave + Ice Shard Burst
 			spawn_blade_wave(d.hero,pos,Color("3cc8ff"),Color("fff2c4"),0.50)
+			spawn_ice_cluster(pos,0.78,0.85)
 			spawn_dust_ring(d.hero,Color("a8f0ff"),Color("3c5e7e"),Color("101824"),5.4,0.40)
 		"tech_pierce":
 			# 7: Huyet Nhat — Crimson Lance Piercer + Distortion
@@ -1764,8 +1961,9 @@ func on_event(e,d):
 			spawn_circle(pos,5.2,Color("68e4ff"),Color("ffd980"),0,0.68)
 			spawn_flash(pos,Color("68e4ff"),2.2,0.24)
 		"tech_meteor":
-			# 10: Thien Thach — Magma Spires + Compact Fire Plume
+			# 10: Thien Thach — Magma Spires + Compact Fire Plume + 3D Fire Vortex
 			spawn_cascading_spires(d.hero,pos,Color("241414"),Color("ff5210"),0.96)
+			spawn_fire_vortex(pos,Color("fff0a8"),Color("ff4410"),0.96)
 			spawn_fire_plume(pos,Color("ffe898"),Color("ff4410"),Color("0d070a"),3,5.6,0.78)
 			spawn_aftermath(pos,6.0,Color("ff5e1a"),Color("ffd04a"),2)
 			spawn_flash(pos,Color("ff6a1c"),2.9,0.34)
@@ -1775,23 +1973,27 @@ func on_event(e,d):
 			spawn_distortion(pos,Color("9c8cff"),0.8,6.8,0.44,0.034)
 			spawn_flash(pos,Color("9a86ff"),2.2,0.28)
 		"tech_dragon_hit":
-			# 12: Long Hon — Jade Spirit Dragon Spiral
+			# 12: Long Hon — Jade Spirit Dragon Spiral + Crawling Lightning Arcs
 			spawn_spirit_dragon(d.hero,pos,Color("30e8c8"),0.86)
+			spawn_ground_arcs(pos,Color("38f2d4"),Color("f0ffff"),0.58)
 			spawn_flash(pos,Color("48ecc8"),2.4,0.28)
 		"tech_frost":
-			# 13: Bang Ha — Sculpted Glacial Iceberg Fan + Frost Ring
+			# 13: Bang Ha — Sculpted Glacial Iceberg Fan + 3-Ring Ice Crystal Cluster
 			spawn_ice_glacier(pos,1.15,1.08)
+			spawn_ice_cluster(pos,1.18,1.15)
 			spawn_dust_ring(pos,Color("d8fbff"),Color("4ca8d8"),Color("102238"),8.6,0.58)
 			spawn_aftermath(pos,5.8,Color("6ce8ff"),Color("d6f8ff"),1)
 			spawn_flash(pos,Color("6ce8ff"),2.4,0.28)
 		"tech_thunder":
-			# 14: Loi Nguc — Converging Lightning Tether Cage + Forked Bolt Curtain
+			# 14: Loi Nguc — Converging Lightning Tether Cage + Crawling Ground Arcs
 			spawn_tether_web(pos,Color("5ca8ff"),Color("e8f8ff"),0.66)
+			spawn_ground_arcs(pos,Color("58a6ff"),Color("f4fcff"),0.64)
 			spawn_bolt_curtain(pos,Color("e8f8ff"),Color("5ca8ff"),3,11.0,0.38)
 			spawn_flash(pos,Color("7aa8ff"),2.6,0.24)
 		"tech_inferno":
-			# 15: Viem Quyen — Swirling Flame Vortex Funnel + Low Plume
+			# 15: Viem Quyen — Swirling 3D Fire Helix Vortex + Low Plume
 			spawn_vortex_funnel(pos,Color("ee4812"),0.96)
+			spawn_fire_vortex(pos,Color("fff2a4"),Color("ff3e0e"),1.04)
 			spawn_fire_plume(pos,Color("ffe698"),Color("ee3a0e"),Color("0c0608"),3,5.4,0.82)
 			spawn_flash(pos,Color("ff5a18"),2.6,0.30)
 		"tech_constellation":
@@ -1826,14 +2028,16 @@ func on_event(e,d):
 			spawn_aftermath(pos,6.2,Color("32dcff"),Color("9cf7ff"),5)
 			spawn_flash(pos,Color("38d4ff"),2.4,0.28)
 		"tech_nova":
-			# 22: Nhat Thuc — Solar Flare Ground Shock + Fire Plume
+			# 22: Nhat Thuc — Solar Flare Ground Shock + Fire Vortex + Fire Plume
 			spawn_ground_shock(pos,Color("ff5210"),Color("ffe068"),0.76)
+			spawn_fire_vortex(pos,Color("fff6b8"),Color("ff4c10"),1.02)
 			spawn_fire_plume(pos,Color("fff0b4"),Color("ff440e"),Color("120608"),4,6.4,0.88)
 			spawn_aftermath(pos,6.8,Color("ff5810"),Color("ffd647"),2)
 			spawn_flash(pos,Color("ff6a18"),3.0,0.34)
 		"tech_smite":
-			# 23: Than Loi — Divine Sky Greatsword + Forked Gold Bolts
+			# 23: Than Loi — Divine Sky Greatsword + Forked Gold Bolts + Ground Arcs
 			spawn_sky_weapon(pos,Color("f2cc52"),Color("fffaf0"),0.90)
+			spawn_ground_arcs(pos,Color("f2be38"),Color("fffaf0"),0.66)
 			spawn_bolt_curtain(pos,Color("fff8dc"),Color("f2c240"),3,12.5,0.42)
 			spawn_flash(pos,Color("f2d258"),2.8,0.32)
 		"tech_blossom":
@@ -1857,8 +2061,10 @@ func on_event(e,d):
 			spawn_circle(pos,6.2,Color("ff80c4"),Color("7cf7b8"),0,0.88)
 			spawn_flash(pos,Color("ff80c4"),2.2,0.28)
 		"tech_dual":
-			# 28: Bang Hoa Luong Nghi — Glacial Iceberg + Compact Magma Plume
+			# 28: Bang Hoa Luong Nghi — Glacial Ice Cluster + 3D Fire Helix Vortex
 			spawn_ice_glacier(pos,1.12,1.02)
+			spawn_ice_cluster(pos,1.05,1.08)
+			spawn_fire_vortex(pos,Color("fff0a8"),Color("ff4410"),0.96)
 			spawn_fire_plume(pos+Vector3(0,0.4,0),Color("ffecb0"),Color("ff4410"),Color("0e070c"),3,5.4,0.82)
 			spawn_aftermath(pos,6.8,Color("5cf2ff"),Color("ff661c"),1)
 			spawn_flash(pos,Color("ff9248"),2.8,0.32)
@@ -1867,8 +2073,9 @@ func on_event(e,d):
 			spawn_omni_cuts(pos,Color("ff2e56"),0.56)
 			spawn_flash(pos,Color("ff3e58"),2.4,0.18)
 		"tech_haki":
-			# 30: Ba Vuong Chan Thien — Crisp Low Ground Shock Rings + Black-Red Lightning (no blind dome!)
+			# 30: Ba Vuong Chan Thien — Crisp Low Ground Shock Rings + Black-Red Lightning Arcs
 			spawn_ground_shock(pos,Color("df1030"),Color("ffd068"),0.82)
+			spawn_ground_arcs(pos,Color("df1030"),Color("ffd480"),0.70)
 			spawn_distortion(pos,Color("ff1438"),0.9,10.2,0.46,0.040)
 			spawn_aftermath(pos,7.8,Color("df1438"),Color("24030c"),3)
 			spawn_flash(pos,Color("e81838"),3.0,0.34)
@@ -1892,9 +2099,15 @@ func on_event(e,d):
 				spawn_slash_cross(pos,Color("fff8e8"),hc,Color("0e0618"),5,7.8,0.44)
 				spawn_distortion(pos,hc,1.0,9.8,0.54,0.048)
 				spawn_dust_ring(pos,Color("ffe8c0"),hc.darkened(0.35),Color("0e0a16"),11.8,0.74)
-				if d.hero_id == 4: spawn_ice_glacier(pos,1.15,1.05)
-				elif d.hero_id == 5: spawn_fire_plume(pos,Color("fff2a8"),Color("ff4410"),Color("0e0608"),5,7.2,0.96)
-				elif d.hero_id in [2,6,7]: spawn_bolt_curtain(pos,Color("ffffff"),hc,5,13.5,0.52)
+				if d.hero_id == 4:
+					spawn_ice_glacier(pos,1.15,1.05)
+					spawn_ice_cluster(pos,1.25,1.18)
+				elif d.hero_id == 5:
+					spawn_fire_plume(pos,Color("fff2a8"),Color("ff4410"),Color("0e0608"),5,7.2,0.96)
+					spawn_fire_vortex(pos,Color("fff4b8"),Color("ff4810"),1.12)
+				elif d.hero_id in [2,6,7]:
+					spawn_bolt_curtain(pos,Color("ffffff"),hc,5,13.5,0.52)
+					spawn_ground_arcs(pos,hc,Color("fff8ff"),0.72)
 				spawn_aftermath(pos,8.2,hc,Color("ffe68a"),h_style)
 				spawn_flash(pos,hc,6.4,0.52)
 
@@ -2408,3 +2621,54 @@ func advance(dt:float):
 			var fade_r := 1.0 - smoothstep(0.45,1.0,rru)
 			w8_shock_mat.set_shader_parameter("fade",fade_r)
 			w8_shock_bolt_mat.set_shader_parameter("fade",fade_r)
+	if w10_ice_age >= 0.0:
+		w10_ice_age += dt
+		if w10_ice_age >= w10_ice_max or reduced:
+			w10_ice_age = -1.0; w10_ice_cluster_rig.hide()
+		else:
+			var iu := clampf(w10_ice_age / w10_ice_max,0.0,1.0)
+			var recede := 1.0 - smoothstep(0.68,1.0,iu)
+			for sp_d in w10_ice_spires:
+				var lt_i := clampf((w10_ice_age - float(sp_d.delay)) / 0.16,0.0,1.0)
+				var grow := (1.0 - pow(1.0 - lt_i,3.0)) * recede
+				var pn:Node3D = sp_d.node
+				pn.visible = w10_ice_age >= float(sp_d.delay) and grow > 0.02
+				pn.scale = Vector3(w10_ice_scale * (0.45 + 0.55 * minf(1.0,lt_i * 1.4)),maxf(0.02,grow * w10_ice_scale),w10_ice_scale * (0.45 + 0.55 * minf(1.0,lt_i * 1.4)))
+	if w10_fire_age >= 0.0:
+		w10_fire_age += dt
+		if w10_fire_age >= w10_fire_max or reduced:
+			w10_fire_age = -1.0; w10_fire_vortex_rig.hide()
+		else:
+			var fu := clampf(w10_fire_age / w10_fire_max,0.0,1.0)
+			var f_in := smoothstep(0.0,0.14,fu)
+			var f_out := 1.0 - smoothstep(0.62,1.0,fu)
+			for hi in w10_fire_helices.size():
+				var hn:MeshInstance3D = w10_fire_helices[hi]
+				hn.rotation.y += dt * (6.2 + float(hi) * 1.4) * (1.0 if hi % 2 == 0 else -1.0)
+				var h_sc := lerpf(0.35,1.18,f_in) * (0.72 + 0.28 * f_out)
+				hn.scale = Vector3(h_sc,lerpf(0.25,1.12,f_in) * (0.65 + 0.35 * f_out),h_sc)
+			for em_d in w10_fire_embers:
+				var ea := float(em_d.ang) + w10_fire_age * float(em_d.spd)
+				var er := float(em_d.r) * (0.65 + 0.85 * fu)
+				var ey := float(em_d.h) + fu * 3.8
+				var en:MeshInstance3D = em_d.node
+				en.position = Vector3(cos(ea) * er,ey,sin(ea) * er)
+				en.rotation += Vector3(dt * 5.0,dt * 7.0,dt * 4.0)
+				en.scale = Vector3.ONE * maxf(0.05,f_out * 1.15)
+			w10_fire_mat.set_shader_parameter("fade",f_in * f_out)
+	if w10_arcs_age >= 0.0:
+		w10_arcs_age += dt
+		w10_arcs_step_acc += dt
+		if w10_arcs_age >= w10_arcs_max or reduced:
+			w10_arcs_age = -1.0; w10_ground_arcs_rig.hide()
+		else:
+			var au := clampf(w10_arcs_age / w10_arcs_max,0.0,1.0)
+			if w10_arcs_step_acc >= 0.055:
+				w10_arcs_step_acc = 0.0
+				for arc_d in w10_ground_arcs:
+					var an:MeshInstance3D = arc_d.node
+					var jitter_y := sin(w10_arcs_age * 137.0 + float(arc_d.base_y) * 9.0) * 0.26
+					an.rotation.y = float(arc_d.base_y) + jitter_y
+					var ext := lerpf(0.62,1.24,sin(au * PI))
+					an.scale = Vector3(0.85 + 0.45 * absf(jitter_y),1.0,ext)
+			w10_arcs_mat.set_shader_parameter("fade",1.0 - smoothstep(0.45,1.0,au))

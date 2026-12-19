@@ -54,6 +54,71 @@ func build_slab_mesh(w:float,h:float,d:float) -> Mesh:
 	st.index()
 	return st.commit()
 
+func _append_transformed_mesh(st:SurfaceTool,src_mesh:Mesh,xf:Transform3D):
+	var arrays:Array = src_mesh.surface_get_arrays(0)
+	var verts:PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var norms:PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+	var idxs = arrays[Mesh.ARRAY_INDEX]
+	var nb := xf.basis.inverse().transposed()
+	var list = range(verts.size()) if idxs == null else idxs
+	for i in list:
+		var vi := int(i)
+		st.set_normal((nb * norms[vi]).normalized())
+		st.add_vertex(xf * verts[vi])
+
+func build_crater_ring_mesh(seed_i:int,slab_big:Mesh,slab_mid:Mesh,chunk_m:Mesh) -> ArrayMesh:
+	# Wave-10B: Merged single-draw-call 3D upturned slab ring (outer 12 + inner 8 steep shards + 8 chunks)!
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for k in 12:
+		var ang := TAU * float(k) / 12.0 + 0.16 * sin(float(seed_i * 3 + k * 5))
+		var rad := 0.62 + 0.15 * sin(float(k * 2.7 + seed_i))
+		var tilt := -(0.46 + 0.24 * absf(sin(float(k * 3.1 + seed_i))))
+		var b := Basis.from_euler(Vector3(0.12 * sin(float(k * 5.3 + seed_i)),-ang + 0.18 * cos(float(k * 4 + seed_i)),tilt))
+		b = b.scaled(Vector3(1.18,1.52 if k % 3 == 0 else 1.24,1.18))
+		_append_transformed_mesh(st,slab_big if k % 2 == 0 else slab_mid,Transform3D(b,Vector3(cos(ang) * rad,-0.06,sin(ang) * rad)))
+	for k_in in 8:
+		var ang_in := TAU * float(k_in) / 8.0 + 0.35 + 0.14 * cos(float(seed_i * 5 + k_in * 3))
+		var rad_in := 0.39 + 0.08 * absf(sin(float(k_in * 2.1 + seed_i)))
+		var tilt_in := -(0.66 + 0.26 * absf(cos(float(k_in * 2.9 + seed_i))))
+		var b_in := Basis.from_euler(Vector3(0.10 * cos(float(k_in * 4.1 + seed_i)),-ang_in,tilt_in))
+		b_in = b_in.scaled(Vector3(0.86,1.68 if k_in % 2 == 0 else 1.38,0.82))
+		_append_transformed_mesh(st,slab_mid,Transform3D(b_in,Vector3(cos(ang_in) * rad_in,-0.07,sin(ang_in) * rad_in)))
+	for c in 8:
+		var ang2 := TAU * float(c) / 8.0 + 0.42 + 0.18 * sin(float(seed_i + c * 3))
+		var rad2 := 0.98 + 0.28 * absf(cos(float(c * 4.1 + seed_i)))
+		var b2 := Basis.from_euler(Vector3(0.38 * c,ang2,0.34 * c)).scaled(Vector3.ONE * (0.85 + 0.35 * float(c % 3) * 0.5))
+		_append_transformed_mesh(st,chunk_m,Transform3D(b2,Vector3(cos(ang2) * rad2,0.03,sin(ang2) * rad2)))
+	st.index()
+	return st.commit()
+
+func build_crater_veins_mesh(seed_i:int) -> ArrayMesh:
+	# Wave-10B: Merged 8-spoke raised 3D magma/void fissure ridges radiating between upturned slabs!
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for v_i in 8:
+		var ang := TAU * float(v_i) / 8.0 + 0.21 * sin(float(seed_i * 4 + v_i * 3))
+		var len_v := 0.68 + 0.34 * absf(cos(float(v_i * 3.7 + seed_i)))
+		var w0 := 0.068
+		var w1 := 0.016
+		var dir := Vector3(cos(ang),0.0,sin(ang))
+		var side := Vector3(-dir.z,0.0,dir.x)
+		var p0 := dir * 0.18 + Vector3(0.0,0.09,0.0)
+		var pm := dir * (0.18 + len_v * 0.45) + side * (0.09 * sin(float(v_i * 5 + seed_i))) + Vector3(0.0,0.13,0.0)
+		var p1 := dir * (0.18 + len_v) + Vector3(0.0,0.045,0.0)
+		var n := Vector3.UP
+		for seg in [[p0,pm,w0,w0 * 0.65],[pm,p1,w0 * 0.65,w1]]:
+			var a:Vector3 = seg[0]; var b:Vector3 = seg[1]
+			var wa:float = seg[2]; var wb:float = seg[3]
+			var va := a - side * wa; var vb := a + side * wa
+			var vc := b + side * wb; var vd := b - side * wb
+			for tri in [[va,vb,vc],[va,vc,vd]]:
+				for pt in tri:
+					st.set_normal(n)
+					st.add_vertex(pt)
+	st.index()
+	return st.commit()
+
 func build_pool():
 	var decal_pl := PlaneMesh.new()
 	decal_pl.size = Vector2(2.0,2.0)
@@ -82,43 +147,39 @@ func build_pool():
 		stone_mat.emission = Color("ff5814")
 		stone_mat.emission_energy_multiplier = 0.32
 
+		var vein_mat := StandardMaterial3D.new()
+		vein_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		vein_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		vein_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		vein_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		vein_mat.albedo_color = Color(1.0,0.38,0.10,0.92)
+
 		var rim := joint(root,Vector3.ZERO)
-		for k in 12:
-			var ang := TAU*float(k)/12.0+0.16*sin(float(i*3+k*5))
-			var rad := 0.54+0.16*sin(float(k*2.7+i))
-			var piv := joint(rim,Vector3(cos(ang)*rad,0.0,sin(ang)*rad))
-			piv.rotation.y = -ang+0.18*cos(float(k*4+i))
-			var slab := MeshInstance3D.new()
-			slab.mesh = slab_big if k%2==0 else slab_mid
-			slab.material_override = stone_mat
-			slab.scale = Vector3(1.15,1.45 if k%3==0 else 1.15,1.15)
-			slab.rotation.z = -(0.46+0.28*absf(sin(float(k*3.1+i))))
-			slab.rotation.x = 0.16*sin(float(k*5.3+i))
-			slab.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-			piv.add_child(slab)
-		for c in 6:
-			var ang2 := TAU*float(c)/6.0+0.52
-			var rad2 := 1.06+0.28*absf(cos(float(c*4.1+i)))
-			var rock := MeshInstance3D.new()
-			rock.mesh = chunk_m
-			rock.material_override = stone_mat
-			rock.position = Vector3(cos(ang2)*rad2,0.04,sin(ang2)*rad2)
-			rock.rotation = Vector3(0.4*c,ang2,0.35*c)
-			rock.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			rim.add_child(rock)
+		var ring_mi := MeshInstance3D.new()
+		ring_mi.mesh = build_crater_ring_mesh(i,slab_big,slab_mid,chunk_m)
+		ring_mi.material_override = stone_mat
+		ring_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		rim.add_child(ring_mi)
+
+		var veins := MeshInstance3D.new()
+		veins.mesh = build_crater_veins_mesh(i)
+		veins.material_override = vein_mat
+		veins.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		root.add_child(veins)
 
 		root.hide()
 		slots.append({
-			"root":root,"rim":rim,"mat":mat,"stone":stone_mat,
-			"active":false,"age":0.0,"rad":2.4
+			"root":root,"rim":rim,"veins":veins,"mat":mat,"stone":stone_mat,"vein_mat":vein_mat,
+			"active":false,"age":0.0,"rad":2.4,"col":Color("ff5c18")
 		})
-	# Pool of 24 3D Flying Physics Rock Debris Boulders (launched skyward during Haki Clash & Floor Craters!)
+	# Pool of 24 3D Flying Physics Rock Debris Boulders (wet obsidian stone, NOT glowing pink cubes!)
 	var deb_mat := StandardMaterial3D.new()
-	deb_mat.albedo_color = Color("282c3e")
-	deb_mat.roughness = 0.72
+	deb_mat.albedo_color = Color("161a24")
+	deb_mat.roughness = 0.28
+	deb_mat.metallic = 0.36
 	deb_mat.emission_enabled = true
-	deb_mat.emission = Color("ff4418")
-	deb_mat.emission_energy_multiplier = 0.35
+	deb_mat.emission = Color("ff5818")
+	deb_mat.emission_energy_multiplier = 0.05
 	for j in DEBRIS_COUNT:
 		var m := MeshInstance3D.new()
 		m.mesh = slab_mid if j%3==0 else chunk_m
@@ -354,25 +415,31 @@ func add_crater(pos:Vector3,rad:float,elem:="fire",arena_r:=24.0):
 	rim.scale = Vector3(1.0,0.2,1.0)
 
 	var col := Color("ff5c18")
-	var stone_c := Color("202536")
+	var stone_c := Color("0e1118")
 	match elem:
 		"fire","earth":
-			col = Color("ff6218"); stone_c = Color("241e28")
+			col = Color("ff6218"); stone_c = Color("0e1016")
 		"ice","water":
-			col = Color("4ef0ff"); stone_c = Color("1f324a")
+			col = Color("4ef0ff"); stone_c = Color("111d2b")
 		"void","lightning":
-			col = Color("c454ff"); stone_c = Color("1b1630")
+			col = Color("c454ff"); stone_c = Color("100d1c")
 		"light","solar":
-			col = Color("ffd452"); stone_c = Color("282636")
+			col = Color("ffd452"); stone_c = Color("16151f")
 		"wind","nature":
-			col = Color("4cf7a8"); stone_c = Color("1e2c2b")
+			col = Color("4cf7a8"); stone_c = Color("101918")
 
+	s.col = col
 	s.mat.set_shader_parameter("glow_col",Vector3(col.r,col.g,col.b))
 	s.mat.set_shader_parameter("heat",1.0)
 	s.mat.set_shader_parameter("seed_v",float(cursor)*2.73+flat.x*0.37)
 	s.stone.albedo_color = stone_c
+	s.stone.roughness = 0.24
+	s.stone.metallic = 0.42
 	s.stone.emission = col
-	s.stone.emission_energy_multiplier = 0.42
+	s.stone.emission_energy_multiplier = 0.06
+	if s.has("vein_mat"):
+		var vm:StandardMaterial3D = s.vein_mat
+		vm.albedo_color = Color(col.r * 1.15,col.g * 1.15,col.b * 1.15,0.92)
 	root.show()
 	spawn_debris(flat,10,clampf(rad/2.5,0.8,1.35))
 
@@ -393,7 +460,11 @@ func advance(dt:float):
 		# Crater heat cools slowly over 18s from blazing magma to glowing scarred fissures
 		var heat := clampf(1.0-float(s.age)/18.0,0.26,1.0)
 		s.mat.set_shader_parameter("heat",heat)
-		s.stone.emission_energy_multiplier = 0.08+0.34*heat
+		s.stone.emission_energy_multiplier = 0.01+0.05*heat
+		if s.has("vein_mat"):
+			var vc:Color = s.col
+			var vm:StandardMaterial3D = s.vein_mat
+			vm.albedo_color = Color(vc.r * 1.15,vc.g * 1.15,vc.b * 1.15,0.24 + 0.68 * heat)
 	for d_i in debris:
 		if float(d_i.age)<0.0: continue
 		d_i.age = float(d_i.age)+dt

@@ -11,6 +11,7 @@ var rock_mm:MultiMeshInstance3D
 var trunk_mm:MultiMeshInstance3D
 var canopy_mm:MultiMeshInstance3D
 var bush_mm:MultiMeshInstance3D
+var outer_ruins_mm:MultiMeshInstance3D
 var gate_root:Node3D
 var gate_sigil:MeshInstance3D
 var gate_ring:MeshInstance3D
@@ -20,6 +21,7 @@ var rock_mat := StandardMaterial3D.new()
 var trunk_mat := StandardMaterial3D.new()
 var canopy_mat := StandardMaterial3D.new()
 var bush_mat := StandardMaterial3D.new()
+var outer_ruins_mat := StandardMaterial3D.new()
 var gate_stone_mat := StandardMaterial3D.new()
 var gate_trim_mat := StandardMaterial3D.new()
 var gate_sigil_mat := ShaderMaterial.new()
@@ -27,6 +29,7 @@ var gate_sigil_mat := ShaderMaterial.new()
 var rock_data:Array[Dictionary] = []
 var tree_data:Array[Dictionary] = []
 var bush_data:Array[Dictionary] = []
+var outer_ruins_data:Array[Dictionary] = []
 
 var cur_radius := 12.0
 var is_low := false
@@ -234,6 +237,33 @@ func build_meshes_and_data():
 	bush_mat.emission_energy_multiplier = 0.09
 	bush_mm = create_mm(make_canopy_mesh(),bush_data.size(),bush_mat,false)
 
+	# Wave-10B: 22 Distant parallax monolith ruin silhouettes (1 MultiMesh draw call, wide arenas only!)
+	var ruined_angles := []
+	for ri in 22:
+		var ang_r := TAU * float(ri) / 22.0 + rng.randf_range(-0.08,0.08)
+		# Keep North (PI = Boss Gate) & South (0 = Camera entry) vistas wide open!
+		if absf(wrapf(ang_r - PI,-PI,PI)) < 0.38 or absf(wrapf(ang_r,-PI,PI)) < 0.32:
+			continue
+		ruined_angles.append(ang_r)
+	for ang_r in ruined_angles:
+		outer_ruins_data.append({
+			"ang":float(ang_r),
+			"mul":rng.randf_range(1.46,1.72),
+			"h":rng.randf_range(5.8,14.2),
+			"w":rng.randf_range(1.25,2.45),
+			"tilt":Vector3(rng.randf_range(-0.14,0.14),rng.randf_range(0.0,TAU),rng.randf_range(-0.16,0.16))
+		})
+	var ru_mesh := CylinderMesh.new()
+	ru_mesh.top_radius = 0.58
+	ru_mesh.bottom_radius = 0.92
+	ru_mesh.height = 1.0
+	ru_mesh.radial_segments = 6
+	outer_ruins_mat.roughness = 0.92
+	outer_ruins_mat.metallic = 0.12
+	outer_ruins_mat.albedo_color = Color("182032")
+	outer_ruins_mm = create_mm(ru_mesh,maxi(1,outer_ruins_data.size()),outer_ruins_mat,false)
+	outer_ruins_mm.visible = false
+
 func add_gate_box(parent:Node3D,pos:Vector3,sz:Vector3,mat:Material,rot:=Vector3.ZERO) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	var bm := BoxMesh.new()
@@ -407,6 +437,18 @@ func apply_layout(r:float):
 		var bb := Basis.from_euler(Vector3(0,float(d.ry),0)).scaled(d.scale*scale_boost)
 		bmm.set_instance_transform(i,Transform3D(bb,pos))
 
+	if outer_ruins_mm:
+		outer_ruins_mm.visible = cur_radius > 13.5 and not is_low
+		var omm := outer_ruins_mm.multimesh
+		for i in outer_ruins_data.size():
+			var d:Dictionary = outer_ruins_data[i]
+			var dist := cur_radius * float(d.mul)
+			var h_r := float(d.h) * scale_boost
+			var w_r := float(d.w) * scale_boost
+			var pos := Vector3(sin(float(d.ang)) * dist,h_r * 0.42 - 1.2,cos(float(d.ang)) * dist)
+			var ob := Basis.from_euler(d.tilt).scaled(Vector3(w_r,h_r,w_r))
+			omm.set_instance_transform(i,Transform3D(ob,pos))
+
 func set_biome(theme:int,dragon:bool,ice:bool):
 	var r_col := Color("28344c")
 	var t_col := Color("2f202c")
@@ -456,6 +498,7 @@ func set_biome(theme:int,dragon:bool,ice:bool):
 	bush_mat.emission_energy_multiplier = em_str*0.75
 
 	gate_stone_mat.albedo_color = r_col.darkened(0.18)
+	outer_ruins_mat.albedo_color = r_col.darkened(0.32)
 	gate_trim_mat.albedo_color = g_pri
 	gate_trim_mat.emission = g_pri
 	gate_sigil_mat.set_shader_parameter("primary_col",Vector3(g_pri.r,g_pri.g,g_pri.b))
@@ -485,5 +528,6 @@ func set_quality(low:bool):
 	if canopy_mm: canopy_mm.visible = not low
 	if trunk_mm: trunk_mm.visible = not low
 	if bush_mm: bush_mm.visible = not low
+	if outer_ruins_mm: outer_ruins_mm.visible = cur_radius > 13.5 and not low
 	if rock_mm: rock_mm.visible = true
 	if gate_sigil: gate_sigil.visible = not low

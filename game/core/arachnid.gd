@@ -2,7 +2,7 @@ extends "res://game/core/selector.gd"
 
 const ID := "arachnid"
 const AttackSpec = preload("res://game/core/attack_spec.gd")
-const PATTERNS = [["twin","lance","fall","ring"],["lance","twin","cleave","fall","ring"]]
+const PATTERNS = [["twin","lance","fall","ring"],["venom_lunge","lance","twin","cleave","fall","ring"]]
 static var catalog_error := ""
 var remaining := []
 var last_phase := 0
@@ -33,7 +33,8 @@ static func build_moves() -> Dictionary:
 		"fall":   make_move("fall","Độc kén vực thẳm","seal",46,30,76,26,3.1,0.0,0.0,1),
 		"ring":   make_move("ring","Mạng tơ tử thần","circle",48,34,80,24,15.5,0.0,0.0,1),
 		"twin":   make_move("twin","Song liêm độc nha","line",36,14,62,21,1.65,1.6,3.8,5,"return"),
-		"return": make_move("return","Cắn xé liên hoàn","line",30,30,60,26,1.75,1.7,4.0,5)
+		"return": make_move("return","Cắn xé liên hoàn","line",30,30,60,26,1.75,1.7,4.0,5),
+		"venom_lunge": make_move("venom_lunge","Tử võng đột kích","line",38,15,66,26,1.60,19.5,3.4,8,"twin")
 	}
 
 static func _static_init():

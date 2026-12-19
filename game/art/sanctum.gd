@@ -11,6 +11,8 @@ var hall:MirrorHall
 var perimeter:Node3D
 var weather:WeatherFX
 var phase2_fx:Phase2Arena
+var mist_layer_root:Node3D
+var mist_mats:Array[StandardMaterial3D] = []
 var custom_map_root:Node3D
 var custom_map_path := ""
 var custom_map_revision := -1
@@ -51,6 +53,14 @@ var is_ice := false
 var map_theme := 0
 var floor_radius := 12.0
 var daylight := 0.0
+var _last_sun_energy := -1.0
+var _last_amb_energy := -1.0
+var _last_fill_energy := -1.0
+var _last_contrast := -1.0
+var _last_sun_col := Color(-1,-1,-1)
+var _last_p2_crack := -1.0
+var _last_keeper := Vector3(9999,9999,9999)
+var _last_knight := Vector3(9999,9999,9999)
 
 func _ready():
 	var world := WorldEnvironment.new()
@@ -99,6 +109,9 @@ func _ready():
 	sun.light_color = Color("ffd6af")
 	sun.light_energy = 1.84
 	sun.shadow_enabled = true
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	sun.directional_shadow_split_1 = 0.28
+	sun.directional_shadow_fade_start = 0.85
 	sun.directional_shadow_max_distance = 34
 	sun.shadow_blur = 0.92
 	sun.shadow_normal_bias = 0.72
@@ -142,6 +155,7 @@ func _ready():
 	add_child(weather)
 	phase2_fx = Phase2Arena.new()
 	add_child(phase2_fx)
+	build_mist_layers()
 	build_sunbeams()
 	build_dust()
 	build_petals()
@@ -497,11 +511,13 @@ func update_atmosphere():
 	var full := not is_low and not is_reduced
 	var wide_cine := full and floor_radius > 13.5
 	air.volumetric_fog_enabled = wide_cine
-	air.ssil_enabled = wide_cine
+	air.ssil_enabled = false
 	air.ssao_intensity = 1.62 if wide_cine else 1.28
 	air.ssao_radius = 0.64 if wide_cine else 0.56
 	if air.volumetric_fog_enabled:
 		air.volumetric_fog_density = 0.0040
+		air.volumetric_fog_temporal_reprojection_enabled = true
+		air.volumetric_fog_detail_spread = 2.0
 		var vf_col := Color("6a5288")
 		var vf_em := Color("1c1228")
 		if is_dragon and map_theme == 0:
@@ -567,6 +583,34 @@ func grade(dragon:bool,ice:bool):
 	bounce.position = Vector3(1.6,0.36,-1.6) if dragon else Vector3(-3.6,4.2,-2.2)
 	bounce.light_energy = 1.12 if dragon else 1.42
 
+func build_mist_layers():
+	# Wave-10B: Low atmospheric parallax mist bands beyond the battle rim (wide arenas only)
+	mist_layer_root = joint(self,Vector3.ZERO)
+	mist_layer_root.name = "MistLayerRoot"
+	mist_mats.clear()
+	for i in 2:
+		var mat := StandardMaterial3D.new()
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+		mat.albedo_color = Color(0.42,0.52,0.78,0.085 if i == 0 else 0.055)
+		var cyl := CylinderMesh.new()
+		cyl.top_radius = 1.0
+		cyl.bottom_radius = 1.0
+		cyl.height = 4.2 if i == 0 else 7.6
+		cyl.radial_segments = 40
+		cyl.cap_top = false
+		cyl.cap_bottom = false
+		var mi := MeshInstance3D.new()
+		mi.mesh = cyl
+		mi.material_override = mat
+		mi.position = Vector3(0.0,1.2 if i == 0 else 2.2,0.0)
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mist_layer_root.add_child(mi)
+		mist_mats.append(mat)
+	mist_layer_root.hide()
+
 func set_floor_radius(r:float):
 	floor_radius = clampf(r,12.0,36.0)
 	var s := floor_radius/12.0
@@ -586,6 +630,17 @@ func set_floor_radius(r:float):
 	if perimeter: perimeter.apply_layout(floor_radius)
 	if weather: weather.configure(map_theme,is_dragon,is_ice,floor_radius)
 	if phase2_fx: phase2_fx.configure(map_theme,is_dragon,is_ice,floor_radius)
+	if mist_layer_root:
+		var show_m := floor_radius > 13.5 and not is_low and not is_reduced
+		mist_layer_root.visible = show_m
+		if mist_layer_root.get_child_count() >= 2:
+			var r0 := floor_radius * 1.15
+			var r1 := floor_radius * 1.60
+			mist_layer_root.get_child(0).scale = Vector3(r0,1.0,r0)
+			mist_layer_root.get_child(1).scale = Vector3(r1,1.0,r1)
+		var m_col := Color("8b4266") if map_theme == 1 else (Color("3a6ea8") if map_theme == 2 else (Color("5a2e7c") if map_theme == 3 else (Color("9c7458") if map_theme == 4 else (Color("246f84") if map_theme == 5 else (Color("6e88b8") if map_theme == 6 else Color("4a5a82"))))))
+		for mi_i in mist_mats.size():
+			mist_mats[mi_i].albedo_color = Color(m_col.r,m_col.g,m_col.b,0.085 if mi_i == 0 else 0.055)
 	for stone in relics:
 		stone.position.z = 12.95*s
 	if dust and dust.process_material is ParticleProcessMaterial:
@@ -637,6 +692,25 @@ func sync_custom_map(reg,theme:int,boss_id:String):
 	if want != "":
 		var loaded := AnimeAssets.load_gltf_scene(want)
 		if loaded:
+			# Perf: Disable GI & drop shadow casting on distant/emissive/foliage map props
+			var skip_sh := ["glow","halo","ring","beam","petal","leaf","leaves","foliage","canopy","mist","cloud","moon","sun","star","sky","water","ripple","sigil","rune","lantern","flame","fire","ice","crystal","chain","banner"]
+			for m_node in loaded.find_children("*","MeshInstance3D",true,false):
+				var mi := m_node as MeshInstance3D
+				if not mi: continue
+				mi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+				var mn := String(mi.name).to_lower()
+				var off_sh := false
+				for tok in skip_sh:
+					if tok in mn:
+						off_sh = true
+						break
+				if not off_sh and mi.mesh:
+					var ab := mi.get_aabb()
+					var ctr:Vector3 = ab.get_center()
+					if Vector2(ctr.x,ctr.z).length() > 18.0:
+						off_sh = true
+				if off_sh:
+					mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			custom_map_root = Node3D.new()
 			custom_map_root.name = "CustomMapRoot"
 			var ms := floor_radius / 24.0
@@ -850,6 +924,11 @@ func select_arena(dragon:bool,mirrors=null,theme:=0,radius:=12.0):
 
 func animate(time:float, d,dawn:=0.0,gate_boost:=0.0):
 	if perimeter: perimeter.animate_gate(time,gate_boost)
+	if mist_layer_root:
+		mist_layer_root.visible = floor_radius > 13.5 and not is_low and not is_reduced
+		if mist_layer_root.visible and mist_layer_root.get_child_count() >= 2:
+			mist_layer_root.get_child(0).rotation.y = time * 0.032
+			mist_layer_root.get_child(1).rotation.y = -time * 0.021
 	_animate_custom_map(time,d)
 	var dt_w := clampf(time - last_animate_t,0.0,0.05) if last_animate_t >= 0.0 else (1.0 / 60.0)
 	last_animate_t = time
@@ -857,10 +936,12 @@ func animate(time:float, d,dawn:=0.0,gate_boost:=0.0):
 		weather.advance(dt_w,d.phase,not is_low and not is_reduced and floor_radius > 13.5)
 	if phase2_fx:
 		var p2_e:float = phase2_fx.advance(dt_w,time,d.phase,not is_low and not is_reduced and floor_radius > 13.5 and d.outcome == "")
-		dial.set_shader_parameter("phase2_crack",p2_e)
-		if p2_e > 0.005:
-			var pc:Color = phase2_fx.biome_color
-			dial.set_shader_parameter("phase2_col",Vector3(pc.r,pc.g,pc.b))
+		if absf(p2_e - _last_p2_crack) > 0.001:
+			_last_p2_crack = p2_e
+			dial.set_shader_parameter("phase2_crack",p2_e)
+			if p2_e > 0.005:
+				var pc:Color = phase2_fx.biome_color
+				dial.set_shader_parameter("phase2_col",Vector3(pc.r,pc.g,pc.b))
 	# A changed sky uniform invalidates the radiance cache. Leave it alone during combat.
 	if daylight!=dawn:
 		daylight = dawn
@@ -878,10 +959,22 @@ func animate(time:float, d,dawn:=0.0,gate_boost:=0.0):
 	var base_amb := 0.40 if map_theme in [4,6] else (0.51 if d.mirrors!=null else 0.58)
 	var base_fill := 0.64 if map_theme in [4,6] else (0.80 if d.mirrors!=null else 0.88)
 	var base_con := 1.095 if map_theme in [4,6] else (1.055 if d.mirrors!=null else 1.045)
-	sun.light_energy = (1.36 if map_theme in [4,6] else 1.84)*(1.0-0.18*q_focus)
-	air.ambient_light_energy = base_amb*(1.0-0.44*q_focus)
-	fill.light_energy = base_fill*(1.0-0.40*q_focus)
-	air.adjustment_contrast = base_con+0.085*q_focus
+	var want_sun_e := (1.36 if map_theme in [4,6] else 1.84)*(1.0-0.18*q_focus)
+	var want_amb_e := base_amb*(1.0-0.44*q_focus)
+	var want_fill_e := base_fill*(1.0-0.40*q_focus)
+	var want_con := base_con+0.085*q_focus
+	if absf(want_sun_e - _last_sun_energy) > 0.0005:
+		_last_sun_energy = want_sun_e
+		sun.light_energy = want_sun_e
+	if absf(want_amb_e - _last_amb_energy) > 0.0005:
+		_last_amb_energy = want_amb_e
+		air.ambient_light_energy = want_amb_e
+	if absf(want_fill_e - _last_fill_energy) > 0.0005:
+		_last_fill_energy = want_fill_e
+		fill.light_energy = want_fill_e
+	if absf(want_con - _last_contrast) > 0.0005:
+		_last_contrast = want_con
+		air.adjustment_contrast = want_con
 	if spire and spire.visible:
 		var arm := spire.get_node_or_null("Armillary")
 		if arm:
@@ -917,6 +1010,13 @@ func animate(time:float, d,dawn:=0.0,gate_boost:=0.0):
 		relics[i].position.y = 1.7+sin(time*1.7+i)*0.24
 		relics[i].rotation.y = sin(time+i)*0.5
 	var k_sun := Color("fff0d4") if map_theme==4 else (Color("9beeff") if map_theme==5 else (Color("ff94b2") if map_theme==1 else (Color("ff9476") if d.phase == 2 else Color("ffc287"))))
-	sun.light_color = k_sun.lerp(Color("ffe5bb"),dawn)
-	dial.set_shader_parameter("keeper",d.hero)
-	dial.set_shader_parameter("knight",d.boss)
+	var want_sc := k_sun.lerp(Color("ffe5bb"),dawn)
+	if not want_sc.is_equal_approx(_last_sun_col):
+		_last_sun_col = want_sc
+		sun.light_color = want_sc
+	if _last_keeper.distance_squared_to(d.hero) > 0.00001:
+		_last_keeper = d.hero
+		dial.set_shader_parameter("keeper",d.hero)
+	if _last_knight.distance_squared_to(d.boss) > 0.00001:
+		_last_knight = d.boss
+		dial.set_shader_parameter("knight",d.boss)

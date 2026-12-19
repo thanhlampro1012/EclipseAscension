@@ -158,6 +158,47 @@ func follow_parry_zoom(d, dt:float, u:float):
 	var up_v := Vector3.UP.rotated((mid - position).normalized(),roll)
 	look_at(mid,up_v)
 
+func follow_parry_chain_break(d, dt:float, u:float):
+	# Wave-10D: 3-Beat Anime Stance-Break Camera (Hút -> Cắt -> Ngân) on Parry Chain x3!
+	if calm or reduced:
+		follow(d,dt,false,false)
+		return
+	var h_pt:Vector3 = d.ground(d.hero) + Vector3.UP * 1.24
+	var b_pt:Vector3 = d.ground(d.boss) + Vector3.UP * 1.42
+	var mid := h_pt.lerp(b_pt,0.50)
+	var fwd := (b_pt - h_pt)
+	fwd.y = 0.0
+	fwd = fwd.normalized() if fwd.length_squared() > 0.01 else Vector3.FORWARD
+	var side := Vector3(-fwd.z,0.0,fwd.x)
+	var a := 1.0 - exp(-dt * 18.0) if dt > 0.0 else 1.0
+	var cam_target:Vector3
+	var goal_fov := 42.0
+	var roll := 0.0
+	if u < 0.28:
+		# Beat 1 (Hút): Tight low-angle clash framing
+		var t1 := smoothstep(0.0,0.28,u)
+		cam_target = mid + side * lerpf(2.15,1.95,t1) - fwd * lerpf(1.22,0.96,t1) + Vector3.UP * 0.14
+		goal_fov = lerpf(40.0,36.0,t1)
+		roll = lerpf(-0.08,-0.12,t1)
+	elif u < 0.65:
+		# Beat 2 (Cắt): Whip lateral sweep bursting outward on stance shatter
+		var t2 := smoothstep(0.28,0.65,u)
+		cam_target = mid + side * lerpf(1.95,3.25,t2) - fwd * lerpf(0.96,1.90,t2) + Vector3.UP * lerpf(0.14,0.40,t2)
+		goal_fov = lerpf(36.0,56.0,t2)
+		roll = lerpf(-0.12,0.09,t2)
+	else:
+		# Beat 3 (Ngân): Dignified settle holding staggered Boss silhouette
+		var t3 := smoothstep(0.65,1.0,u)
+		cam_target = mid + side * lerpf(2.95,2.55,t3) - fwd * lerpf(1.62,2.45,t3) + Vector3.UP * lerpf(0.34,0.62,t3)
+		goal_fov = lerpf(56.0,48.0,t3)
+		roll = lerpf(0.10,0.0,t3)
+	position = position.lerp(cam_target,a)
+	if shake > 0.0:
+		position += Vector3(sin(d.ticks * 6.2),cos(d.ticks * 4.8),0.0) * shake * 0.72
+	shake = maxf(0.0,shake - dt * 0.85)
+	fov = lerpf(fov,goal_fov,a)
+	look_at(mid,Vector3.UP.rotated((mid - position).normalized(),roll))
+
 func follow_ult_cutin(d, dt:float, u:float, hero_id:=0):
 	# Wave-4A (Direction J): 8-Hero Bespoke 3-Cut Anime Ultimate Camera Choreography!
 	# Cut 1 (0.00..0.38): Tight VRM Facial BlendShape Close-Up + Signature Weapon!
@@ -199,11 +240,11 @@ func follow_ult_cutin(d, dt:float, u:float, hero_id:=0):
 				goal_fov = lerpf(34.0,37.0,t1)
 				roll = lerpf(-0.04,0.03,t1)
 			_:
-				# Tinh Vệ / Ảnh Sát / Viêm Vương: Kinetic orbiting close-up!
-				cam_target = h_pos + fwd * lerpf(1.58,1.28,t1) + side * s_sign * lerpf(0.68,-0.32,t1) + Vector3.UP * lerpf(1.36,1.48,t1)
+				# Tinh Vệ / Ảnh Sát / Viêm Vương: Tight Hút close-up before dynamic cut!
+				cam_target = h_pos + fwd * lerpf(1.52,1.22,t1) + side * s_sign * lerpf(0.62,-0.28,t1) + Vector3.UP * lerpf(1.38,1.48,t1)
 				look_pt = h_pos + Vector3.UP * 1.44
-				goal_fov = lerpf(35.0,39.0,t1)
-				roll = s_sign * lerpf(-0.08,0.06,t1)
+				goal_fov = lerpf(36.0,33.0,t1)
+				roll = s_sign * lerpf(-0.09,0.06,t1)
 	elif u < 0.70:
 		var t2 := smoothstep(0.38,0.70,u)
 		match hid:
@@ -233,11 +274,12 @@ func follow_ult_cutin(d, dt:float, u:float, hero_id:=0):
 				roll = s_sign * lerpf(-0.06,0.05,t2)
 	else:
 		var t3 := smoothstep(0.70,1.0,u)
-		# Whip-cut wide angle revealing the slashing arc tearing across the Boss!
-		cam_target = h_pos - fwd * lerpf(3.2,5.8,t3) + side * s_sign * lerpf(2.7,1.4,t3) + Vector3.UP * lerpf(1.65,2.35,t3)
+		# Beat 2->3 (Cắt -> Ngân): Whip-cut wide arc tearing across Boss, settling smoothly at end!
+		var settle := smoothstep(0.78,1.0,u)
+		cam_target = h_pos - fwd * lerpf(3.2,5.9,t3) + side * s_sign * lerpf(2.8,1.3,t3) + Vector3.UP * lerpf(1.62,2.28,t3)
 		look_pt = h_pos.lerp(b_pos,0.58) + Vector3.UP * 1.28
-		goal_fov = lerpf(56.0,70.0,t3)
-		roll = s_sign * lerpf(0.10,0.0,t3)
+		goal_fov = lerpf(lerpf(36.0,64.0,smoothstep(0.70,0.82,u)),56.0,settle)
+		roll = s_sign * lerpf(0.11,0.0,settle)
 	position = position.lerp(cam_target,a)
 	if not calm and not reduced and shake > 0.0:
 		position += Vector3(sin(d.ticks * 4.5),cos(d.ticks * 3.1),0.0) * shake * 0.5
@@ -281,7 +323,10 @@ func follow_phase_shift(d, dt:float, boss_pos:Vector3, u:float):
 	look_at(b_focus,Vector3.UP.rotated((b_focus - position).normalized(),roll))
 
 func follow_finisher(d, dt:float, mid:Vector3, fwd:Vector3, u:float):
-	# Direction-D 3-Cut Anime Execution Finisher Camera!
+	# Direction-D 3-Cut Anime Execution Finisher Camera (respects F1/F2 calm & reduced!)
+	if calm or reduced:
+		follow(d,dt,false,false)
+		return
 	var side := Vector3(-fwd.z,0.0,fwd.x)
 	var a := 1.0 - exp(-dt * 16.0) if dt > 0.0 else 1.0
 	var cam_target:Vector3

@@ -2,7 +2,7 @@ extends "res://game/core/selector.gd"
 
 const ID := "sky_wyvern"
 const AttackSpec = preload("res://game/core/attack_spec.gd")
-const PATTERNS = [["swoop","breath","landing","swoop"],["breath","swoop","landing","breath","swoop"]]
+const PATTERNS = [["swoop","breath","landing","swoop"],["sky_dive","breath","swoop","landing","sky_dive"]]
 static var catalog_error := ""
 var remaining := []
 var last_phase := 0
@@ -30,7 +30,8 @@ static func build_moves() -> Dictionary:
 	return {
 		"breath":  make_move("breath","Thiên long bão hỏa","cone",50,36,84,29,6.4,0.0,15.5,1),
 		"swoop":   make_move("swoop","Không kích long trảo","line",42,32,74,28,1.95,21.0,4.2,9),
-		"landing": make_move("landing","Cuồng phong giáng thế","circle",48,36,82,27,16.5,0.0,0.0,1)
+		"landing": make_move("landing","Cuồng phong giáng thế","circle",48,36,82,27,16.5,0.0,0.0,1),
+		"sky_dive": make_move("sky_dive","Thiên long không kích","line",44,16,74,30,2.10,22.0,4.4,9,"landing")
 	}
 
 static func _static_init():

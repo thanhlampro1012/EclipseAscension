@@ -699,6 +699,90 @@ func run():
 	d_st.damage_boss(10,10)
 	expect(d_st.left == 32,"Wave-9D Staff heavy delays boss windup by +12 ticks")
 
+	# 20. Wave-10 ECLIPSE: CINEMA, RUPTURE & CAMPAIGN Verification (10A..10E)
+	# 10A: 3-stream dynamic Phase 2 BGM layer & pitch shift + HUD training-only DPS guard
+	expect(arena.sound.score.stream_count == 3 and arena.sound.p2_pulse_stream != null,"Wave-10A chime synthesizer exposes 3-stream dynamic Phase-II pulse layer")
+	arena.sound.enabled = true
+	arena.sound.transition("play",true,"","knight")
+	arena.sound.wings = 0.0; arena.sound.bgm_surge = 0.0
+	arena.sound.advance(2,0.5)
+	expect(arena.sound.wings > 0.5 and arena.sound.music.pitch_scale > 1.01,"Wave-10A Phase-II music dynamically swells pulse layer & shifts pitch upward")
+	arena.sound.silence()
+	expect(is_equal_approx(arena.sound.music.pitch_scale,1.0),"Wave-10A silence() resets music pitch_scale cleanly to 1.0")
+	# 10B: Merged 3-child 3D craters, wide-only mist layers & distant outer_ruins_mm
+	expect(arena.fx.destruction.slots.size() == 10 and arena.fx.destruction.slots[0].root.get_child_count() == 3,"Wave-10B crater pool merges 3D upturned slabs + 3D veins to 3 nodes/slot")
+	arena.fx.destruction.add_crater(Vector3(0,0,-2),2.8,"fire",24.0)
+	expect(arena.fx.destruction.slots[0].active and arena.fx.destruction.slots[0].root.visible,"Wave-10B crater activates cleanly")
+	arena.fx.destruction.clear()
+	expect(not arena.fx.destruction.slots[0].active and not arena.fx.destruction.slots[0].root.visible,"Wave-10B clear() hides all 3D craters cleanly")
+	arena.stage.is_low = false; arena.stage.is_reduced = false
+	arena.stage.set_floor_radius(12.0)
+	expect(arena.stage.mist_layer_root != null and not arena.stage.mist_layer_root.visible,"Wave-10B atmospheric mist stays hidden on classic <=13.5m arena")
+	arena.stage.set_floor_radius(24.0)
+	expect(arena.stage.mist_layer_root.visible and arena.stage.perimeter.outer_ruins_mm != null and arena.stage.perimeter.outer_ruins_mm.visible,"Wave-10B mist layers & outer_ruins_mm enable cleanly on wide arenas")
+	# 10C: 3 Physically Distinct 3D Elemental VFX Rigs
+	arena.fx.spectacle.spawn_ice_cluster(Vector3(0,0,-4),1.0,1.0)
+	arena.fx.spectacle.spawn_fire_vortex(Vector3(0,0,-4),Color.YELLOW,Color.ORANGE,1.0)
+	arena.fx.spectacle.spawn_ground_arcs(Vector3(0,0,-4),Color.CYAN,Color.WHITE,0.6)
+	expect(arena.fx.spectacle.w10_ice_age >= 0.0 and arena.fx.spectacle.w10_fire_age >= 0.0 and arena.fx.spectacle.w10_arcs_age >= 0.0,"Wave-10C all 3 elemental 3D VFX rigs (Ice Cluster, Fire Vortex, Ground Arcs) activate cleanly")
+	arena.fx.spectacle.clear()
+	expect(arena.fx.spectacle.w10_ice_age < 0.0 and arena.fx.spectacle.w10_fire_age < 0.0 and arena.fx.spectacle.w10_arcs_age < 0.0,"Wave-10C all 3 elemental VFX rigs reset cleanly")
+	# 10D: Material-first _classify_surface + follow_parry_chain_break F1/F2 guard + arena parry x3 event path
+	expect(vrm_av._classify_surface("F00_000_00_Tops_01_CLOTH","Body") == 0,"Wave-10D _classify_surface classifies cloth material on Body mesh as Cloth (0)")
+	expect(vrm_av._classify_surface("F00_000_00_Face_00_SKIN","Face") == 1,"Wave-10D _classify_surface preserves Face skin material as Skin (1)")
+	arena.live_wide_default = true
+	arena.cam.fov = 60.0
+	arena.cam.calm = false; arena.cam.reduced = false
+	for i_cam in 8:
+		arena.cam.follow_parry_chain_break(arena.duel,0.016,0.15)
+	expect(arena.cam.fov < 42.0,"Wave-10D follow_parry_chain_break Beat 1 (Hút) tightens FOV cleanly (got %.1f)" % arena.cam.fov)
+	arena.cam.follow_parry_chain_break(arena.duel,0.016,0.50)
+	arena.cam.calm = true
+	arena.cam.follow_parry_chain_break(arena.duel,0.016,0.15)
+	arena.cam.calm = false
+	# Ensure arena.drive() / parry x3 path triggers parry_chain_cam_t without script error
+	arena.duel = arena.Duel.new(2088,arena.Duel.SHOGUN)
+	arena.duel.fierce_ai = true; arena.duel.set_arena_radius(24.0)
+	arena.duel.hero = Vector3(0,0,2.2); arena.duel.boss = Vector3(0,0,-0.8)
+	arena.duel.parry_chain = 2; arena.duel.parry_chain_ticks = 120
+	arena.duel.telegraph("flurry_fin"); arena.duel.left = 1; arena.duel.invul = 0
+	arena.duel.action = "parry"; arena.duel.age = 4
+	arena.duel.events.clear()
+	arena.duel.strike()
+	var found_pc3 := false
+	for ev_pc in arena.duel.events:
+		if String(ev_pc.get("id","")) == "parry" and ("×3" in String(ev_pc.get("text",""))):
+			found_pc3 = true
+	expect(found_pc3,"Wave-10D Shogun parry x3 event carries text key cleanly (no e.label error)")
+	# 10E: 5 Big Bosses Phase-2 Signature Moves + TowerMeta Shards & Onboarding Persistence
+	var w10_boss_checks := [
+		["sky_wyvern",arena.Duel.SKY_WYVERN,"sky_dive"],
+		["storm",arena.Duel.STORM,"thunder_chain"],
+		["titan",arena.Duel.TITAN,"cataclysm"],
+		["arachnid",arena.Duel.ARACHNID,"venom_lunge"],
+		["eldritch",arena.Duel.ELDRITCH,"void_converge"]
+	]
+	for wb in w10_boss_checks:
+		var b_d = arena.Duel.new(2088,wb[1])
+		var mv_k:String = String(wb[2])
+		expect(b_d.moves.has(mv_k) and b_d.moves[mv_k].validation_error() == "" and b_d.moves[mv_k].follow_up != "","Wave-10E %s has valid Phase-II combo move %s with follow_up" % [wb[0],mv_k])
+		var first_p2:String = b_d.patterns.choose(2,5.0)
+		expect(first_p2 == mv_k,"Wave-10E %s opens Phase II with %s (got %s)" % [wb[0],mv_k,first_p2])
+	var meta10_p:String = vrm_copy.get_base_dir().path_join("test_tower_meta_w10.cfg")
+	var tm10 = load("res://game/art/tower_meta.gd").new()
+	tm10.load_meta(meta10_p)
+	expect(not tm10.onboarding_seen and tm10.eclipse_shards == 0,"Wave-10E fresh tower_meta starts with onboarding_seen=false & 0 shards")
+	tm10.mark_onboarding_seen()
+	var mv10:Dictionary = tm10.record_boss_victory("titan",2100,5,0,3)
+	expect(int(mv10.get("shards_earned",0)) >= 370 and tm10.eclipse_shards >= 370,"Wave-10E first No-Hit/Parry boss clear awards >=370 Eclipse Shards")
+	var tm10_r = load("res://game/art/tower_meta.gd").new()
+	expect(tm10_r.load_meta(meta10_p) and tm10_r.onboarding_seen and tm10_r.eclipse_shards == tm10.eclipse_shards,"Wave-10E onboarding_seen & eclipse_shards persist cleanly in tower_meta.cfg")
+	DirAccess.remove_absolute(meta10_p)
+	# Perf-Pass assertions: 2-split PSSM shadows, animation cache & shader dirty-check
+	expect(arena.stage.sun.directional_shadow_mode == DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS,"Perf directional sun uses fast 2-split PSSM shadows")
+	expect(not AnimeAvatar._anim_file_cache.is_empty(),"Perf _anim_file_cache caches parsed GLB animation clips across avatars")
+	expect(arena.hero.star.active_avatar != null and arena.hero.star.active_avatar.last_aura_val >= 0.0,"Perf sync_render_settings caches aura uniform state")
+
 	arena.tower.stop_run()
 	arena.fx.destruction.setup_pillars(12.0,false)
 	arena.stage.set_floor_radius(12.0)

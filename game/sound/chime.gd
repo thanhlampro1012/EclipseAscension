@@ -56,7 +56,10 @@ var cine_duck_db := 0.0
 var cine_duck_hold := 0.0
 var charge := 0.0
 var wings := 0.0
+var bgm_surge := 0.0
 var fade := 0.0
+var p2_pulse_stream:AudioStreamWAV
+var has_custom_p2 := false
 var voices := []
 var bank := {}
 var default_bank := {}
@@ -72,9 +75,12 @@ var index := 0
 var rng := RandomNumberGenerator.new()
 
 func _ready():
-	score.stream_count = 2
+	p2_pulse_stream = synth_phase2_pulse()
+	score.stream_count = 3
 	score.set_sync_stream(0,THEMES.knight)
 	score.set_sync_stream(1,preload("res://game/sound/wings.wav"))
+	score.set_sync_stream(2,p2_pulse_stream)
+	score.set_sync_stream_volume(2,-80.0)
 	music.stream = score
 	music.bus = &"Music"
 	ambient.stream = preload("res://game/sound/wind.wav")
@@ -104,32 +110,35 @@ func _ready():
 	bank.tide_1 = impact("tech_boom_hi")
 	for id in ["dash","slash","hit","glass","quench","shift_knight","shift_dragon","shift_empress"]:
 		bank[id] = impact(id)
+	var ext_audio:Dictionary = assets.catalog.get("audio",{}) if assets != null else {}
 	bank["voice_hero"] = impact("voice_hero")
 	bank["voice_boss"] = impact("voice_boss")
-	bank["roar_dragon"] = synth_creature("dragon")
-	bank["screech_spider"] = synth_creature("spider")
-	bank["drone_eldritch"] = synth_creature("eldritch")
-	# Weapon-specific real steel/polearm/chakram acoustics
-	bank["sword_light"] = synth_weapon("sword_light")
-	bank["sword_heavy"] = synth_weapon("sword_heavy")
-	bank["sword_twin"] = synth_weapon("sword_twin")
-	bank["weapon_greatsword"] = synth_weapon("sword_heavy")
-	bank["weapon_pole"] = synth_weapon("pole")
-	bank["weapon_chakram"] = synth_weapon("chakram")
+	bank["roar_dragon"] = bank["voice_boss"] if ext_audio.has("roar_dragon") else synth_creature("dragon")
+	bank["screech_spider"] = bank["voice_boss"] if ext_audio.has("screech_spider") else synth_creature("spider")
+	bank["drone_eldritch"] = bank["voice_boss"] if ext_audio.has("drone_eldritch") else synth_creature("eldritch")
+	# Weapon-specific real steel/polearm/chakram acoustics (skip synth if external WAV will overwrite!)
+	bank["sword_light"] = bank["slash"] if ext_audio.has("sword_light") else synth_weapon("sword_light")
+	bank["sword_heavy"] = bank["slash"] if ext_audio.has("sword_heavy") else synth_weapon("sword_heavy")
+	bank["sword_twin"] = bank["slash"] if ext_audio.has("sword_twin") else synth_weapon("sword_twin")
+	bank["weapon_greatsword"] = bank["slash"] if ext_audio.has("weapon_greatsword") else synth_weapon("sword_heavy")
+	bank["weapon_pole"] = bank["slash"] if ext_audio.has("weapon_pole") else synth_weapon("pole")
+	bank["weapon_chakram"] = bank["slash"] if ext_audio.has("weapon_chakram") else synth_weapon("chakram")
 	bank["finisher_impact"] = bank["finish"]
-	# 9 Dedicated 44.1 kHz Elemental Skill Audio Banks + Conqueror's Haki Clash!
+	# 9 Dedicated Elemental Skill Audio Banks + Conqueror's Haki Clash (skip heavy synth when WAV exists!)
 	for elem in ["water","fire","lightning","ice","wind","earth","light","void","nature"]:
-		bank["elem_"+elem] = synth_element(elem)
-	bank["haki_clash"] = synth_haki_clash()
-	bank["pillar_crack"] = impact("break")
-	bank["pillar_break"] = synth_element("earth")
-	bank["swap"] = synth_element("wind")
-	bank["reaction"] = synth_element("lightning")
+		var ek:String = "elem_" + String(elem)
+		bank[ek] = bank["hit"] if ext_audio.has(ek) else synth_element(elem)
+	bank["haki_clash"] = bank["break"] if ext_audio.has("haki_clash") else synth_haki_clash()
+	bank["pillar_crack"] = bank["break"]
+	bank["pillar_break"] = bank["elem_earth"]
+	bank["swap"] = bank["elem_wind"]
+	bank["reaction"] = bank["elem_lightning"]
 	bank["rank_up"] = cadence([294,440,587])
 	bank["card_pick"] = cadence([220,330,440])
-	bank["shutter"] = synth_ui_click()
-	# Upgrade default "slash" itself to unmistakable 44.1 kHz real forged-steel katana acoustics!
-	bank["slash"] = synth_weapon("sword_light")
+	bank["shutter"] = bank["ui"]
+	# Upgrade default "slash" itself when no external slash WAV is provided
+	if not ext_audio.has("slash"):
+		bank["slash"] = synth_weapon("sword_light")
 	default_bank = bank.duplicate()
 	default_ambient = ambient.stream
 	default_wings = score.get_sync_stream(1)
@@ -289,6 +298,39 @@ func synth_creature(kind:String) -> AudioStreamWAV:
 		buf[i] = x
 	return make_wav(buf)
 
+func synth_phase2_pulse() -> AudioStreamWAV:
+	# Wave-10A (perf-tuned): 2-bar 90 BPM Phase-II Taiko & Bass Tension Layer at 16 kHz (~2.8x faster startup)
+	var rate := 16000
+	var dur := 8.0 * (60.0 / 90.0) # 5.3333s exact 2 bars at 90 BPM
+	var n := int(round(float(rate) * dur))
+	var buf := PackedFloat32Array()
+	buf.resize(n)
+	var beat_s := 60.0 / 90.0
+	for i in n:
+		var t := float(i) / float(rate)
+		var beat_f := fmod(t / beat_s, 8.0)
+		var bi := int(floor(beat_f))
+		var tb := (beat_f - float(bi)) * beat_s
+		var sub_f := fmod(t / (beat_s * 0.5), 1.0) * (beat_s * 0.5)
+		var x := 0.0
+		if bi % 4 == 0 or bi % 4 == 2 or bi == 6 or bi == 7:
+			var f_tk := 52.0 + 78.0 * exp(-28.0 * tb)
+			x += sin(TAU * f_tk * tb) * exp(-7.2 * tb) * (0.48 if bi % 4 == 0 else 0.34)
+		var root_hz := 73.42 if bi < 4 else (65.41 if bi < 6 else 55.0)
+		x += tanh((sin(TAU * root_hz * sub_f) + 0.45 * sin(TAU * root_hz * 2.0 * sub_f)) * 1.45) * exp(-9.5 * sub_f) * 0.22
+		if sub_f < 0.06:
+			x += sin(TAU * 1380.0 * sub_f) * exp(-85.0 * sub_f) * 0.06
+		buf[i] = x
+	var wav := make_wav(buf,rate)
+	wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	wav.loop_begin = 0
+	wav.loop_end = n
+	return wav
+
+func trigger_bgm_intensity(dur:=1.4):
+	bgm_surge = maxf(bgm_surge,clampf(dur,0.2,3.0))
+	mix_layers()
+
 func _exit_tree():
 	silence()
 	for v in voices:
@@ -297,9 +339,10 @@ func _exit_tree():
 	music.stream = null
 	ambient.stream = null
 	if score:
-		score.set_sync_stream(0,null)
-		score.set_sync_stream(1,null)
+		for si in score.stream_count:
+			score.set_sync_stream(si,null)
 		score.stream_count = 0
+	p2_pulse_stream = null
 	default_ambient = null
 	default_wings = null
 	bank.clear()
@@ -317,8 +360,10 @@ func silence():
 	duck = 0
 	charge = 0
 	wings = 0
+	bgm_surge = 0.0
 	fade = 0
 	breath = 0
+	music.pitch_scale = 1.0
 
 func _bgm_theme_key(encounter:String) -> String:
 	if encounter in ["shogun","fox","duelist"]: return "crimson"
@@ -340,6 +385,7 @@ func transition(mode:String,restart:bool,winner:="",encounter:="knight"):
 		var want_p2:AudioStream = _get_bgm(boss,true)
 		if not want_p2: want_p2 = _get_bgm(tk,true)
 		if not want_p2: want_p2 = _get_bgm("default",true)
+		has_custom_p2 = want_p2 != null
 		if not want_p2: want_p2 = default_wings
 		if want_p2 and score.get_sync_stream(1) != want_p2:
 			score.set_sync_stream(1,want_p2)
@@ -376,16 +422,22 @@ func mix_layers():
 	ambient.volume_db = -12.0-drop-6.0*space+mix.gain(Mix.AMBIENT)
 	ui.volume_db = -11.0+mix.gain(Mix.UI)
 	score.set_sync_stream_volume(1,linear_to_db(maxf(0.0001,wings)))
+	var surge_w := clampf(bgm_surge * 0.55,0.0,1.0)
+	var pulse_lv := clampf(wings * (0.55 if not has_custom_p2 else 0.34) + surge_w * 0.25,0.0,0.72)
+	score.set_sync_stream_volume(2,-80.0 if pulse_lv <= 0.002 else linear_to_db(maxf(0.0001,pulse_lv)))
+	var p_target := lerpf(1.0,1.038,clampf(wings * 0.82 + surge_w * 0.28,0.0,1.0)) if fade < 2.0 else 1.0
+	music.pitch_scale = p_target
 
 func advance(phase:int,dt:float,ultimate_age:=0,victory:=0.0):
 	if not enabled or not music.playing or music.stream_paused: return
 	var target := 1.0 if phase==2 else 0.0
 	var pull := smoothstep(0,7,ultimate_age)*(1.0-smoothstep(18,35,ultimate_age))
 	var resolve := 48.0*smoothstep(0.06,0.96,victory)
-	if duck<=0.0 and cine_duck_hold<=0.0 and cine_duck_db>=0.0 and breath<=0.0 and wings==target and charge==pull and fade==resolve: return
+	if duck<=0.0 and cine_duck_hold<=0.0 and cine_duck_db>=0.0 and breath<=0.0 and bgm_surge<=0.0 and wings==target and charge==pull and fade==resolve: return
 	fade = resolve
 	charge = pull
 	duck = maxf(0.0,duck-dt)
+	bgm_surge = maxf(0.0,bgm_surge-dt)
 	if cine_duck_hold > 0.0:
 		cine_duck_hold = maxf(0.0,cine_duck_hold-dt)
 	elif cine_duck_db < 0.0:
@@ -516,7 +568,7 @@ func impact(id:String) -> AudioStreamWAV:
 	return make_wav(buf,rate)
 
 func synth_weapon(kind:String) -> AudioStreamWAV:
-	# Authentic 44.1 kHz Forged-Steel Katana / Greatsword / Twin / Polearm / Chakram Acoustics!
+	# Fallback Forged-Steel Katana / Greatsword / Twin / Polearm / Chakram Acoustics (44.1 kHz; skipped if WAV exists)
 	var rate := 44100
 	var dur := 0.46 if kind=="sword_heavy" else 0.36
 	var n := int(float(rate)*dur)
@@ -589,7 +641,7 @@ func synth_weapon(kind:String) -> AudioStreamWAV:
 	return make_wav(buf,rate)
 
 func synth_element(elem:String) -> AudioStreamWAV:
-	# Unmistakably Distinct 44.1 kHz Physical-Modeled Elemental SFX (Zero generic noise sameness!)
+	# Fallback Physical-Modeled Elemental SFX (44.1 kHz; skipped if WAV exists)
 	var rate := 44100
 	var dur := 0.88
 	var n := int(float(rate)*dur)
@@ -725,7 +777,7 @@ func synth_element(elem:String) -> AudioStreamWAV:
 	return make_wav(buf,rate)
 
 func synth_haki_clash() -> AudioStreamWAV:
-	# Iconic One Piece Conqueror's Haki Clash ("BÙM-ZÉÉÉT!" — Red-Black Lightning + Pressure Shockwave!)
+	# Fallback Conqueror's Haki Clash (44.1 kHz; skipped if WAV exists)
 	var rate := 44100
 	var dur := 0.96
 	var n := int(float(rate)*dur)

@@ -422,11 +422,15 @@ func sync_custom_avatar(d) -> bool:
 				custom_avatars[cache_key] = null
 		var picked = custom_avatars[cache_key]
 		if picked is AnimeAvatar:
+			if active_avatar == picked and picked.visible:
+				if enemy and active_avatar.applied_boss_id != d.encounter.id:
+					active_avatar.apply_boss_theme(d.encounter.id)
+				return true
 			for k in custom_avatars:
 				var it = custom_avatars[k]
 				if it is AnimeAvatar: it.visible = (k == cache_key)
 			active_avatar = picked
-			if enemy:
+			if enemy and active_avatar.applied_boss_id != d.encounter.id:
 				active_avatar.apply_boss_theme(d.encounter.id)
 			_set_legacy_visible(false)
 			return true

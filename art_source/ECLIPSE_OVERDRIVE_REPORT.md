@@ -414,3 +414,77 @@
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | **1080p Normal** (`1920×1080`, `release-1797687690-38460`) | `17,613` *(tổng 23,698)* | **`4.14 ms`** *(tổng 4.13 ms)* | **`241.7 FPS`** *(tổng 242.2)* | `7.69 / 9.90 ms` *(tổng 7.83 / 10.07)* | `658` | `568.4 MiB` | `0` | `0` |
 | **720p Low** (`1280×720`, `release-1797687810-40500`) | `71,273` *(tổng 93,156)* | **`0.78 ms`** *(tổng 0.79 ms)* | **`1277.1 FPS`** *(tổng 1261.0)* | `4.80 / 6.13 ms` *(tổng 4.90 / 6.66)* | `406` *(tổng 415)* | `278.0 MiB` | `0` | `0` |
+
+
+---
+
+## Bước 12 — Wave 10: ECLIPSE CINEMA, RUPTURE & CAMPAIGN (10A → 10F) · *tự kiểm bởi Gemini*
+
+- **Ảnh kiểm chứng Pha 10A + 10B + 10E (`1920×1080`, Ô 1 Trận thường HUD sạch ẩn Live DPS kể cả khi bật F5 + phụ đề 1 dòng gọn, Ô 2 Hố đá vỡ obsidian 3D nhô cao + khe dung nham/tử khí 3D gộp ArrayMesh, Ô 3 Vũng phản xạ mặt đá ẩm + sương tầng + cột đổ thị sai hậu cảnh trên sân Nữ Hoàng Băng, Ô 4 Thẻ Nhập Môn Nhanh 3 nguyên tắc + nút `[?]` & Mảnh Nhật Thực):** ![Pha 10A+10B+10E: HUD sạch, đá vỡ 3D obsidian, chiều sâu sân đấu & Nhập Môn Nhanh](report_shots/step_18_10ab_clean_hud_3d_crater_depth.png)
+- **Ảnh kiểm chứng Pha 10C + 10D (`1920×1080`, Ô 1 Cụm 22 tinh thể băng lục giác 3D bung xòe hướng tâm từ sàn, Ô 2 Xoáy lửa xoắn ốc 3D + Hồ quang sét bám đất, Ô 3 Camera cận cảnh *Hút → Cắt → Ngân* khi `LIÊN PHẢN ×3 · PHÁ THẾ!`, Ô 4 `Viêm Vương` VRM đồng bộ tay áo hắc obsidian sạch & giữ da mặt/tay đào ấm):** ![Pha 10C+10D: VFX nguyên tố tách khối 3D, camera Liên Phản ×3 & tay áo VRM Dark-Fantasy](report_shots/step_19_10cde_elem_vfx_cam_sleeves.png)
+
+### Các hạng mục chính đã triển khai
+
+1. **Bước 0 — Vá `e.label` & Chốt mốc Wave 9:**
+   - Vá `game/arena.gd:1550` (`e.label` → `e.get("text","")`) ngăn lỗi runtime khi parry ở chế độ rộng; commit & push Wave 9 (`7d30476` lên `origin/main`).
+2. **Pha 10A — Dọn HUD Trận Thường & Nhạc Nền Động 3 Tầng (`game/ui/hud.gd`, `game/sound/chime.gd`, `game/arena.gd`):**
+   - Bảng `PHÒNG TẬP COMBO · LIVE DPS` chỉ hiển thị khi `d.training == true` (không che trận thường kể cả khi bật `F5`); thu gọn phụ đề chiến đấu thành dải 1 dòng bán trong suốt `Rect2(370,582,540,26)` và thu gọn thẻ tổ đội lề phải (`p_w=140`), tiết chế thoại skill thường (`dialogue_cd=5.0s`).
+   - Nâng `score.stream_count = 3` với `synth_phase2_pulse()` (taiko + bass tuyến tính 4 ô nhịp 90 BPM 100% offline), hàm `trigger_bgm_intensity()` và nâng nhẹ `music.pitch_scale` (`1.0 → 1.038`) khi chuyển Pha II (reset sạch về `1.0` trong `silence()`).
+3. **Pha 10B — Đá Vỡ Obsidian 3D, Khe Sáng 3D & Chiều Sâu Đấu Trường (`game/art/arena_destruction.gd`, `game/art/dial.gdshader`, `game/art/sanctum.gd`, `game/art/perimeter_world.gd`, `game/arena.gd`):**
+   - Gộp mỗi hố phá hủy thành đúng **3 `MeshInstance3D`** (decal đáy + `build_crater_ring_mesh()` đá obsidian đen bóng góc cạnh nhô khối + `build_crater_veins_mesh()` 8 khe dung nham/tử khí 3D nổi), giảm draw calls mà vẫn nổi khối rõ rệt như DMC5. Bổ sung kích hoạt hố chấn địa cho đòn đập nặng của Boss (`fall`/`ring`/`landing`/`snow`/`cataclysm`/`sky_dive`/`thunder_chain`).
+   - **Chỉ bật khi `floor_radius > 13.5` (giữ nguyên sân Kỵ Sĩ cổ điển 12m):** vũng nước mỏng phản xạ ngoài `r > 4.6m` (`dial.gdshader`), sương tầng khí quyển `mist_layer_root` (`sanctum.gd`), và 22 trụ đổ thị sai hậu cảnh `outer_ruins_mm` (`MultiMesh`, +1 draw call, `perimeter_world.gd`).
+4. **Pha 10C — 3 Rig VFX Nguyên Tố Tách Khối 3D (`game/art/skill_spectacle.gd`):**
+   - `w10_ice_cluster_rig` (`spawn_ice_cluster`): 22 tinh thể băng lục giác 3 vòng mọc nối tiếp & bung xòe hướng tâm (`Basis(tilt_ax, tilt_b)`).
+   - `w10_fire_vortex_rig` (`spawn_fire_vortex`): 4 dải xoắn ốc lửa 3D (`_build_helix_ribbon_mesh`) + 12 tro than bay xoay.
+   - `w10_ground_arcs_rig` (`spawn_ground_arcs`): 10 tia sét bò sát sàn + 4 nhánh phóng chéo lên không (`_build_ground_arc_mesh`), giật góc rời rạc mỗi `0.055s`.
+5. **Pha 10D — Camera *Hút → Cắt → Ngân* & Sửa Tay Áo VRM (`game/art/orbit.gd`, `game/arena.gd`, `game/art/anime_avatar.gd`, `game/art/anime_cel.gdshader`):**
+   - Thêm `follow_parry_chain_break(d, dt, u)` (3 nhịp *Hút → Cắt → Ngân*, kích khi `Liên Phản ×3`) và guard `calm`/`reduced` (`F1`/`F2`) cho cả `follow_parry_chain_break` và `follow_finisher`; tinh chỉnh nhịp cắt `follow_ult_cutin`.
+   - Đổi `_classify_surface(mat_name, mesh_name)` kiểm tra token vật liệu vải trên `mat_name` **trước** `mesh_name` (không để mesh `Body` đè vải thành `Skin`), kèm lớp lọc dự phòng trong `anime_cel.gdshader` cho vải trắng/xám lạnh dính trên atlas skin dưới `y < 1.38`.
+6. **Pha 10E — Chiêu Chuyển Pha 5 Boss Lớn, Mảnh Nhật Thực & Nhập Môn Nhanh (`game/core/*.gd`, `game/art/tower_meta.gd`, `game/ui/hud.gd`, `game/arena.gd`):**
+   - Thêm 5 chiêu mở màn Pha II có `follow_up` (không chạm `knight.gd`, `dragon.gd`, `empress.gd`): `sky_wyvern` (`sky_dive → landing`), `storm` (`thunder_chain → landing`, thêm tham số `fup` cho `make_move`), `titan` (`cataclysm → ring`), `arachnid` (`venom_lunge → twin`), `eldritch` (`void_converge → prism`).
+   - Mở rộng `tower_meta.cfg` lưu bền vững `eclipse_shards`, `onboarding_seen`, `last_reward_note` (KHÔNG đụng `profile.gd`); hiển thị tiến độ `Boss X/15` + `✦ Mảnh Nhật Thực` trên Sảnh/Kết Quả, phím `[ENTER]` nhảy sang Boss kế, nút `[?]` góc phải Sảnh và thẻ **Nhập Môn Nhanh 3 nguyên tắc** (tự hiện 1 lần đầu ở chế độ live).
+7. **Pha 10F — Rà Thị Giác, Nhóm Test `#20` & Đóng Gói (`tests/anime_pipeline.gd`, `art_source/wave10_capture.gd`):**
+   - Bổ sung nhóm test `#20` xác nhận đủ 10A–10E (`ANIME_PIPELINE checks=378 failures=0`).
+   - Sau lượt soi ảnh đầu tiên, đã chỉnh lại 4 điểm thị giác: đá hố vỡ obsidian đen sẫm (bỏ phát sáng đỏ bết), tinh thể băng xòe hướng tâm chuẩn vector `Basis`, camera Liên Phản ×3 thoáng hơn và phụ đề 1 dòng nền đậm rõ nét hơn; chụp lại & xác nhận sạch cả 8 ô.
+
+### Kết quả tự kiểm 8/8 cổng trên mã nguồn Wave 10 (*tự kiểm bởi Gemini*)
+
+| Cổng | Bài kiểm thử | Kết quả thực đo |
+| :--- | :--- | :--- |
+| **Cổng 1** | `python tools/check.py` | **PASS** (`RESULT 846/846 failed=0`, `KNIGHT_SKIN 67/67 faults=0`, `HERO_MOTION 26/26 faults=0`, `WEAPON_ARTS 24/24 faults=0`, `IMPACT 45/45 faults=0`, exit `0`; lượt chạy đầu ngay sau export gặp `0xC0000005` thoáng qua, chạy lại PASS sạch) |
+| **Cổng 2** | `tests/anime_pipeline.gd` | **PASS** (`ANIME_PIPELINE checks=378 failures=0` — gồm nhóm Wave 10 `#20`) |
+| **Cổng 3** | `tests/techniques.gd` | **PASS** (`TECHNIQUES cases=16 faults=0`) |
+| **Cổng 4** | `tests/expansion.gd` | **PASS** (`EXPANSION cases=94 faults=0`) |
+| **Cổng 5** | `tests/skill_matrix.gd` | **PASS** (`M03 pairs=24 fights=12 failures=0`) |
+| **Cổng 6** | `python tools/playtest.py --smoke` | **PASS** (`P01-smoke-20261219-225342-700135`, `Tự kiểm P01 hoàn tất.`) |
+| **Cổng 7** | `art_source/outline_review.gd` (Vulkan RTX 4050) | **PASS** (`OUTLINE faults=0 rejected=0`, exit `0`) |
+| **Cổng 8** | Xuất Win64 cục bộ + Benchmark `.exe` + ZIP + SHA-256 | **PASS** (`BENCH_1080_EXIT=0`, `BENCH_720_EXIT=0`, `ZIP_VERIFY matched=105/105 bad=0`, `_temp/` đã xóa sạch) |
+
+### Bản phát hành cục bộ Wave 10 & Benchmark thực tế trên `.exe` (RTX 4050 Laptop GPU)
+
+- **File chạy cục bộ:** `build/windows/EclipseAscension.exe` (`109,268,480 B` / `104.2 MiB`, SHA-256: `d34d36f3be1a6c49c56525ae86469b92e4f417ddf0b43cf00dd80c385c4b0562`) + `build/windows/EclipseAscension.pck` (`42,564,684 B` / `40.6 MiB`, SHA-256: `738c4f1a8f7a3102fe8ce416a90d28d9d05deef7884f3ec6f97a9c98daddf1fd`) + `build/windows/custom_assets/` (`99` tệp).
+- **Gói ZIP cục bộ (chưa commit/push/publish):** `build/EclipseAscension-win64-wave10.zip` (`213,547,259 B` / `203.7 MiB`, SHA-256: `a28270b26974721e0f610ca5545f71cd5eb2d58671acaaf8e7eed0c3dab3ecda`, `ZIP_VERIFY matched=105/105 bad=0`).
+
+| Cấu hình (`--release-bench match`, `pass 1–3`) | Mẫu (`n`) | Median (ms) | FPS trung vị | P95 / P99 (ms) | Max Draws | Peak VRAM | Orphans | Exit |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **1080p Normal** (`1920×1055`, `release-1797695758-9032`) | `13,537` *(tổng 18,314)* | **`3.99 ms`** *(tổng 3.99 ms)* | **`250.9 FPS`** *(tổng 250.7)* | `11.35 / 12.94 ms` | `648` *(giảm từ 658)* | `571.6 MiB` | `0` | `0` |
+| **720p Low** (`1280×720`, `release-1797695882-38636`) | `31,877` *(tổng 44,314)* | **`1.51 ms`** *(tổng 1.50 ms)* | **`660.1 FPS`** *(tổng 668.9)* | `9.37 / 11.39 ms` | `404` *(tổng 427)* | `278.9 MiB` | `0` | `0` |
+
+### Gói Tối Ưu Hiệu Năng Sau Wave 10 (*tự kiểm bởi Gemini*)
+
+- **Thay đổi chính:**
+  - `game/sound/chime.gd`: bỏ qua tổng hợp procedural khi đã có tệp WAV thực trong `custom_assets/audio/` (giữ nguyên fallback `44100 Hz`), thu gọn `synth_phase2_pulse()` xuống 2 ô nhịp `16 kHz`.
+  - `game/art/anime_avatar.gd`: thêm bộ nhớ đệm thuần kiểu giá trị `_anim_file_cache` (tránh nạp/phân tích lại GLB hoạt ảnh), đổi `_sample_clip()` sang tìm kiếm nhị phân `O(log n)`, thêm dirty-check `sync_render_settings()`, cache node cánh/vòng cổ/rune và chỉ áp `_apply_sword_grip_fingers()` 1 lần khi đổi vũ khí.
+  - `game/art/sanctum.gd`: chuyển bóng đổ hướng sang **2-split PSSM** (`SHADOW_PARALLEL_2_SPLITS`), tắt `ssil_enabled`, bật `volumetric_fog_temporal_reprojection_enabled`, tắt GI & shadow trên props xa/lá/emissive của map GLB và thêm dirty-check trong `animate()`.
+  - `game/art/skill_spectacle.gd` & `game/art/star_pose.gd`: tắt `cast_shadow` cho tinh thể băng bán trong suốt (`ice_glacier_rig`, `w10_ice_cluster_rig`) và thêm đường nhanh trong `sync_custom_avatar()`.
+- **Kiểm chứng 8/8 cổng trên bản tối ưu:** `tools/check.py` (`846/846`, `67/67`, `26/26`, `24/24`, `45/45`), `ANIME_PIPELINE checks=381 failures=0`, `TECHNIQUES 16/16`, `EXPANSION 94/94`, `M03 12/12`, `playtest --smoke` (`P01-smoke-20261219-232315-720104`), `OUTLINE faults=0 rejected=0`, `ZIP_VERIFY matched=105/105 bad=0`.
+- **Gói ZIP & Hash mới nhất:** `build/EclipseAscension-win64-wave10.zip` (`213,551,417 B` / `203.7 MiB`, SHA-256: `3294c40c5b5099f1728e9fe365f8ecd540ab0ac0b3bcba508440b52c4553d3ee`), `EclipseAscension.pck` (`42,569,196 B`, SHA-256: `aee67cec1e5780673df7e12b2242ce6e0702322c90de5686de0d8a73661a162a`).
+
+| Chỉ số (RTX 4050 Laptop GPU) | Trước tối ưu | **Sau tối ưu** | Cải thiện |
+| :--- | :---: | :---: | :---: |
+| **Khởi động `TITLE_US` (1080p / 720p)** | `10.03 s` / `8.26 s` | **`7.41 s`** / **`6.28 s`** | **`-26.1%` / `-24.0%`** |
+| **1080p Normal** (`release-1797697505-7612`, `n=17,612/22,891`) | `3.99 ms` (`250.9 FPS`) · P95/P99 `11.35/12.94 ms` · `>8ms: 36.5%` | **`3.98 ms` (`251.2 FPS`)** · P95/P99 **`8.19/10.61 ms`** · `>8ms: 5.6%` | **P95 `-27.8%`, `>8ms` giảm 6.5×** |
+| **1080p Normal — Draws / Primitives** | `648` / `702,792` | **`612` / `485,119`** | **`-36 draws`, `-31.0%` tris** |
+| **720p Low** (`release-1797697625-18404`, `n=62,841/85,519`, `resumes=2`) | `1.51 ms` (`660.1 FPS`) · P95/P99 `9.37/11.39 ms` · `>8ms: 11.0%` | **`0.85 ms` (`1180.6 FPS`)** · P95/P99 **`5.32/7.54 ms`** · `>8ms: 0.7%` | **FPS `+78.9%`, P95 `-43.2%`** |
+| **Sân rộng thực tế (`step_18` Shogun)** | `1,032 draws` | **`933 draws`** | **`-99 draws` (`-9.6%`)** |
+| **Peak VRAM / Orphans** | `571.6 / 278.9 MiB` · `0` | **`571.4 / 281.0 MiB` · `0`** | 0 rò rỉ |

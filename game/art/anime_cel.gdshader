@@ -56,6 +56,14 @@ void fragment() {
 	// Reserve specular/bloom headroom on pale anime skin & silver hair so they NEVER blow out neon-white!
 	if (surface_kind == 1) {
 		col *= 0.64;
+		// Wave-10D: Catch white/cool-grey sleeves baked onto VRM skin atlas below the neck while preserving warm peach skin!
+		if (dark_fantasy_cloth > 0.01 && v_local_pos.y < 1.38) {
+			float sat_c = max(col.r, max(col.g, col.b)) - min(col.r, min(col.g, col.b));
+			float lum_c = dot(col, vec3(0.299, 0.587, 0.114));
+			if (sat_c < 0.075 && (col.r - col.b) < 0.035 && lum_c > 0.44) {
+				col = mix(col, vec3(0.036, 0.040, 0.072), dark_fantasy_cloth * smoothstep(0.44, 0.62, lum_c));
+			}
+		}
 	} else if (surface_kind == 2) {
 		col *= 0.76;
 	} else if (surface_kind == 0) {

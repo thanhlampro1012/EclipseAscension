@@ -133,6 +133,9 @@ var hero_mantle_panels:Array[Node3D] = []
 var hero_mantle_cloth_mat:StandardMaterial3D
 var hero_mantle_trim_mat:StandardMaterial3D
 
+# Pure-value animation file cache (no Node/Object/Resource references -> zero ObjectDB leaks!)
+static var _anim_file_cache:Dictionary = {}
+
 # External Skeletal Animation Library (Retargeted Mixamo / Quaternius CC0 / Blender .glb clips)
 var anim_clips := {}     # state_name -> Dictionary {length, loop, priority, tracks: {canon_bone -> {times, rots}}}
 var active_state := "idle"
@@ -173,6 +176,14 @@ var blink_clock := 0.0
 var last_style_preset := -1
 var last_outline_w := -1.0
 var last_outline_on := true
+var last_aura_val := -1.0
+var last_aura_col := Color(-1.0,-1.0,-1.0)
+var last_flash_val := -1.0
+var fingers_posed := false
+var wing_l_node:Node3D
+var wing_r_node:Node3D
+var aura_rune_r:Node3D
+var aura_rune_l:Node3D
 var has_custom_mesh := false
 var dst_faces_neg_z := true
 
@@ -332,8 +343,16 @@ func clear_avatar():
 	blade_tip_r = null
 	weapon_aura_r = null
 	weapon_aura_l = null
+	aura_rune_r = null
+	aura_rune_l = null
+	wing_l_node = null
+	wing_r_node = null
 	weapon_aura_mat = null
 	weapon_aura_id = 0
+	last_aura_val = -1.0
+	last_aura_col = Color(-1.0,-1.0,-1.0)
+	last_flash_val = -1.0
+	fingers_posed = false
 	source_path = ""
 	has_custom_mesh = false
 	loaded_anim_count = 0
@@ -391,14 +410,28 @@ func _normalize_transform(loaded:Node3D,meshes:Array,target_height:float,is_vrm0
 		model_root.rotation.y = 0.0
 
 func _classify_surface(mat_name:String,mesh_name:String) -> int:
-	var s := (mat_name + " " + mesh_name).to_lower()
-	if ("eye" in s or "iris" in s or "cornea" in s or "eyeball" in s) and not ("brow" in s or "lash" in s or "lid" in s):
+	# Wave-10D: Check material name FIRST so cloth tokens on Body mesh are NEVER misclassified as Skin!
+	var m_low := mat_name.to_lower()
+	var n_low := mesh_name.to_lower()
+	if m_low != "":
+		for tok in ["cloth","tops","bottoms","shirt","jacket","coat","dress","skirt","pants","shoe","boot","sleeve","glove","cape","ribbon","tie","belt","scarf","hood","uniform","suit","vest","socks","hat","acc","onepiece","outfit"]:
+			if tok in m_low:
+				return 0
+		if "metal" in m_low or "steel" in m_low or "blade" in m_low or "armor" in m_low or "gold" in m_low or "silver" in m_low or "sword" in m_low or "buckle" in m_low:
+			return 4
+		if ("eye" in m_low or "iris" in m_low or "cornea" in m_low or "eyeball" in m_low) and not ("brow" in m_low or "lash" in m_low or "lid" in m_low):
+			return 3
+		if "hair" in m_low or "bang" in m_low or "pony" in m_low or "braid" in m_low or "ahoge" in m_low:
+			return 2
+		if "face" in m_low or "skin" in m_low or "mouth" in m_low or "brow" in m_low or "lash" in m_low or "cheek" in m_low:
+			return 1
+	if ("eye" in n_low or "iris" in n_low or "cornea" in n_low or "eyeball" in n_low) and not ("brow" in n_low or "lash" in n_low or "lid" in n_low):
 		return 3
-	if "hair" in s or "bang" in s or "pony" in s or "braid" in s or "ahoge" in s:
+	if "hair" in n_low or "bang" in n_low or "pony" in n_low or "braid" in n_low or "ahoge" in n_low:
 		return 2
-	if "face" in s or "skin" in s or "body" in s or "mouth" in s or "brow" in s or "lash" in s or "cheek" in s:
+	if "face" in n_low or "skin" in n_low or "mouth" in n_low or "brow" in n_low or "lash" in n_low or "cheek" in n_low:
 		return 1
-	if "metal" in s or "steel" in s or "blade" in s or "armor" in s or "gold" in s or "silver" in s or "sword" in s:
+	if "metal" in n_low or "steel" in n_low or "blade" in n_low or "armor" in n_low or "gold" in n_low or "silver" in n_low or "sword" in n_low:
 		return 4
 	return 0
 
@@ -677,6 +710,7 @@ func _setup_weapon_attachments():
 		weapon_root_r.add_child(blade_tip_r)
 		if not is_enemy:
 			weapon_aura_r = _build_weapon_ribbon(weapon_root_r)
+			aura_rune_r = weapon_aura_r.get_node_or_null("RuneRing") as Node3D
 			weapon_aura_r.visible = true
 	var hl:int = bones.get("hand_l",-1)
 	if hl >= 0:
@@ -703,6 +737,7 @@ func _setup_weapon_attachments():
 		twin_blade_l.visible = false
 		if not is_enemy:
 			weapon_aura_l = _build_weapon_ribbon(weapon_root_l)
+			aura_rune_l = weapon_aura_l.get_node_or_null("RuneRing") as Node3D
 			weapon_aura_l.visible = false
 	# Attach 3D Anime Flight Wings & Hero Back-Crest Halos (8/8 distinct Hero silhouettes!)
 	var ch_i:int = bones.get("upper_chest",bones.get("chest",bones.get("spine",-1)))
@@ -716,6 +751,8 @@ func _setup_weapon_attachments():
 		back_attach.add_child(back_piv)
 		if not is_enemy:
 			flight_wings = arsenal.build_flight_wings(back_piv)
+			wing_l_node = flight_wings.get_node_or_null("WingL") as Node3D
+			wing_r_node = flight_wings.get_node_or_null("WingR") as Node3D
 			flight_wings.visible = false
 			hero_crest_rig = _build_sovereign_halo_rig(back_piv,false)
 			hero_crest_rig.visible = false
@@ -1127,80 +1164,99 @@ func _classify_anim_state(anim_name:String,file_stem:String) -> Array:
 	return ["",0]
 
 func _ingest_animation_file(path:String):
-	var scene := AnimeAssets.load_gltf_scene(path)
-	if not scene: return
-	var src_skels := scene.find_children("*","Skeleton3D",true,false)
-	var src_skel:Skeleton3D = src_skels[0] as Skeleton3D if not src_skels.is_empty() else null
-	var src_map := {}
-	if src_skel:
-		for si in src_skel.get_bone_count():
-			var c := _match_canonical_bone(String(src_skel.get_bone_name(si)))
-			if c != "" and not src_map.has(c): src_map[c] = si
-	var src_faces_neg_z := _detect_faces_neg_z(src_skel,src_map) if src_skel else dst_faces_neg_z
-	var need_y_flip := (src_faces_neg_z != dst_faces_neg_z)
+	var cache_key := path + "|" + str(FileAccess.get_modified_time(path))
+	if not _anim_file_cache.has(cache_key):
+		var scene := AnimeAssets.load_gltf_scene(path)
+		if not scene: return
+		var src_skels := scene.find_children("*","Skeleton3D",true,false)
+		var src_skel:Skeleton3D = src_skels[0] as Skeleton3D if not src_skels.is_empty() else null
+		var src_map := {}
+		if src_skel:
+			for si in src_skel.get_bone_count():
+				var c := _match_canonical_bone(String(src_skel.get_bone_name(si)))
+				if c != "" and not src_map.has(c): src_map[c] = si
+		var src_faces_neg_z := _detect_faces_neg_z(src_skel,src_map) if src_skel else true
+		var parsed_clips:Array = []
+		var players := scene.find_children("*","AnimationPlayer",true,false)
+		for p_node in players:
+			var ap := p_node as AnimationPlayer
+			if not ap: continue
+			for aname in ap.get_animation_list():
+				var anim := ap.get_animation(aname)
+				if not anim or anim.length <= 0.01: continue
+				var raw_tracks := {}
+				for ti in anim.get_track_count():
+					if anim.track_get_type(ti) != Animation.TYPE_ROTATION_3D:
+						continue
+					var tpath := anim.track_get_path(ti)
+					var bname := String(tpath.get_subname(0)) if tpath.get_subname_count() > 0 else ""
+					if bname == "": continue
+					var canon := _match_canonical_bone(bname)
+					if canon == "": continue
+					var src_g_rest := Quaternion.IDENTITY
+					var src_p_rest := Quaternion.IDENTITY
+					if src_skel:
+						var sidx := src_skel.find_bone(bname)
+						if sidx >= 0:
+							src_g_rest = src_skel.get_bone_global_rest(sidx).basis.get_rotation_quaternion().normalized()
+							var sp_idx := src_skel.get_bone_parent(sidx)
+							if sp_idx >= 0:
+								src_p_rest = src_skel.get_bone_global_rest(sp_idx).basis.get_rotation_quaternion().normalized()
+					var times:PackedFloat32Array = PackedFloat32Array()
+					var deltas:Array[Quaternion] = []
+					var kc := anim.track_get_key_count(ti)
+					for ki in kc:
+						var kt := anim.track_get_key_time(ti,ki)
+						var q_raw:Quaternion = anim.rotation_track_interpolate(ti,kt).normalized()
+						var global_delta := (src_p_rest * q_raw * src_g_rest.inverse()).normalized()
+						times.append(kt)
+						deltas.append(global_delta)
+					if not times.is_empty():
+						raw_tracks[canon] = {"times":times,"deltas":deltas}
+				if not raw_tracks.is_empty():
+					parsed_clips.append({"aname":String(aname),"length":anim.length,"tracks":raw_tracks})
+		scene.free()
+		_anim_file_cache[cache_key] = {"faces_neg_z":src_faces_neg_z,"clips":parsed_clips}
+	var cached:Dictionary = _anim_file_cache[cache_key]
+	var need_y_flip := (bool(cached.faces_neg_z) != dst_faces_neg_z)
 	var q_flip_y := Quaternion(Vector3.UP,PI)
-	var players := scene.find_children("*","AnimationPlayer",true,false)
 	var fstem := path.get_file().get_basename()
 	var is_combo_pack := ("combo" in fstem.to_lower() or "eclipse_sword" in fstem.to_lower())
-	for p_node in players:
-		var ap := p_node as AnimationPlayer
-		if not ap: continue
-		for aname in ap.get_animation_list():
-			var anim := ap.get_animation(aname)
-			if not anim or anim.length <= 0.01: continue
-			var cls := _classify_anim_state(String(aname),fstem)
-			var state_key := String(cls[0])
-			var prio := int(cls[1]) + (30 if is_combo_pack else 0)
-			if state_key == "": continue
-			if anim_clips.has(state_key) and int(anim_clips[state_key].get("priority",0)) > prio:
-				continue
-			var tracks := {}
-			for ti in anim.get_track_count():
-				if anim.track_get_type(ti) != Animation.TYPE_ROTATION_3D:
-					continue
-				var tpath := anim.track_get_path(ti)
-				var bname := String(tpath.get_subname(0)) if tpath.get_subname_count() > 0 else ""
-				if bname == "": continue
-				var canon := _match_canonical_bone(bname)
-				if canon == "" or not bones.has(canon): continue
-				var src_g_rest := Quaternion.IDENTITY
-				var src_p_rest := Quaternion.IDENTITY
-				if src_skel:
-					var sidx := src_skel.find_bone(bname)
-					if sidx >= 0:
-						src_g_rest = src_skel.get_bone_global_rest(sidx).basis.get_rotation_quaternion().normalized()
-						var sp_idx := src_skel.get_bone_parent(sidx)
-						if sp_idx >= 0:
-							src_p_rest = src_skel.get_bone_global_rest(sp_idx).basis.get_rotation_quaternion().normalized()
-				var dst_idx:int = bones[canon]
-				var dst_rest:Quaternion = rest_rot[dst_idx]
-				var dst_p_rest:Quaternion = rest_parent_gq.get(dst_idx,Quaternion.IDENTITY)
-				var times:PackedFloat32Array = PackedFloat32Array()
-				var rots:Array[Quaternion] = []
-				var kc := anim.track_get_key_count(ti)
-				for ki in kc:
-					var kt := anim.track_get_key_time(ti,ki)
-					var q_raw:Quaternion = anim.rotation_track_interpolate(ti,kt).normalized()
-					# Universal Global-Space Delta Retargeting (axis-roll AND forward-facing invariant across Quaternius <-> Mixamo <-> VRoid!)
-					var global_delta := (src_p_rest * q_raw * src_g_rest.inverse()).normalized()
-					if need_y_flip:
-						global_delta = (q_flip_y * global_delta * q_flip_y.inverse()).normalized()
-					var q_dst := (dst_p_rest.inverse() * global_delta * dst_p_rest * dst_rest).normalized()
-					times.append(kt)
-					rots.append(q_dst)
-				if not times.is_empty():
-					tracks[canon] = {"times":times,"rots":rots}
-			if not tracks.is_empty():
-				var was_new := not anim_clips.has(state_key)
-				anim_clips[state_key] = {
-					"length":anim.length,
-					"loop":state_key in ["idle","run","run_fwd","run_back","strafe_l","strafe_r","jog_combat","w2_run_fwd","guard","clash","jump"] or state_key.ends_with("_idle") or state_key.ends_with("_run_fwd"),
-					"priority":prio,
-					"tracks":tracks
-				}
-				if was_new:
-					loaded_anim_count += 1
-	scene.free()
+	for c_item in cached.clips:
+		var cls := _classify_anim_state(String(c_item.aname),fstem)
+		var state_key := String(cls[0])
+		var prio := int(cls[1]) + (30 if is_combo_pack else 0)
+		if state_key == "": continue
+		if anim_clips.has(state_key) and int(anim_clips[state_key].get("priority",0)) > prio:
+			continue
+		var tracks := {}
+		var raw_tracks:Dictionary = c_item.tracks
+		for canon in raw_tracks:
+			if not bones.has(canon): continue
+			var dst_idx:int = bones[canon]
+			var dst_rest:Quaternion = rest_rot[dst_idx]
+			var dst_p_rest:Quaternion = rest_parent_gq.get(dst_idx,Quaternion.IDENTITY)
+			var dst_p_inv := dst_p_rest.inverse()
+			var r_tr:Dictionary = raw_tracks[canon]
+			var src_deltas:Array = r_tr.deltas
+			var rots:Array[Quaternion] = []
+			rots.resize(src_deltas.size())
+			for ki in src_deltas.size():
+				var gd:Quaternion = src_deltas[ki]
+				if need_y_flip:
+					gd = (q_flip_y * gd * q_flip_y.inverse()).normalized()
+				rots[ki] = (dst_p_inv * gd * dst_p_rest * dst_rest).normalized()
+			tracks[canon] = {"times":r_tr.times,"rots":rots}
+		if not tracks.is_empty():
+			var was_new := not anim_clips.has(state_key)
+			anim_clips[state_key] = {
+				"length":float(c_item.length),
+				"loop":state_key in ["idle","run","run_fwd","run_back","strafe_l","strafe_r","jog_combat","w2_run_fwd","guard","clash","jump"] or state_key.ends_with("_idle") or state_key.ends_with("_run_fwd"),
+				"priority":prio,
+				"tracks":tracks
+			}
+			if was_new:
+				loaded_anim_count += 1
 
 func _sample_clip(clip:Dictionary,t:float) -> Dictionary:
 	var out := {}
@@ -1215,12 +1271,20 @@ func _sample_clip(clip:Dictionary,t:float) -> Dictionary:
 		if n == 1:
 			out[canon] = rots[0]
 			continue
+		if ct <= times[0]:
+			out[canon] = rots[0]
+			continue
+		if ct >= times[n - 1]:
+			out[canon] = rots[n - 1]
+			continue
+		var lo := 0
 		var hi := n - 1
-		for i in range(1,n):
-			if times[i] >= ct:
-				hi = i
-				break
-		var lo := maxi(0,hi - 1)
+		while hi - lo > 1:
+			var mid := (lo + hi) >> 1
+			if times[mid] <= ct:
+				lo = mid
+			else:
+				hi = mid
 		var span_t := maxf(0.0001,times[hi] - times[lo])
 		var w := clampf((ct - times[lo]) / span_t,0.0,1.0)
 		out[canon] = (rots[lo] as Quaternion).slerp(rots[hi] as Quaternion,w).normalized()
@@ -1319,6 +1383,7 @@ func set_weapon(weapon_id:int,dual:bool):
 	if current_weapon == weapon_id and weapon_dual == dual: return
 	current_weapon = weapon_id
 	weapon_dual = dual
+	fingers_posed = false
 	if single_blade: single_blade.visible = (not dual and weapon_id == 0)
 	if twin_blade_r: twin_blade_r.visible = dual
 	if twin_blade_l: twin_blade_l.visible = dual
@@ -1335,14 +1400,21 @@ func sync_render_settings(outline_enabled:bool,aura_val:float,aura_col:Color,fla
 	if assets == null: return
 	var preset_changed:bool = (last_style_preset != assets.shader_preset)
 	var out_changed:bool = (not is_equal_approx(last_outline_w,assets.outline_width)) or (last_outline_on != outline_enabled)
+	var aura_changed:bool = absf(last_aura_val - aura_val) > 0.004 or last_aura_col != aura_col
+	var flash_changed:bool = absf(last_flash_val - flash_val) > 0.004
+	if not preset_changed and not out_changed and not aura_changed and not flash_changed:
+		return
 	for cm in cel_mats:
 		if preset_changed:
 			cm.set_shader_parameter("style_preset",assets.shader_preset)
-		cm.set_shader_parameter("aura_glow",aura_val)
-		cm.set_shader_parameter("aura_color",Vector3(aura_col.r,aura_col.g,aura_col.b))
-		cm.set_shader_parameter("flash_amount",flash_val)
-	for om_v in overlay_mats:
-		om_v.set_shader_parameter("flash_amount",flash_val)
+		if aura_changed:
+			cm.set_shader_parameter("aura_glow",aura_val)
+			cm.set_shader_parameter("aura_color",Vector3(aura_col.r,aura_col.g,aura_col.b))
+		if flash_changed:
+			cm.set_shader_parameter("flash_amount",flash_val)
+	if flash_changed:
+		for om_v in overlay_mats:
+			om_v.set_shader_parameter("flash_amount",flash_val)
 	if out_changed:
 		var w:float = assets.outline_width if outline_enabled else 0.0
 		for om in outline_mats:
@@ -1350,6 +1422,9 @@ func sync_render_settings(outline_enabled:bool,aura_val:float,aura_col:Color,fla
 		last_outline_w = assets.outline_width
 		last_outline_on = outline_enabled
 	last_style_preset = assets.shader_preset
+	last_aura_val = aura_val
+	last_aura_col = aura_col
+	last_flash_val = flash_val
 
 func apply_hit_recoil(impulse_local:Vector3,strength:float):
 	hit_recoil_vec = impulse_local.normalized() if impulse_local.length_squared() > 0.001 else Vector3.BACK
@@ -1599,8 +1674,10 @@ func update_avatar(actor,d,live_time:float,outline_enabled:bool):
 				var loc_lq := (p_gq.inverse() * lq * p_gq).normalized()
 				skeleton.set_bone_pose_rotation(bi,(loc_lq * (cur_rot[bi] as Quaternion)).normalized())
 
-	# Natural curl on all 15 weapon-hand finger bones so VRoid hands truly GRIP the sword hilt!
-	_apply_sword_grip_fingers()
+	# Natural curl on all 15 weapon-hand finger bones (applied once per weapon change)
+	if not fingers_posed:
+		_apply_sword_grip_fingers()
+		fingers_posed = true
 
 	# Wave-7A: Phase-Locked Stride Hip Weight Shift (100% synced to clip stride cycle — ZERO out-of-phase bobbing or 1-frame foot jitter!)
 	if bones.has("hips"):
@@ -1671,10 +1748,8 @@ func update_avatar(actor,d,live_time:float,outline_enabled:bool):
 			flight_wings.visible = show_fw
 			if show_fw:
 				var flap := 0.36 * sin(anim_t * 13.0)
-				var wl := flight_wings.get_node_or_null("WingL")
-				var wr := flight_wings.get_node_or_null("WingR")
-				if wl: wl.rotation.y = -0.25 - flap
-				if wr: wr.rotation.y = 0.25 + flap
+				if wing_l_node: wing_l_node.rotation.y = -0.25 - flap
+				if wing_r_node: wing_r_node.rotation.y = 0.25 + flap
 		if hero_crest_rig:
 			# Distinct elemental halo silhouette for heroes 4 (Băng Nguyệt), 6 (Thiên Dực), 7 (Ma Hoàng)!
 			var show_crest:bool = d.hero_id in [4,6,7]
@@ -1719,12 +1794,10 @@ func update_avatar(actor,d,live_time:float,outline_enabled:bool):
 			skeleton.set_bone_pose_rotation(h_bi,(look_q * h_cur).normalized())
 	if not is_enemy and weapon_aura_r and weapon_aura_r.visible:
 		weapon_aura_r.rotation.y = 0.0
-		var rr := weapon_aura_r.get_node_or_null("RuneRing") as Node3D
-		if rr: rr.rotation.y = anim_t * (3.6 if weapon_aura_id > 0 else 2.0)
+		if aura_rune_r: aura_rune_r.rotation.y = anim_t * (3.6 if weapon_aura_id > 0 else 2.0)
 		if weapon_aura_l and weapon_aura_l.visible:
 			weapon_aura_l.rotation.y = 0.0
-			var rl := weapon_aura_l.get_node_or_null("RuneRing") as Node3D
-			if rl: rl.rotation.y = -anim_t * (3.6 if weapon_aura_id > 0 else 2.0)
+			if aura_rune_l: aura_rune_l.rotation.y = -anim_t * (3.6 if weapon_aura_id > 0 else 2.0)
 		if weapon_aura_id == 4 and weapon_aura_mat:
 			var pr := 0.48 + 0.48 * sin(anim_t * 3.4)
 			var pg := 0.56 + 0.42 * sin(anim_t * 3.4 + 2.09)

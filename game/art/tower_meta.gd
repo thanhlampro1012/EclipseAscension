@@ -82,6 +82,10 @@ var equipped_relics:Array[int] = [1,4,7]
 var mod_hyper := false
 var mod_phase2 := false
 var mod_no_heal := false
+# Wave-10E: Campaign shards & 1-time quick onboarding persistence
+var onboarding_seen := false
+var eclipse_shards := 0
+var last_reward_note := ""
 # Phase 6D-1: Persistent Per-Boss Trophy Records & Medals (Best Time, Peak Style Rank, No-Hit, Parry Master)
 var boss_records := {} # boss_id -> {clears, best_ticks, best_rank, no_hit, parry_master}
 
@@ -117,6 +121,9 @@ func load_meta(custom_path:="") -> bool:
 		mod_hyper = false
 		mod_phase2 = false
 		mod_no_heal = false
+		onboarding_seen = false
+		eclipse_shards = 0
+		last_reward_note = ""
 		boss_records.clear()
 		return false
 	var s0 := int(cfg.get_value("squad","slot0",0))
@@ -138,6 +145,9 @@ func load_meta(custom_path:="") -> bool:
 	mod_hyper = bool(cfg.get_value("modifiers","hyper",false))
 	mod_phase2 = bool(cfg.get_value("modifiers","phase2",false))
 	mod_no_heal = bool(cfg.get_value("modifiers","no_heal",false))
+	onboarding_seen = bool(cfg.get_value("campaign","onboarding_seen",false))
+	eclipse_shards = maxi(0,int(cfg.get_value("campaign","eclipse_shards",0)))
+	last_reward_note = String(cfg.get_value("campaign","last_reward_note",""))
 	boss_records.clear()
 	for sec in cfg.get_sections():
 		if sec.begins_with("boss_"):
@@ -169,6 +179,9 @@ func save_meta() -> bool:
 	cfg.set_value("modifiers","hyper",mod_hyper)
 	cfg.set_value("modifiers","phase2",mod_phase2)
 	cfg.set_value("modifiers","no_heal",mod_no_heal)
+	cfg.set_value("campaign","onboarding_seen",onboarding_seen)
+	cfg.set_value("campaign","eclipse_shards",eclipse_shards)
+	cfg.set_value("campaign","last_reward_note",last_reward_note)
 	for bid in boss_records:
 		var rec:Dictionary = boss_records[bid]
 		var sec := "boss_" + String(bid)
@@ -301,10 +314,17 @@ func set_squad_slots(ids:Array):
 	custom_squad = sanitize_squad(ids)
 	save_meta()
 
+func mark_onboarding_seen():
+	onboarding_seen = true
+	save_meta()
+
 func record_floor(cleared_floor:int,run_ticks:int,peak_style_idx:int,conquered_5f:bool) -> Array[String]:
 	var prev_unlocked:Array[int] = unlocked_aura_ids()
 	best_floor = maxi(best_floor,cleared_floor)
 	best_style_idx = maxi(best_style_idx,clampi(peak_style_idx,0,6))
+	var shards_add := maxi(1,cleared_floor) * 80 + (200 if conquered_5f else 0)
+	eclipse_shards += shards_add
+	last_reward_note = "+%d ✦ Mảnh Nhật Thực (Tầng %d%s)" % [shards_add,cleared_floor," · Chinh phục 5T!" if conquered_5f else ""]
 	if conquered_5f:
 		total_clears += 1
 		if run_ticks > 0 and (best_5f_ticks == 0 or run_ticks < best_5f_ticks):
@@ -338,9 +358,13 @@ func record_boss_victory(boss_id:String,ticks:int,rank_idx:int,hits_taken:int,pa
 	var new_parry := got_parry and not bool(prev.get("parry_master",false))
 	if got_no_hit: cur["no_hit"] = true
 	if got_parry: cur["parry_master"] = true
+	var prev_clears := int(prev.get("clears",0))
+	var shards_earned := 120 + (150 if prev_clears == 0 else 0) + (100 if new_no_hit else 0) + (100 if new_parry else 0)
+	eclipse_shards += shards_earned
+	last_reward_note = "+%d ✦ Mảnh Nhật Thực%s" % [shards_earned," · Lần đầu hạ Boss!" if prev_clears == 0 else ""]
 	boss_records[boss_id] = cur
 	save_meta()
-	return {"new_best":new_best,"new_no_hit":new_no_hit,"new_parry":new_parry,"no_hit":got_no_hit,"parry_master":got_parry}
+	return {"new_best":new_best,"new_no_hit":new_no_hit,"new_parry":new_parry,"no_hit":got_no_hit,"parry_master":got_parry,"shards_earned":shards_earned}
 
 func total_boss_medals() -> Dictionary:
 	var cleared_b := 0
