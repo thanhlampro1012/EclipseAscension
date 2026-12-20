@@ -535,7 +535,7 @@ func build_distinct_vfx_pools():
 		var mi := MeshInstance3D.new()
 		mi.mesh = bolt_3d_m
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		var mat := _make_anime_vfx_mat(2,TEX_W12_LIGHTNING,Color("f4fbff") * 1.72,Color("48a4ff") * 1.35,Color("050a20"),Vector2(1.4,-3.2),Vector2(1.0,1.0),0.10,0.72,1.2,0.55,0.42,0.94)
+		var mat := _make_anime_vfx_mat(2,TEX_W12_LIGHTNING,Color("eef8ff") * 1.38,Color("429cff") * 1.18,Color("050a20"),Vector2(1.4,-3.2),Vector2(1.0,1.0),0.10,0.72,1.2,0.55,0.42,0.92)
 		mi.material_override = mat
 		add_child(mi)
 		mi.hide()
@@ -586,7 +586,7 @@ func build_distinct_vfx_pools():
 	ice_mat.shader = ICE_CRYSTAL_SHADER
 	var ice_blade_m := _build_faceted_crystal_blade(0.46,0.34,1.0)
 	var ice_ground_m := PlaneMesh.new(); ice_ground_m.size = Vector2(9.2,9.2)
-	w12_ice_ground_mat = _make_anime_vfx_mat(1,TEX_W12_WATER,Color("d8f8ff") * 1.12,Color("1b8ce8") * 0.96,Color("04142b"),Vector2(0.08,0.06),Vector2(1.4,1.4),0.08,0.75,1.4,0.42,0.22,0.56)
+	w12_ice_ground_mat = _make_anime_vfx_mat(1,TEX_W12_WATER,Color("8ae6ff") * 0.86,Color("167cd4") * 0.86,Color("04142b"),Vector2(0.08,0.06),Vector2(1.4,1.4),0.08,0.75,1.4,0.42,0.22,0.54)
 	w12_ice_ground_mat.set_shader_parameter("radial_fade",1.0)
 	var ig_disc := MeshInstance3D.new()
 	ig_disc.mesh = ice_ground_m; ig_disc.position.y = 0.06; ig_disc.material_override = w12_ice_ground_mat
@@ -613,8 +613,9 @@ func build_distinct_vfx_pools():
 	var p_flare := _build_open_shell_cone(3.1,1.15,1.6,24,4,0.35)
 	for i in 3:
 		var proot := Node3D.new()
-		var outer_m := _make_anime_vfx_mat(0,TEX_W12_FLAME,Color("fff8dc") * 1.55,Color("ffd25a") * 1.28,Color("1c0e06"),Vector2(0.45,-2.4),Vector2(2.0,2.2),0.14,0.82,1.5,0.75,0.45,0.88)
-		var core_m := _make_anime_vfx_mat(0,TEX_W12_FLAME,Color("ffffff") * 1.75,Color("ffe690") * 1.45,Color("281808"),Vector2(-0.3,-3.1),Vector2(1.5,2.4),0.10,0.72,1.2,0.65,0.35,0.92)
+		# Wave-14 QA fix: translucent layered sky pillar so Boss & Hero stay crisp inside (zero cream-white blowout!)
+		var outer_m := _make_anime_vfx_mat(0,TEX_W12_FLAME,Color("ffe6a8") * 1.02,Color("e88424") * 0.88,Color("1c0e06"),Vector2(0.45,-2.4),Vector2(2.0,2.2),0.18,0.84,1.6,0.75,0.52,0.48)
+		var core_m := _make_anime_vfx_mat(0,TEX_W12_FLAME,Color("fff0c8") * 1.08,Color("ffb848") * 0.94,Color("281808"),Vector2(-0.3,-3.1),Vector2(1.5,2.4),0.14,0.76,1.3,0.65,0.44,0.58)
 		var om := MeshInstance3D.new()
 		om.mesh = p_cyl; om.material_override = outer_m
 		om.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -654,23 +655,35 @@ func build_distinct_vfx_pools():
 	hydro_dome_rig.add_child(skirt_b)
 	hydro_dome_rig.hide()
 
-	# 9. Ref #3 Tile 8 — 3D Cosmic Nebula & Geometric Star-Constellation Web!
+	# 9. Wave-14 QA fix: Sleek Astral Star-Gem Constellation + Swirling Cosmic Energy Ring (zero placeholder cones!)
 	add_child(nebula_web_rig)
 	nebula_star_mat = StandardMaterial3D.new()
 	nebula_star_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	nebula_star_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	nebula_star_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	nebula_star_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	nebula_star_mat.albedo_color = Color(0.85,0.98,1.0,0.95)
+	nebula_star_mat.albedo_color = Color(0.82,0.64,1.0,0.90)
 	nebula_line_mat = nebula_star_mat.duplicate() as StandardMaterial3D
-	nebula_line_mat.albedo_color = Color(0.42,0.82,1.0,0.68)
+	nebula_line_mat.albedo_color = Color(0.62,0.38,1.0,0.48)
+	var neb_ring_m := _make_anime_vfx_mat(4,TEX_W12_WATER,Color("d8a8ff") * 0.96,Color("6e28e8") * 0.88,Color("090218"),Vector2(0.32,-0.18),Vector2(2.6,1.2),0.12,0.78,1.5,0.62,0.36,0.52)
+	neb_ring_m.set_shader_parameter("radial_fade",1.0)
+	var neb_disc := MeshInstance3D.new()
+	var nd_pm := PlaneMesh.new(); nd_pm.size = Vector2(7.6,7.6)
+	neb_disc.mesh = nd_pm; neb_disc.position.y = 0.08; neb_disc.material_override = neb_ring_m
+	neb_disc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	nebula_web_rig.add_child(neb_disc)
+	var neb_shell := MeshInstance3D.new()
+	neb_shell.mesh = _build_open_shell_cone(3.6,2.1,2.6,28,4,0.32)
+	neb_shell.position.y = 0.12; neb_shell.material_override = neb_ring_m
+	neb_shell.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	nebula_web_rig.add_child(neb_shell)
 	var star_pts:Array[Vector3] = [
 		Vector3(-2.6,1.4,-1.2),Vector3(-1.4,2.8,-0.6),Vector3(0.0,3.4,0.2),Vector3(1.5,2.7,-0.5),Vector3(2.8,1.5,-1.0),
 		Vector3(-2.1,0.9,1.4),Vector3(-0.7,1.9,1.6),Vector3(0.8,2.1,1.5),Vector3(2.2,1.1,1.3),
 		Vector3(-1.2,3.9,-1.8),Vector3(1.1,4.1,-1.6),Vector3(0.0,1.2,-2.2)
 	]
-	var s_m := PrismMesh.new()
-	s_m.size = Vector3(0.28,0.44,0.28)
+	var s_m := SphereMesh.new()
+	s_m.radius = 0.12; s_m.height = 0.24; s_m.radial_segments = 6; s_m.rings = 3
 	for pt in star_pts:
 		var sm := MeshInstance3D.new()
 		sm.mesh = s_m; sm.position = pt; sm.material_override = nebula_star_mat
@@ -678,7 +691,7 @@ func build_distinct_vfx_pools():
 		nebula_web_rig.add_child(sm)
 	var pairs := [[0,1],[1,2],[2,3],[3,4],[5,6],[6,7],[7,8],[1,6],[2,7],[3,8],[1,9],[9,2],[2,10],[10,3],[0,11],[11,4]]
 	var ray_m := BoxMesh.new()
-	ray_m.size = Vector3(0.045,0.045,1.0)
+	ray_m.size = Vector3(0.020,0.020,1.0)
 	for pr in pairs:
 		var a:Vector3 = star_pts[int(pr[0])]
 		var b:Vector3 = star_pts[int(pr[1])]
@@ -926,9 +939,10 @@ func spawn_dust_ring(pos:Vector3,core:Color,mid:Color,smoke:Color,to_s:=9.2,dur:
 	n.position = Vector3(pos.x,0.09,pos.z)
 	n.rotation.y = randf()*TAU
 	n.scale = Vector3.ONE*float(s.from)
-	s.mat.set_shader_parameter("core_col",Vector3(core.r,core.g,core.b)*1.12)
-	s.mat.set_shader_parameter("mid_col",Vector3(mid.r,mid.g,mid.b))
-	s.mat.set_shader_parameter("smoke_col",Vector3(smoke.r,smoke.g,smoke.b))
+	s.mat.set_shader_parameter("core_col",Vector3(core.r,core.g,core.b)*0.90)
+	s.mat.set_shader_parameter("mid_col",Vector3(mid.r,mid.g,mid.b)*0.94)
+	var sm_d := smoke.darkened(0.22)
+	s.mat.set_shader_parameter("smoke_col",Vector3(sm_d.r,sm_d.g,sm_d.b))
 	s.mat.set_shader_parameter("opacity",0.82)
 	s.mat.set_shader_parameter("progress",0.0)
 	n.show()
@@ -955,11 +969,11 @@ func spawn_sky_pillar(pos:Vector3,col:Color,rad:=1.2,dur:=0.72):
 	n.scale = Vector3(rad * 0.35,1.0,rad * 0.35)
 	var om:ShaderMaterial = s.outer
 	var cm:ShaderMaterial = s.core
-	om.set_shader_parameter("mid_col",Vector3(col.r,col.g,col.b) * 1.32)
-	om.set_shader_parameter("core_col",Vector3(minf(1.8,col.r + 0.45),minf(1.8,col.g + 0.45),minf(1.8,col.b + 0.45)))
+	om.set_shader_parameter("mid_col",Vector3(col.r,col.g,col.b) * 0.90)
+	om.set_shader_parameter("core_col",Vector3(minf(1.08,col.r + 0.24),minf(1.08,col.g + 0.24),minf(1.08,col.b + 0.24)))
 	om.set_shader_parameter("progress",0.04)
-	cm.set_shader_parameter("mid_col",Vector3(col.r,col.g,col.b) * 1.45)
-	cm.set_shader_parameter("core_col",Vector3(1.85,1.80,1.65))
+	cm.set_shader_parameter("mid_col",Vector3(col.r,col.g,col.b) * 0.98)
+	cm.set_shader_parameter("core_col",Vector3(1.12,1.06,0.92))
 	cm.set_shader_parameter("progress",0.04)
 	n.show()
 
@@ -1902,7 +1916,7 @@ func build_wave7_archetypes():
 		an.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		w10_ground_arcs_rig.add_child(an)
 		w10_ground_arcs.append({"node":an,"base_y":base_y_a,"pitch":0.0,"sky":false})
-	w12_wrap_arcs_mat = _make_anime_vfx_mat(2,TEX_W12_LIGHTNING,Color("f8fdff") * 1.72,Color("54b2ff") * 1.38,Color("060c26"),Vector2(2.1,-1.8),Vector2(1.4,1.0),0.12,0.70,1.2,0.45,0.45,0.95)
+	w12_wrap_arcs_mat = _make_anime_vfx_mat(2,TEX_W12_LIGHTNING,Color("eef8ff") * 1.38,Color("4ca8ff") * 1.18,Color("060c26"),Vector2(2.1,-1.8),Vector2(1.4,1.0),0.12,0.70,1.2,0.45,0.45,0.92)
 	var wrap_m := _build_curved_slash_shell(1.75,0.72,PI * 1.48,20)
 	for wi in 3:
 		var wn := MeshInstance3D.new()
@@ -2115,8 +2129,8 @@ func spawn_ground_arcs(target:Vector3,col_edge:Color,col_core:Color,dur:=0.62):
 	w10_ground_arcs_rig.position = Vector3(target.x,0.0,target.z)
 	_set_ink_mat(w10_arcs_mat,col_edge,col_core,1.0,col_edge.darkened(0.84))
 	if w12_wrap_arcs_mat:
-		w12_wrap_arcs_mat.set_shader_parameter("core_col",Vector3(col_core.r,col_core.g,col_core.b) * 1.72)
-		w12_wrap_arcs_mat.set_shader_parameter("mid_col",Vector3(col_edge.r,col_edge.g,col_edge.b) * 1.36)
+		w12_wrap_arcs_mat.set_shader_parameter("core_col",Vector3(col_core.r,col_core.g,col_core.b) * 1.38)
+		w12_wrap_arcs_mat.set_shader_parameter("mid_col",Vector3(col_edge.r,col_edge.g,col_edge.b) * 1.18)
 		w12_wrap_arcs_mat.set_shader_parameter("progress",0.02)
 	w10_arcs_age = 0.0; w10_arcs_max = dur; w10_arcs_step_acc = 0.0
 	w10_ground_arcs_rig.show()

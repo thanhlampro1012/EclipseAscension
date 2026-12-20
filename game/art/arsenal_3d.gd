@@ -180,17 +180,75 @@ func build_back_crests(crown_joint:Node3D) -> Array[Node3D]:
 	out.append(monarch)
 	return out
 
+func _build_curved_feather_mesh(width:float,length:float,sweep_x:float,arch_z:float) -> ArrayMesh:
+	# Wave-14 Polish: Curved organic anime pinion feather with central quill ridge (zero stiff triangle needles!)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var segs := 5
+	var rows:Array = []
+	for i in range(segs + 1):
+		var u := float(i) / float(segs)
+		var profile := maxf(0.06,sin(pow(u,0.72) * PI))
+		var hw := width * 0.5 * profile
+		var cx := sweep_x * u * u
+		var cy := length * u
+		var cz := arch_z * sin(u * PI * 0.85)
+		var ridge := 0.014 * profile
+		rows.append([
+			Vector3(cx - hw,cy,cz),
+			Vector3(cx,cy,cz + ridge),
+			Vector3(cx + hw,cy,cz)
+		])
+	for i in segs:
+		var r0:Array = rows[i]
+		var r1:Array = rows[i + 1]
+		for k in 2:
+			st.add_vertex(r0[k]); st.add_vertex(r0[k + 1]); st.add_vertex(r1[k + 1])
+			st.add_vertex(r0[k]); st.add_vertex(r1[k + 1]); st.add_vertex(r1[k])
+			# Double-sided back faces for clean alpha/outline-free wing silhouette from both front & rear
+			st.add_vertex(r0[k]); st.add_vertex(r1[k + 1]); st.add_vertex(r0[k + 1])
+			st.add_vertex(r0[k]); st.add_vertex(r1[k]); st.add_vertex(r1[k + 1])
+	st.generate_normals()
+	return st.commit()
+
 func build_flight_wings(spine_joint:Node3D) -> Node3D:
-	# Dynamic 3D Unfurling Astral Flight Wings (beats rhythmically whenever any Hero enters True 3D Flight!)
-	var root := joint(spine_joint,Vector3(0,0.38,0.16))
+	# Wave-14 Polish: 7 layered arched organic anime pinion feathers per side (4 sweeping primaries + 3 secondary coverts!)
+	var root := joint(spine_joint,Vector3(0,0.20,0.16))
 	for s in [-1.0,1.0]:
 		var s_gn:float = float(s)
-		var side_wing := joint(root,Vector3(s_gn*0.14,0,0))
+		var side_wing := joint(root,Vector3(s_gn*0.11,0,0))
 		side_wing.name = "WingR" if s_gn>0 else "WingL"
-		for f_i in 4:
-			var feather := joint(side_wing,Vector3(s_gn*f_i*0.12,0.08-f_i*0.07,0.03*f_i))
-			feather.rotation.z = -s_gn*(0.46+f_i*0.24)
-			shard(feather,Vector3(0,0.54,0),0.068-f_i*0.008,1.15-f_i*0.14,"+74f7ff" if f_i%2==0 else "+ffd87a")
+		# Slender curved metallic wing-arch bar
+		var q_bar := column(side_wing,Vector3(s_gn*0.26,0.08,0.02),0.016,0.008,0.56,"d4c298",6)
+		q_bar.rotation = Vector3(0.10,-s_gn*0.18,-s_gn*1.16)
+		# 4 sweeping primary pinion feathers + 3 shorter layered covert feathers below
+		for f_i in 7:
+			var is_prim:bool = f_i < 4
+			var k_i:int = f_i if is_prim else (f_i - 4)
+			var off_x := s_gn * ((0.12 + float(k_i) * 0.115) if is_prim else (0.11 + float(k_i) * 0.105))
+			var off_y := (0.12 - float(k_i) * 0.042) if is_prim else (-0.02 - float(k_i) * 0.055)
+			var off_z := (0.012 * float(k_i)) if is_prim else (0.036 + 0.010 * float(k_i))
+			var fw := (0.135 - float(k_i) * 0.010) if is_prim else (0.120 - float(k_i) * 0.008)
+			var fl := (1.02 - float(k_i) * 0.10) if is_prim else (0.64 - float(k_i) * 0.09)
+			var sweep := s_gn * ((0.18 + float(k_i) * 0.05) if is_prim else (0.11 + float(k_i) * 0.03))
+			var arch := 0.14 if is_prim else 0.09
+			var feather := joint(side_wing,Vector3(off_x,off_y,off_z))
+			feather.rotation = Vector3(0.10 if is_prim else 0.16,-s_gn*(0.12+0.04*float(k_i)),-s_gn*((0.44+float(k_i)*0.22) if is_prim else (0.72+float(k_i)*0.24)))
+			var f_mi := MeshInstance3D.new()
+			f_mi.mesh = _build_curved_feather_mesh(fw,fl,sweep,arch)
+			var f_mat := StandardMaterial3D.new()
+			var hex_c := "+7ceeff" if f_i%2==0 else "+ffe08a"
+			var col_f := Color(hex_c.substr(1))
+			f_mat.albedo_color = col_f
+			f_mat.emission_enabled = true
+			f_mat.emission = col_f
+			f_mat.emission_energy_multiplier = 1.05
+			f_mat.roughness = 0.28
+			f_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+			f_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			f_mi.material_override = f_mat
+			f_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			feather.add_child(f_mi)
 	root.hide()
 	return root
 

@@ -122,6 +122,7 @@ var finger_bones_l:Array[Dictionary] = []
 var back_attach:BoneAttachment3D
 var hip_attach:BoneAttachment3D
 var flight_wings:Node3D
+var flight_wing_mats:Array[StandardMaterial3D] = []
 var fox_tails:Node3D
 var boss_p2_crown:Node3D
 var boss_p2_mat:StandardMaterial3D
@@ -326,6 +327,7 @@ func clear_avatar():
 	back_attach = null
 	hip_attach = null
 	flight_wings = null
+	flight_wing_mats.clear()
 	fox_tails = null
 	boss_p2_crown = null
 	boss_p2_mat = null
@@ -766,6 +768,15 @@ func _setup_weapon_attachments():
 			flight_wings = arsenal.build_flight_wings(back_piv)
 			wing_l_node = flight_wings.get_node_or_null("WingL") as Node3D
 			wing_r_node = flight_wings.get_node_or_null("WingR") as Node3D
+			flight_wing_mats.clear()
+			for wn in flight_wings.find_children("*","MeshInstance3D",true,false):
+				var wmi := wn as MeshInstance3D
+				if wmi and wmi.material_override is StandardMaterial3D:
+					var wdup := (wmi.material_override as StandardMaterial3D).duplicate() as StandardMaterial3D
+					if wdup.emission_enabled:
+						wdup.emission_energy_multiplier = minf(wdup.emission_energy_multiplier,1.15)
+					wmi.material_override = wdup
+					flight_wing_mats.append(wdup)
 			flight_wings.visible = false
 			hero_crest_rig = _build_sovereign_halo_rig(back_piv,false)
 			hero_crest_rig.visible = false
@@ -802,7 +813,7 @@ func _build_sovereign_halo_rig(parent:Node3D,enemy_flag:bool) -> Node3D:
 	mat.albedo_color = Color("ff4460") if enemy_flag else Color("66e8ff")
 	mat.emission_enabled = true
 	mat.emission = mat.albedo_color
-	mat.emission_energy_multiplier = 2.8 if enemy_flag else 2.2
+	mat.emission_energy_multiplier = 2.8 if enemy_flag else 1.35
 	mat.metallic = 0.45
 	mat.roughness = 0.18
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -835,54 +846,103 @@ func _build_sovereign_halo_rig(parent:Node3D,enemy_flag:bool) -> Node3D:
 		rig.add_child(smi)
 	return rig
 
+func _build_draped_cape_panel(top_w:float,bot_w:float,length:float,curve_z:float) -> ArrayMesh:
+	# Wave-14 Polish: Sculpted 3D S-curved swallowtail cloak panel with concave center pleat (replaces flat BoxMesh!)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var segs := 5
+	var rows:Array = []
+	for i in range(segs + 1):
+		var u := float(i) / float(segs)
+		var hw := lerpf(top_w,bot_w,pow(u,0.85)) * 0.5
+		var y_e := -length * u
+		var y_c := y_e - (0.060 if i == segs else 0.018 * sin(u * PI))
+		var z_base := 0.024 + curve_z * (0.35 * sin(u * PI) + 0.65 * u * u)
+		var z_mid := z_base + 0.016 * sin(u * PI) + 0.008 * u
+		rows.append([
+			Vector3(-hw,y_e,z_base),
+			Vector3(0.0,y_c,z_mid),
+			Vector3(hw,y_e,z_base)
+		])
+	for i in segs:
+		var r0:Array = rows[i]
+		var r1:Array = rows[i + 1]
+		for k in 2:
+			st.add_vertex(r0[k]); st.add_vertex(r1[k]); st.add_vertex(r1[k + 1])
+			st.add_vertex(r0[k]); st.add_vertex(r1[k + 1]); st.add_vertex(r0[k + 1])
+	st.generate_normals()
+	return st.commit()
+
+func _build_draped_hem_trim(top_w:float,bot_w:float,length:float,curve_z:float) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var u0 := 0.90
+	var u1 := 1.00
+	var pts:Array = []
+	for u_raw in [u0,u1]:
+		var u:float = float(u_raw)
+		var hw:float = lerpf(top_w,bot_w,pow(u,0.85)) * 0.505
+		var y_e:float = -length * u
+		var y_c:float = y_e - (0.062 if u >= 0.99 else 0.024)
+		var z_b:float = 0.027 + curve_z * (0.35 * sin(u * PI) + 0.65 * u * u)
+		var z_m:float = z_b + 0.018 * sin(u * PI) + 0.009 * u
+		pts.append([Vector3(-hw,y_e,z_b),Vector3(0.0,y_c,z_m),Vector3(hw,y_e,z_b)])
+	for k in 2:
+		st.add_vertex(pts[0][k]); st.add_vertex(pts[1][k]); st.add_vertex(pts[1][k + 1])
+		st.add_vertex(pts[0][k]); st.add_vertex(pts[1][k + 1]); st.add_vertex(pts[0][k + 1])
+	st.generate_normals()
+	return st.commit()
+
 func _build_hero_dark_mantle(parent:Node3D) -> Node3D:
-	# Wave-9A: Sculpted Dark-Fantasy Swordsman Mantle (forged pauldrons, high collar & 3-panel flowing split cape!)
+	# Wave-14A: Rear-draped dark-fantasy mantle yoke + tucked pauldrons + thin split cape (zero throat clipping!)
 	var rig := Node3D.new()
 	rig.name = "HeroDarkMantle"
 	rig.position = Vector3(0.0,0.02,-0.02)
 	parent.add_child(rig)
 	hero_mantle_cloth_mat = StandardMaterial3D.new()
 	hero_mantle_cloth_mat.albedo_color = Color("111422")
-	hero_mantle_cloth_mat.roughness = 0.72
-	hero_mantle_cloth_mat.metallic = 0.08
+	hero_mantle_cloth_mat.roughness = 0.78
+	hero_mantle_cloth_mat.metallic = 0.05
 	hero_mantle_cloth_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	hero_mantle_trim_mat = StandardMaterial3D.new()
 	hero_mantle_trim_mat.albedo_color = Color("c8a052")
-	hero_mantle_trim_mat.roughness = 0.28
-	hero_mantle_trim_mat.metallic = 0.86
+	hero_mantle_trim_mat.roughness = 0.30
+	hero_mantle_trim_mat.metallic = 0.82
 	hero_mantle_trim_mat.emission_enabled = true
 	hero_mantle_trim_mat.emission = Color("3ad8ff")
-	hero_mantle_trim_mat.emission_energy_multiplier = 0.32
+	hero_mantle_trim_mat.emission_energy_multiplier = 0.28
 
-	# High sculpted eclipse collar wrapping neck (compact, sits cleanly under jaw/head!)
+	# Rear-draped open mantle yoke sitting cleanly behind the upper back/shoulders
 	var col_m := CylinderMesh.new()
-	col_m.top_radius = 0.082; col_m.bottom_radius = 0.115; col_m.height = 0.068; col_m.radial_segments = 14
+	col_m.top_radius = 0.102; col_m.bottom_radius = 0.130; col_m.height = 0.046; col_m.radial_segments = 14
 	var collar := MeshInstance3D.new()
+	collar.name = "MantleYoke"
 	collar.mesh = col_m
-	collar.position = Vector3(0.0,0.068,-0.095)
-	collar.rotation_degrees.x = -8.0
+	collar.position = Vector3(0.0,0.034,-0.012)
+	collar.scale = Vector3(1.18,0.56,0.42)
+	collar.rotation_degrees.x = 14.0
 	collar.material_override = hero_mantle_cloth_mat
 	collar.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	rig.add_child(collar)
 
 	var clasp_m := PrismMesh.new()
-	clasp_m.size = Vector3(0.062,0.048,0.022)
+	clasp_m.size = Vector3(0.056,0.042,0.018)
 	var clasp := MeshInstance3D.new()
 	clasp.mesh = clasp_m
-	clasp.position = Vector3(0.0,0.048,0.025)
+	clasp.position = Vector3(0.0,0.026,0.020)
 	clasp.material_override = hero_mantle_trim_mat
 	clasp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	rig.add_child(clasp)
 
-	# Sleek fitted dark-fantasy armored shoulder guards (hugging real shoulders, zero chunky pads!)
+	# Sleek tucked dark-fantasy armored shoulder guards (hugging real shoulders, zero collarbone clipping)
 	var p_mesh := SphereMesh.new()
-	p_mesh.radius = 0.072; p_mesh.height = 0.062; p_mesh.radial_segments = 12; p_mesh.rings = 6
+	p_mesh.radius = 0.062; p_mesh.height = 0.048; p_mesh.radial_segments = 12; p_mesh.rings = 6
 	var p_rim := TorusMesh.new()
-	p_rim.inner_radius = 0.060; p_rim.outer_radius = 0.074; p_rim.rings = 14; p_rim.ring_segments = 5
+	p_rim.inner_radius = 0.050; p_rim.outer_radius = 0.062; p_rim.rings = 14; p_rim.ring_segments = 5
 	for side_i in 2:
 		var sx := -1.0 if side_i == 0 else 1.0
 		var piv_p := Node3D.new()
-		piv_p.position = Vector3(sx * 0.155,0.032,-0.095)
+		piv_p.position = Vector3(sx * 0.164,0.018,-0.042)
 		piv_p.rotation_degrees = Vector3(6.0,0.0,-sx * 32.0)
 		var pm := MeshInstance3D.new()
 		pm.mesh = p_mesh
@@ -892,38 +952,32 @@ func _build_hero_dark_mantle(parent:Node3D) -> Node3D:
 		piv_p.add_child(pm)
 		var rm := MeshInstance3D.new()
 		rm.mesh = p_rim
-		rm.position.y = -0.016
+		rm.position.y = -0.014
 		rm.material_override = hero_mantle_trim_mat
 		rm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		piv_p.add_child(rm)
 		rig.add_child(piv_p)
 
-	# 3-panel split-hem flowing swordsman cloak (sits cleanly behind shoulder blades)
+	# 3-panel sculpted curved split-hem flowing swordsman cloak (zero flat plank look!)
 	hero_mantle_panels.clear()
 	var specs := [
-		[-0.105, 0.15, 0.78, -0.20],
-		[0.0,    0.20, 0.94,  0.0],
-		[0.105,  0.15, 0.78,  0.20]
+		[-0.105, 0.145, 0.225, 0.78, -0.20, 0.075],
+		[0.0,    0.190, 0.305, 0.94,  0.0,  0.095],
+		[0.105,  0.145, 0.225, 0.78,  0.20, 0.075]
 	]
 	for sp in specs:
 		var p_node := Node3D.new()
-		p_node.position = Vector3(float(sp[0]),0.045,0.012)
-		p_node.rotation.y = float(sp[3]) * 0.45
-		p_node.rotation.z = float(sp[3]) * 0.35
-		var cm := BoxMesh.new()
-		cm.size = Vector3(float(sp[1]),float(sp[2]),0.014)
+		p_node.position = Vector3(float(sp[0]),0.036,0.016)
+		p_node.rotation.y = float(sp[4]) * 0.45
+		p_node.rotation.z = float(sp[4]) * 0.35
 		var cmi := MeshInstance3D.new()
-		cmi.mesh = cm
-		cmi.position = Vector3(0.0,-float(sp[2]) * 0.5,0.028)
+		cmi.mesh = _build_draped_cape_panel(float(sp[1]),float(sp[2]),float(sp[3]),float(sp[5]))
 		cmi.material_override = hero_mantle_cloth_mat
 		cmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		p_node.add_child(cmi)
-		# Crisp metallic bottom hem trim
-		var tm := BoxMesh.new()
-		tm.size = Vector3(float(sp[1]) * 0.92,0.026,0.018)
+		# Crisp metallic swallowtail bottom hem trim matching curved drape
 		var tmi := MeshInstance3D.new()
-		tmi.mesh = tm
-		tmi.position = Vector3(0.0,-float(sp[2]) + 0.015,0.030)
+		tmi.mesh = _build_draped_hem_trim(float(sp[1]),float(sp[2]),float(sp[3]),float(sp[5]))
 		tmi.material_override = hero_mantle_trim_mat
 		tmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		p_node.add_child(tmi)
@@ -1735,6 +1789,22 @@ func update_avatar(actor,d,live_time:float,outline_enabled:bool):
 				if hero_mantle_trim_mat:
 					hero_mantle_trim_mat.emission = glow_c
 					hero_mantle_trim_mat.albedo_color = Color("d8b060").lerp(glow_c,0.28)
+				if not flight_wing_mats.is_empty():
+					var wp_a := Color("ffd86a")
+					var wp_b := Color("fff0b8")
+					match d.hero_id:
+						2: wp_a = Color("ffd86a"); wp_b = Color("ffeeb0")
+						3: wp_a = Color("b86cff"); wp_b = Color("5a2e98")
+						4: wp_a = Color("6ce8ff"); wp_b = Color("b8f6ff")
+						6: wp_a = Color("fff0a6"); wp_b = Color("7ceeff")
+						7: wp_a = Color("ff2e55"); wp_b = Color("2a0e18")
+					for w_i in flight_wing_mats.size():
+						var wm := flight_wing_mats[w_i]
+						if wm.emission_enabled:
+							var wc := wp_a if w_i % 2 == 0 else wp_b
+							wm.albedo_color = wc
+							wm.emission = wc
+							wm.emission_energy_multiplier = 1.05 if d.hero_id == 7 else 1.22
 				for ci in cel_mats.size():
 					var k_s:int = cel_kinds[ci] if ci < cel_kinds.size() else 0
 					if k_s == 0:
@@ -1757,12 +1827,20 @@ func update_avatar(actor,d,live_time:float,outline_enabled:bool):
 				var sway := sin(anim_t * (3.2 + h_spd_m * 0.55) + float(pi) * 1.15) * (0.06 + 0.04 * minf(h_spd_m,6.0))
 				pn.rotation.x = billow + sway
 		if flight_wings:
-			var show_fw:bool = d.flight_ticks > 0 and d.outcome == ""
+			var is_flying_now:bool = d.flight_ticks > 0 and d.outcome == ""
+			var is_lobby_showcase:bool = d.ticks <= 2 and d.outcome == "" and HeroSpec.can_fly(d.hero_id)
+			var show_fw:bool = is_flying_now or is_lobby_showcase
 			flight_wings.visible = show_fw
-			if show_fw:
+			if is_flying_now:
+				flight_wings.scale = Vector3.ONE
 				var flap := 0.36 * sin(anim_t * 13.0)
 				if wing_l_node: wing_l_node.rotation.y = -0.25 - flap
 				if wing_r_node: wing_r_node.rotation.y = 0.25 + flap
+			elif is_lobby_showcase:
+				flight_wings.scale = Vector3(0.76,0.72,0.76)
+				var flap_l := 0.075 * sin(anim_t * 2.4)
+				if wing_l_node: wing_l_node.rotation.y = -0.34 - flap_l
+				if wing_r_node: wing_r_node.rotation.y = 0.34 + flap_l
 		if hero_crest_rig:
 			# Distinct elemental halo silhouette for heroes 4 (Băng Nguyệt), 6 (Thiên Dực), 7 (Ma Hoàng)!
 			var show_crest:bool = d.hero_id in [4,6,7]

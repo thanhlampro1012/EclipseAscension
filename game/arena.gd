@@ -291,6 +291,9 @@ func select_hero(idx:int):
 	else:
 		squad.setup_for_lead(profile.hero_id)
 	save_error = not profile.store()
+	if mode == "title" and hud != null:
+		var h_st:Array = Duel.HeroSpec.STYLES[next_h]
+		hud.show_lobby_toast("CHIẾN BINH  ·  " + Duel.HeroSpec.NAMES[next_h].to_upper(),Duel.HeroSpec.ULT_TITLES[next_h],Color(String(h_st[4])),1.85)
 	refresh(0,true)
 
 func cycle_squad_slot(slot_idx:int,step:=1):
@@ -354,6 +357,8 @@ func cycle_weapon(step:int):
 	profile.weapon_choice = posmod(cur+step,Duel.WeaponSpec.COUNT)
 	apply_player_loadout()
 	save_error = not profile.store()
+	if mode == "title" and hud != null:
+		hud.show_lobby_toast("VŨ KHÍ  ·  " + Duel.WeaponSpec.NAMES[active_weapon_id()].to_upper(),"Đã trang bị cho " + Duel.HeroSpec.NAMES[profile.hero_id],hud.CYAN,1.65)
 	refresh(0,true)
 
 func reload_custom_assets() -> Dictionary:
@@ -950,6 +955,8 @@ func select_encounter(spec:Duel.EncounterSpec):
 		entrance.trigger(spec.id,duel.boss,1.8,g_pos)
 	else:
 		entrance.clear()
+	if mode == "title" and hud != null:
+		hud.show_lobby_toast(spec.title.to_upper(),spec.arena + "  ·  Ø%dm" % int(round(duel.radius * 2.0)),hud.BOSS_ACCENTS.get(spec.id,hud.GOLD),1.85)
 	refresh(0,true)
 
 func launch(training:bool, pattern_seed:int = randi(),drill:String="",lesson:=false):
@@ -1035,6 +1042,7 @@ func launch(training:bool, pattern_seed:int = randi(),drill:String="",lesson:=fa
 	finisher_stage = 0
 	last_boss_medals = {}
 	hud.lobby_panel = "none"
+	hud.lobby_toast_t = 0.0
 	if hero.star and hero.star.active_avatar:
 		hero.star.active_avatar.override_state = ""
 	finish_delay = 0
@@ -1649,7 +1657,7 @@ func drive():
 				var pc_txt := String(e.get("text",""))
 				if "×3" in pc_txt:
 					parry_chain_cam_t = parry_chain_cam_max
-					hitstop_t = maxf(hitstop_t,0.095)
+					hitstop_t = maxf(hitstop_t,0.098)
 					cam.trigger_parry_snap(p_mid,pc_sign)
 					cam.shake = maxf(cam.shake,0.16)
 					sound.trigger_bgm_intensity(1.6)
@@ -1758,7 +1766,7 @@ func drive():
 				var el_col_hit:Color = squad.element_color(hit_elem)
 				knight.apply_impact_recoil(hit_dir,1.25 if mega_hit else (1.05 if big_hit else 0.50),0.095 if mega_hit else (0.072 if big_hit else 0.04))
 				if not cam.reduced:
-					hitstop_t = maxf(hitstop_t,0.108 if mega_hit else (0.076 if big_hit else 0.036))
+					hitstop_t = maxf(hitstop_t,0.112 if mega_hit else (0.080 if big_hit else 0.036))
 					cam.punch(hit_dir,0.35 if mega_hit else (0.25 if big_hit else 0.12))
 					cam.fov_pulse(7.4 if mega_hit else (4.4 if big_hit else 1.5))
 					if mega_hit:

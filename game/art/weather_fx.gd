@@ -28,6 +28,8 @@ var cur_radius := 24.0
 var last_phase := 1
 var weather_rng := RandomNumberGenerator.new()
 
+var soft_puff_tex:GradientTexture2D
+
 func _ready():
 	weather_rng.seed = 2026
 	_build_precipitation()
@@ -61,15 +63,18 @@ func _build_precipitation():
 	precip_mat.scale_max = 1.35
 	precip.process_material = precip_mat
 
+	soft_puff_tex = _make_soft_puff_tex(64)
 	precip_surf = StandardMaterial3D.new()
 	precip_surf.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	precip_surf.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	precip_surf.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	precip_surf.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	if soft_puff_tex != null:
+		precip_surf.albedo_texture = soft_puff_tex
 	precip_surf.albedo_color = Color("d8f0ff88")
 	precip_surf.emission_enabled = true
 	precip_surf.emission = Color("a8dcff")
-	precip_surf.emission_energy_multiplier = 1.6
+	precip_surf.emission_energy_multiplier = 1.15
 
 	precip_mesh = QuadMesh.new()
 	precip_mesh.size = Vector2(0.055,0.42)
@@ -77,6 +82,21 @@ func _build_precipitation():
 	precip.draw_pass_1 = precip_mesh
 	precip.position = Vector3(0,11.0,0)
 	add_child(precip)
+
+func _make_soft_puff_tex(sz:=64) -> GradientTexture2D:
+	if DisplayServer.get_name() == "headless":
+		return null
+	var grad := Gradient.new()
+	grad.offsets = PackedFloat32Array([0.0,0.45,1.0])
+	grad.colors = PackedColorArray([Color(1.0,1.0,1.0,1.0),Color(1.0,1.0,1.0,0.45),Color(1.0,1.0,1.0,0.0)])
+	var tex := GradientTexture2D.new()
+	tex.gradient = grad
+	tex.fill = GradientTexture2D.FILL_RADIAL
+	tex.fill_from = Vector2(0.5,0.5)
+	tex.fill_to = Vector2(0.5,0.0)
+	tex.width = sz
+	tex.height = sz
+	return tex
 
 func _build_ground_mist():
 	# Ref #6 Black Myth: Wukong low-lying wind-driven snowdrift & ember ground mist!
@@ -105,7 +125,9 @@ func _build_ground_mist():
 	mist_surf.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	mist_surf.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
 	mist_surf.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
-	mist_surf.albedo_color = Color(0.75,0.88,1.0,0.085)
+	if soft_puff_tex != null:
+		mist_surf.albedo_texture = soft_puff_tex
+	mist_surf.albedo_color = Color(0.75,0.88,1.0,0.068)
 
 	var q := QuadMesh.new()
 	q.size = Vector2(3.8,1.35)
@@ -198,7 +220,7 @@ func _apply_weather_style(phase:int):
 		precip_mesh.size = Vector2(0.11,0.11) if not intense else Vector2(0.14,0.14)
 		precip_surf.albedo_color = Color("ebf6ffb8")
 		precip_surf.emission = Color("cde8ff")
-		precip_surf.emission_energy_multiplier = 1.35
+		precip_surf.emission_energy_multiplier = 1.15 if intense else 0.92
 		precip_mat.direction = Vector3(-0.78 if intense else -0.42,-0.85,0.22)
 		precip_mat.initial_velocity_min = 9.5 if intense else 4.2
 		precip_mat.initial_velocity_max = 16.5 if intense else 7.5
@@ -208,7 +230,7 @@ func _apply_weather_style(phase:int):
 		precip_mesh.size = Vector2(0.08,0.14)
 		precip_surf.albedo_color = Color("ff7842cc") if cur_dragon else Color("ff5896cc")
 		precip_surf.emission = Color("ff5822") if cur_dragon else Color("ff3d88")
-		precip_surf.emission_energy_multiplier = 2.6 if intense else 1.8
+		precip_surf.emission_energy_multiplier = 1.45 if intense else 1.10
 		precip_mat.direction = Vector3(-0.45,0.85,0.20)
 		precip_mat.initial_velocity_min = 4.2 if intense else 2.0
 		precip_mat.initial_velocity_max = 9.5 if intense else 4.5

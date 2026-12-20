@@ -147,13 +147,13 @@ func follow_parry_zoom(d, dt:float, u:float):
 	else: fwd = fwd.normalized()
 	var side := Vector3(-fwd.z,0.0,fwd.x)
 	var sweep := lerpf(-0.14,0.18,smoothstep(0.0,1.0,u))
-	var cam_target := mid + (side * 1.88 - fwd * 1.12).rotated(Vector3.UP,sweep) + Vector3.UP * 0.14
+	var cam_target := mid + (side * 1.68 - fwd * 0.98).rotated(Vector3.UP,sweep) + Vector3.UP * 0.14
 	var a := 1.0 - exp(-dt * 18.0) if dt > 0.0 else 1.0
 	position = position.lerp(cam_target,a)
 	if not calm and not reduced and shake > 0.0:
 		position += Vector3(sin(d.ticks * 5.6),cos(d.ticks * 4.2),0.0) * shake * 0.68
 	shake = maxf(0.0,shake - dt * 0.85)
-	fov = lerpf(fov,39.5,a)
+	fov = lerpf(fov,37.5,a)
 	var roll := lerpf(0.16,0.07,u)
 	var up_v := Vector3.UP.rotated((mid - position).normalized(),roll)
 	look_at(mid,up_v)
@@ -336,13 +336,13 @@ func follow_finisher(d, dt:float, mid:Vector3, fwd:Vector3, u:float):
 	if u < 0.34:
 		var t1 := smoothstep(0.0,0.34,u)
 		# Cut 1: Low-angle tight front-3/4 charge before the slash!
-		cam_target = mid - fwd * lerpf(4.1,3.1,t1) + side * lerpf(2.2,1.6,t1) + Vector3.UP * lerpf(1.15,1.32,t1)
-		goal_fov = lerpf(48.0,56.0,t1)
+		cam_target = mid - fwd * lerpf(3.6,2.75,t1) + side * lerpf(1.95,1.42,t1) + Vector3.UP * lerpf(1.12,1.28,t1)
+		goal_fov = lerpf(46.0,54.0,t1)
 		roll = -0.07
 	elif u < 0.68:
 		var t2 := smoothstep(0.34,0.68,u)
 		# Cut 2: Crisp lateral X-slash cross-through framing BOTH Hero & Boss!
-		cam_target = mid + side * lerpf(-4.8,-5.5,t2) + fwd * lerpf(0.4,1.3,t2) + Vector3.UP * lerpf(1.65,1.95,t2)
+		cam_target = mid + side * lerpf(-4.2,-4.9,t2) + fwd * lerpf(0.35,1.2,t2) + Vector3.UP * lerpf(1.58,1.88,t2)
 		look_pt = mid + Vector3.UP * 1.45
 		goal_fov = lerpf(54.0,66.0,t2)
 		roll = lerpf(0.11,-0.03,t2)

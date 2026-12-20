@@ -382,11 +382,104 @@ def gen_map_textures(sz=1024):
     save_pack("map_tree_bark", alb_bk, h_bk, rgh_bk, 5.2)
 
 
+def gen_foliage_cards(sz=512):
+    """Wave-14B: Crisp 512x512 RGBA alpha-cutout foliage cards for anime sakura, maple, and snow-pine crowns."""
+    from PIL import ImageDraw
+    os.makedirs(OUT_DIR, exist_ok=True)
+    rng = np.random.default_rng(1402)
+
+    # 1. Sakura Blossom Cluster Card (~30 overlapping 5-petal cherry blossoms + delicate twigs)
+    sak = Image.new("RGBA", (sz, sz), (0, 0, 0, 0))
+    dr = ImageDraw.Draw(sak)
+    cx, cy = sz * 0.5, sz * 0.5
+    for _ in range(7):
+        ang = rng.uniform(0, math.tau)
+        ln = rng.uniform(sz * 0.18, sz * 0.36)
+        dr.line((cx, cy + sz * 0.08, cx + math.cos(ang) * ln, cy + math.sin(ang) * ln), fill=(68, 42, 44, 255), width=max(2, sz // 96))
+    for i in range(34):
+        rad_d = rng.uniform(0.0, sz * 0.34)
+        a_d = rng.uniform(0, math.tau)
+        bx = cx + math.cos(a_d) * rad_d
+        by = cy + math.sin(a_d) * rad_d * 0.88
+        pr = rng.uniform(sz * 0.055, sz * 0.092)
+        rot0 = rng.uniform(0, math.tau)
+        tone = rng.uniform(0.0, 1.0)
+        p_col = (int(242 + 13 * tone), int(158 + 68 * tone), int(192 + 48 * tone), 255)
+        inner_col = (245, 118, 162, 255)
+        for pk in range(5):
+            pa = rot0 + pk * math.tau / 5.0
+            px = bx + math.cos(pa) * pr * 0.62
+            py = by + math.sin(pa) * pr * 0.62
+            r_x = pr * 0.52
+            r_y = pr * 0.44
+            dr.ellipse((px - r_x, py - r_y, px + r_x, py + r_y), fill=p_col)
+        dr.ellipse((bx - pr * 0.22, by - pr * 0.22, bx + pr * 0.22, by + pr * 0.22), fill=inner_col)
+        dr.ellipse((bx - pr * 0.10, by - pr * 0.10, bx + pr * 0.10, by + pr * 0.10), fill=(255, 224, 152, 255))
+    sak.save(os.path.join(OUT_DIR, "foliage_sakura_card.png"))
+
+    # 2. Japanese Maple Leaf Cluster Card (~24 serrated 5-lobed autumn leaves with central veins)
+    mpl = Image.new("RGBA", (sz, sz), (0, 0, 0, 0))
+    dm = ImageDraw.Draw(mpl)
+    for _ in range(6):
+        ang = rng.uniform(0, math.tau)
+        ln = rng.uniform(sz * 0.16, sz * 0.34)
+        dm.line((cx, cy + sz * 0.06, cx + math.cos(ang) * ln, cy + math.sin(ang) * ln), fill=(62, 34, 24, 255), width=max(2, sz // 104))
+    pal_m = [(222, 46, 32), (242, 92, 28), (248, 154, 34), (196, 28, 36), (255, 198, 52)]
+    for i in range(26):
+        rad_d = rng.uniform(0.0, sz * 0.33)
+        a_d = rng.uniform(0, math.tau)
+        lx = cx + math.cos(a_d) * rad_d
+        ly = cy + math.sin(a_d) * rad_d * 0.90
+        lr = rng.uniform(sz * 0.075, sz * 0.125)
+        rot0 = rng.uniform(0, math.tau)
+        base_c = pal_m[int(rng.integers(0, len(pal_m)))]
+        pts = []
+        lobe_angles = [-2.05, -1.55, -1.10, -0.58, 0.0, 0.58, 1.10, 1.55, 2.05]
+        lobe_lens = [0.58, 0.30, 0.86, 0.34, 1.05, 0.34, 0.86, 0.30, 0.58]
+        for la, ll in zip(lobe_angles, lobe_lens):
+            aa = rot0 + la
+            pts.append((lx + math.cos(aa) * lr * ll, ly + math.sin(aa) * lr * ll))
+        pts.append((lx - math.cos(rot0) * lr * 0.22, ly - math.sin(rot0) * lr * 0.22))
+        dm.polygon(pts, fill=base_c + (255,))
+        vc = (min(255, base_c[0] + 28), min(255, base_c[1] + 28), min(255, base_c[2] + 18), 255)
+        for la in (-1.10, 0.0, 1.10):
+            aa = rot0 + la
+            dm.line((lx, ly, lx + math.cos(aa) * lr * 0.72, ly + math.sin(aa) * lr * 0.72), fill=vc, width=max(1, sz // 256))
+    mpl.save(os.path.join(OUT_DIR, "foliage_maple_card.png"))
+
+    # 3. Alpine Snow-Dusted Pine Bough Card (fanning needle fronds + frost tips)
+    pin = Image.new("RGBA", (sz, sz), (0, 0, 0, 0))
+    dp = ImageDraw.Draw(pin)
+    for b_i in range(9):
+        ba = math.pi * 0.5 + (b_i - 4.0) * 0.34
+        bx0 = cx + (b_i - 4.0) * sz * 0.032
+        by0 = sz * 0.78
+        blen = sz * rng.uniform(0.36, 0.56)
+        bx1 = bx0 + math.cos(ba) * blen * 0.85
+        by1 = by0 - math.sin(ba) * blen * 0.92
+        dp.line((bx0, by0, bx1, by1), fill=(48, 36, 30, 255), width=max(3, sz // 80))
+        steps = 22
+        for st in range(2, steps):
+            u = st / float(steps)
+            sx_p = bx0 + (bx1 - bx0) * u
+            sy_p = by0 + (by1 - by0) * u
+            nlen = sz * (0.095 * (1.0 - 0.55 * u))
+            for side in (-1.0, 1.0):
+                na = ba + side * rng.uniform(0.68, 1.02)
+                nx_p = sx_p + math.cos(na) * nlen
+                ny_p = sy_p - math.sin(na) * nlen
+                frost = rng.random() < (0.28 + 0.42 * u)
+                nc = (212, 228, 244, 255) if frost else (int(26 + 22 * u), int(58 + 38 * u), int(66 + 34 * u), 255)
+                dp.line((sx_p, sy_p, nx_p, ny_p), fill=nc, width=max(3, sz // 92))
+    pin.save(os.path.join(OUT_DIR, "foliage_pine_card.png"))
+
+
 def generate_all():
     gen_boss_textures(512)
     gen_map_textures(1024)
+    gen_foliage_cards(512)
     files = sorted(os.listdir(OUT_DIR))
-    print(f"GENERATED {len(files)} PBR texture files in {OUT_DIR}")
+    print(f"GENERATED {len(files)} PBR + Foliage Card texture files in {OUT_DIR}")
 
 
 if __name__ == "__main__":

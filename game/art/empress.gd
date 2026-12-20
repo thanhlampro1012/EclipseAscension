@@ -101,11 +101,24 @@ func _ensure_custom_empress(b_id:String) -> bool:
 			var mat:Material = mi.get_active_material(si)
 			if mat is StandardMaterial3D:
 				var sm := (mat as StandardMaterial3D).duplicate() as StandardMaterial3D
-				if sm.emission_enabled or "prism" in String(mat.resource_name).to_lower():
+				var mn_l := String(mat.resource_name).to_lower()
+				if "prism" in mn_l or "glow" in mn_l:
 					sm.emission_enabled = true
-					sm.set_meta("base_en",maxf(1.8,sm.emission_energy_multiplier))
+					sm.albedo_color = Color("1472b8")
+					sm.emission = Color("1b9ae6")
+					sm.set_meta("base_en",clampf(sm.emission_energy_multiplier,0.42,0.58))
 					glow_mats.append(sm)
+				elif "gown" in mn_l:
+					# Wave-14 QA fix: empress.glb ships emp_gown with white [0.9,0.9,0.9] emission -> causes chest whiteout!
+					sm.emission_enabled = true
+					sm.emission = Color("225588")
+					sm.emission_energy_multiplier = 0.14
+					sm.next_pass = custom_outline
 				else:
+					if "silver" in mn_l:
+						sm.roughness = maxf(sm.roughness,0.30)
+					if sm.emission_enabled:
+						sm.emission_energy_multiplier = minf(sm.emission_energy_multiplier,0.22)
 					sm.next_pass = custom_outline
 				mi.set_surface_override_material(si,sm)
 	custom_rig = {"root":holder,"skel":skel,"bones":bones,"rest_rot":rest_rot,"parent_gq":parent_gq,"glow_mats":glow_mats}
@@ -208,6 +221,7 @@ func pose(d,time:float,victory:=0.0):
 	skin.materials.face.set_shader_parameter("blink",maxf(0.,1.-absf(d.ticks%244-97)/4.)*(1.-beam))
 	skin.sync()
 	var using_c := _ensure_custom_empress(d.encounter.id)
+	if body: body.visible = not using_c
 	for ch in get_children():
 		if ch is MeshInstance3D:
 			ch.visible = not using_c
@@ -219,7 +233,7 @@ func pose(d,time:float,victory:=0.0):
 		var fl_w := (float(d.boss_flash) / 5.0) if (d.boss_flash > 0 and d.outcome == "") else 0.0
 		for gm in custom_rig.glow_mats:
 			var m := gm as StandardMaterial3D
-			m.emission_energy_multiplier = float(m.get_meta("base_en",2.5)) * (1.0 + 0.9 * enrage_w + 1.4 * fl_w)
+			m.emission_energy_multiplier = clampf(float(m.get_meta("base_en",0.50)) * (1.0 + 0.30 * enrage_w + 0.42 * fl_w),0.38,0.88)
 		_set_cr_bone("halo",Vector3(0.0,0.0,time * (1.35 if d.phase == 2 else 0.75)))
 		var arm_lift := -0.75 if d.state == "wind" else (-0.18 + 0.12 * sin(time * 2.2))
 		_set_cr_bone("arm_l",Vector3(arm_lift,0.0,0.18))

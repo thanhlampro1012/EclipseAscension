@@ -899,6 +899,63 @@ func run():
 	expect(arena.hud.lobby_panel == "none","Wave-13 launch() resets lobby_panel cleanly to none")
 	expect(arena.hud.skill_bar.PICK_BTN_WUKONG.position.x > 1100.0 and arena.hud.skill_bar.PICK_BTN_WUKONG.position.y > 630.0,"Wave-13 Wukong bottom-right skill picker button positioned cleanly")
 
+	# 24. Wave-14 Verification (14A..14E): 8/8 VRMs, collar yoke, wings, foliage cards, bloom clamp & lobby toast
+	var w14_paths := {}
+	for hi14 in 8:
+		var hp14:String = real_reg.hero_path_for(hi14)
+		expect(hp14 != "" and FileAccess.file_exists(hp14) and hp14.to_lower().ends_with(".vrm"),"Wave-14A hero slot %d resolves to existing .vrm (%s)" % [hi14,hp14.get_file()])
+		w14_paths[hp14] = true
+	expect(w14_paths.size() == 8,"Wave-14A all 8 hero slots use 8 unique CC0 VRoid VRM files (got %d)" % w14_paths.size())
+	var w14_yoke := vrm_av.hero_dark_mantle.get_node_or_null("MantleYoke") as Node3D if vrm_av.hero_dark_mantle else null
+	expect(w14_yoke != null and w14_yoke.position.z >= -0.04,"Wave-14A MantleYoke sits cleanly behind neck (z=%.3f >= -0.04)" % (w14_yoke.position.z if w14_yoke else -9.0))
+	var d_fly_l = arena.Duel.new(2088,arena.Duel.KNIGHT)
+	d_fly_l.hero_id = arena.Duel.HeroSpec.SERAPH; d_fly_l.ticks = 0; d_fly_l.flight_ticks = 0; d_fly_l.outcome = ""
+	vrm_av.update_avatar(arena.hero,d_fly_l,0.1,true)
+	expect(vrm_av.flight_wings != null and vrm_av.flight_wings.visible,"Wave-14A flying hero SERAPH shows demi-spread wings in lobby showcase")
+	d_fly_l.hero_id = arena.Duel.HeroSpec.WARDEN; d_fly_l.ticks = 0; d_fly_l.flight_ticks = 0
+	vrm_av.update_avatar(arena.hero,d_fly_l,0.2,true)
+	expect(vrm_av.flight_wings != null and not vrm_av.flight_wings.visible,"Wave-14A non-flying hero WARDEN keeps wings hidden on ground in lobby")
+	var w14_maps_ok := true
+	for mid14 in ["map_1.glb","map_4.glb","map_6.glb"]:
+		var mp14:String = real_reg.resolve_root().path_join("maps/" + mid14)
+		var sc14 := AnimeAssets.load_gltf_scene(mp14)
+		var has_alpha_card := false
+		if sc14:
+			for mn14 in sc14.find_children("*","MeshInstance3D",true,false):
+				var mi14 := mn14 as MeshInstance3D
+				if not mi14 or not mi14.mesh: continue
+				for si14 in mi14.mesh.get_surface_count():
+					var sm14 := mi14.get_active_material(si14)
+					if sm14 is StandardMaterial3D:
+						var sn14 := String(sm14.resource_name).to_lower()
+						if sm14.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR or "foliage" in sn14:
+							has_alpha_card = true
+			sc14.free()
+		if not has_alpha_card:
+			w14_maps_ok = false
+	expect(w14_maps_ok,"Wave-14B map_1, map_4, map_6 contain alpha-cutout foliage card surfaces")
+	arena.stage.is_low = false; arena.stage.is_reduced = false
+	arena.stage.select_arena(false,null,1,24.0)
+	expect(arena.stage.mist_layer_root.get_child_count() == 3 and arena.stage.air.glow_hdr_threshold >= 1.6,"Wave-14B/14C 3 parallax mist rings and HDR glow threshold >= 1.6 active on wide arena")
+	var emp14 = load("res://game/art/empress.gd").new()
+	emp14.assets = real_reg; emp14.use_custom_models = true
+	var emp14_ok:bool = emp14._ensure_custom_empress("empress")
+	var emp14_en_ok := true
+	if emp14_ok and not emp14.custom_rig.is_empty():
+		for gm14 in emp14.custom_rig.glow_mats:
+			if float(gm14.get_meta("base_en",99.0)) > 1.2:
+				emp14_en_ok = false
+	emp14.free()
+	expect(emp14_ok and emp14_en_ok,"Wave-14C Empress glow base energy clamped <= 1.2 to prevent HDR whiteout")
+	arena.mode = "title"
+	arena.hud.show_lobby_toast("CHIẾN BINH · THIÊN DỰC","Cửu Thiên Thánh Quang",arena.hud.CYAN,1.85)
+	expect(arena.hud.lobby_toast_t > 0.5,"Wave-14D show_lobby_toast activates lobby toast timer")
+	arena.hud.advance_floaters(2.2)
+	expect(arena.hud.lobby_toast_t == 0.0,"Wave-14D lobby toast decays cleanly to 0.0")
+	arena.hud.show_lobby_toast("TEST","TEST",arena.hud.GOLD,1.85)
+	arena.launch(false,2088)
+	expect(arena.hud.lobby_toast_t == 0.0,"Wave-14D launch() clears lobby toast immediately")
+
 	arena.tower.stop_run()
 	arena.fx.destruction.setup_pillars(12.0,false)
 	arena.stage.set_floor_radius(12.0)

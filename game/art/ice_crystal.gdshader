@@ -25,12 +25,14 @@ void fragment() {
 	// Deep translucent sapphire interior -> crisp glacial cyan mid -> subtle luminous ice bevel
 	vec3 deep = cold_ash ? vec3(0.012, 0.065, 0.115) : vec3(0.010, 0.045, 0.195);
 	vec3 mid = cold_ash ? vec3(0.08, 0.48, 0.60) : vec3(0.06, 0.52, 0.96);
-	vec3 rim = cold_ash ? vec3(0.92, 0.72, 0.42) : vec3(0.68, 0.94, 1.28);
+	vec3 rim = cold_ash ? vec3(0.84, 0.66, 0.40) : vec3(0.46, 0.84, 1.12);
 
 	vec3 body = mix(deep, mid, 0.28 * grain + 0.72 * tip);
 	body = mix(body, vec3(0.76, 0.95, 1.0), fracture * 0.58 + base_frost * 0.42);
-	ALBEDO = mix(body, vec3(0.82, 0.96, 1.0), fresnel * 0.46 + ridge * 0.22);
-	EMISSION = (mid * (0.20 + 0.36 * tip) + vec3(0.45, 0.88, 1.15) * (fracture * 0.52 + base_frost * 0.16) + rim * (fresnel * 0.72 + ridge * 0.24)) * fade;
+	ALBEDO = mix(body, vec3(0.68, 0.90, 1.0), fresnel * 0.42 + ridge * 0.18);
+	// Wave-14C: Soft-knee emission compression prevents peak HDR bloom whiteout
+	vec3 raw_em = mid * (0.18 + 0.30 * tip) + vec3(0.34, 0.76, 1.04) * (fracture * 0.46 + base_frost * 0.14) + rim * (fresnel * 0.58 + ridge * 0.20);
+	EMISSION = (raw_em / (vec3(1.0) + raw_em * 0.52)) * 1.16 * fade;
 	ROUGHNESS = clamp(0.06 + 0.12 * (1.0 - tip) + 0.42 * base_frost, 0.05, 0.68);
 	METALLIC = 0.22 * (1.0 - base_frost * 0.85);
 	SPECULAR = 0.88;

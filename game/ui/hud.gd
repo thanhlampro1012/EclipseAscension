@@ -74,6 +74,11 @@ var lobby_panel := "none"
 var prev_lobby_panel := "none"
 var lobby_panel_t := 1.0
 var show_onboarding := false
+var lobby_toast_title := ""
+var lobby_toast_sub := ""
+var lobby_toast_col := GOLD
+var lobby_toast_t := 0.0
+var lobby_toast_max := 1.85
 var boss_hp_trail := 1.0
 var hero_hp_trail := 1.0
 # Wave-7F: Real-Time UI Motion Engine (hover springs, slide transitions & HP hit-shake!)
@@ -161,6 +166,7 @@ func begin_duel(guided:bool):
 	floaters.clear()
 	voice_timer = 0.0
 	voice_line = ""
+	lobby_toast_t = 0.0
 	impact_flash = 0.0
 	returned = false
 	empty_echo_until = 0
@@ -1224,21 +1230,27 @@ func _draw():
 			var acc_n:Color = item_n[4]
 			var is_play := ni == 0
 			if is_play:
-				draw_rect(nr,Color(acc_n.r * 0.14,acc_n.g * 0.16,acc_n.b * 0.22,(0.62 + 0.26 * hw_n)))
+				draw_rect(nr,Color(acc_n.r * 0.14,acc_n.g * 0.16,acc_n.b * 0.22,(0.66 + 0.24 * hw_n)))
 				draw_line(Vector2(nr.position.x,nr.end.y),Vector2(nr.end.x,nr.end.y),Color(acc_n,0.68 + 0.30 * cta_pls),2.0)
 				diamond(nr.position.x + 14.0,nr.position.y + nr.size.y * 0.5,5.0 + hw_n * 1.4,acc_n)
 				label(nr.position.x + 30.0,nr.position.y + 27.0,String(item_n[2]),16 if unlocked else 12,WHITE if unlocked else GOLD)
-				label(nr.end.x - 14.0,nr.position.y + 26.0,String(item_n[3]),9,Color(acc_n,0.88),true)
+				var kp_p := Rect2(nr.end.x - 56.0,nr.position.y + 10.0,48.0,20.0)
+				draw_rect(kp_p,Color(acc_n.r * 0.22,acc_n.g * 0.26,acc_n.b * 0.34,0.84))
+				draw_rect(kp_p,Color(acc_n,0.88),false,1.1)
+				label(kp_p.get_center().x,kp_p.position.y + 14.0,String(item_n[3]),9,WHITE,true)
 			else:
 				if hw_n > 0.02 or act_n:
 					draw_rect(nr,Color(acc_n.r * 0.18,acc_n.g * 0.20,acc_n.b * 0.26,0.46 * maxf(hw_n,0.75 if act_n else 0.0)))
 					draw_rect(Rect2(nr.position.x,nr.position.y + 5.0,3.0,nr.size.y - 10.0),Color(acc_n,maxf(hw_n,1.0 if act_n else 0.0)))
-				draw_line(Vector2(nr.position.x,nr.end.y),Vector2(nr.end.x - 24.0,nr.end.y),Color(1.0,1.0,1.0,0.08 + 0.18 * hw_n),1.0)
+				draw_line(Vector2(nr.position.x,nr.end.y),Vector2(nr.end.x - 10.0,nr.end.y),Color(1.0,1.0,1.0,0.10 + 0.18 * hw_n),1.0)
 				var shift_x := 6.0 * hw_n + (6.0 if act_n else 0.0)
 				if act_n:
 					diamond(nr.position.x + 11.0,nr.position.y + nr.size.y * 0.5,3.2,acc_n)
 				label(nr.position.x + 16.0 + shift_x,nr.position.y + 22.0,String(item_n[2]),12,WHITE if (hw_n > 0.2 or act_n) else Color("edf2fa"))
-				label(nr.end.x - 18.0,nr.position.y + 22.0,String(item_n[3]),9,Color(acc_n,0.82 + 0.18 * hw_n),true)
+				var kp := Rect2(nr.end.x - 46.0,nr.position.y + 7.0,40.0,18.0)
+				draw_rect(kp,Color(0.08,0.11,0.19,0.76 + 0.18 * hw_n))
+				draw_rect(kp,Color(acc_n,0.58 + 0.42 * hw_n),false,1.0)
+				label(kp.get_center().x,kp.position.y + 13.0,String(item_n[3]),9,Color(WHITE.lerp(acc_n,0.22),0.95 + 0.05 * hw_n),true)
 
 		# Subtle Bottom Quick Boss Switcher & Loadout Summary (keeps center 3D arena 100% open!)
 		sleek_button("b_prev",LOBBY_BOSS_PREV,b_acc,0.62)
@@ -1248,6 +1260,20 @@ func _draw():
 		sleek_button("b_next",LOBBY_BOSS_NEXT,b_acc,0.62)
 		label(LOBBY_BOSS_NEXT.position.x + 16.0,LOBBY_BOSS_NEXT.position.y + 20.0,"›",18,WHITE,true)
 		label(42,698,"Q: %s   ·   [N] Kho 32 Chiêu   ·   [U] Kho VRM/GLB   ·   [I] Soi 360°   ·   [ESC] Menu Sảnh" % d.HeroSpec.ULT_TITLES[h_idx],10,Color(GOLD,0.86))
+
+		# Subtle Top-Center Wukong Swap Toast on hero/weapon/boss change
+		if lobby_toast_t > 0.04 and lobby_toast_title != "":
+			var tu := 1.0 - clampf(lobby_toast_t / maxf(0.2,lobby_toast_max),0.0,1.0)
+			var ta := clampf(smoothstep(0.0,0.10,tu) * (1.0 - smoothstep(0.76,1.0,tu)),0.0,1.0)
+			if ta > 0.04:
+				var ty := 16.0 - (1.0 - smoothstep(0.0,0.12,tu)) * 12.0
+				var tr := Rect2(470,ty,340,38)
+				draw_rect(tr,Color(0.02,0.03,0.07,0.82 * ta))
+				draw_rect(Rect2(tr.position.x,tr.position.y,3.0,tr.size.y),Color(lobby_toast_col,ta))
+				draw_rect(tr,Color(lobby_toast_col,0.42 * ta),false,1.0)
+				diamond(tr.position.x + 16.0,tr.position.y + 19.0,3.6,Color(lobby_toast_col,ta))
+				label(tr.position.x + 30.0,tr.position.y + 16.0,lobby_toast_title,11,Color(WHITE,ta))
+				label(tr.position.x + 30.0,tr.position.y + 31.0,lobby_toast_sub,9,Color(lobby_toast_col.lightened(0.24),ta))
 
 		# Modal Overlay Layer: "bosses" | "loadout" | "menu"
 		if lobby_panel == "bosses":
@@ -1763,6 +1789,8 @@ func advance_floaters(dt:float):
 		impact_flash = maxf(0.0,impact_flash-dt)
 	if voice_timer>0.0:
 		voice_timer = maxf(0.0,voice_timer-dt)
+	if lobby_toast_t>0.0:
+		lobby_toast_t = maxf(0.0,lobby_toast_t-dt)
 	var idx := floaters.size()-1
 	while idx>=0:
 		var fl:Dictionary = floaters[idx]
@@ -1934,6 +1962,14 @@ func draw_combo_rank(d):
 	var rem_r:float = clampf(float(d.combo_timer)/270.0,0.0,1.0)
 	meter(1154,180,98,3,rem_r,r_col,BOSS_RAIL)
 
+func show_lobby_toast(title:String,sub:String,col:=GOLD,dur:=1.85):
+	lobby_toast_title = title
+	lobby_toast_sub = sub
+	lobby_toast_col = col
+	lobby_toast_max = maxf(0.4,dur)
+	lobby_toast_t = lobby_toast_max
+	queue_redraw()
+
 func trigger_dialogue(speaker:String,tag:String,line:String,is_boss:=false,dur:=2.25):
 	if host and host.fx.reduced: return
 	if line=="": return
@@ -1963,14 +1999,11 @@ func draw_battle_dialogue(d):
 			SkillBar.draw_skill_art(self,Rect2(x_s + 8,20,28,28),sk_id)
 			label(x_s + 44,32,d.HeroSpec.NAMES[h_idx].to_upper(),8,Color(GOLD,s_w))
 			label(x_s + 44,46,d.TechniqueSpec.NAMES[sk_id],12,Color(WHITE,s_w))
-	# 2. Wave-10A Minimal Cinema Subtitle Strip (clean 1-line translucent ribbon above skill bar)
-	if voice_timer<=0.02 or voice_line=="": return
+	# 2. Wave-14D Clean Cinema Subtitle Strip (strict zero ghost backdrop when hidden or during intro)
+	if voice_timer<=0.06 or voice_line=="" or host.intro_timer>0.0: return
 	var u_v:float = 1.0-clampf(voice_timer/maxf(0.2,voice_max),0.0,1.0)
-	var fade_v := 1.0
-	if u_v<0.04: fade_v = smoothstep(0.0,0.04,u_v+0.022)
-	else: fade_v = 1.0-smoothstep(0.84,1.0,u_v)
-	fade_v = clampf(fade_v,0.0,1.0)
-	if fade_v<=0.02: return
+	var fade_v := clampf(smoothstep(0.0,0.06,u_v)*(1.0-smoothstep(0.78,0.95,u_v)),0.0,1.0)
+	if fade_v<=0.06: return
 	var h_id2:int = clampi(d.hero_id,0,d.HeroSpec.COUNT-1)
 	var accent_v := RED if voice_is_boss else Color(String(d.HeroSpec.STYLES[h_id2][4]))
 	var slide_y := (1.0 - smoothstep(0.0,0.12,u_v)) * 10.0

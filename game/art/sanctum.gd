@@ -623,28 +623,31 @@ func grade(dragon:bool,ice:bool):
 	bounce.light_energy = 1.12 if dragon else 1.42
 
 func build_mist_layers():
-	# Wave-10B: Low atmospheric parallax mist bands beyond the battle rim (wide arenas only)
+	# Wave-14B: 3 layered atmospheric parallax mist rings beyond the battle rim (wide arenas only)
 	mist_layer_root = joint(self,Vector3.ZERO)
 	mist_layer_root.name = "MistLayerRoot"
 	mist_mats.clear()
-	for i in 2:
+	var heights := [3.8,6.8,11.5]
+	var y_offs := [1.1,2.3,4.2]
+	var alphas := [0.068,0.050,0.034]
+	for i in 3:
 		var mat := StandardMaterial3D.new()
 		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 		mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
-		mat.albedo_color = Color(0.42,0.52,0.78,0.085 if i == 0 else 0.055)
+		mat.albedo_color = Color(0.42,0.52,0.78,alphas[i])
 		var cyl := CylinderMesh.new()
 		cyl.top_radius = 1.0
 		cyl.bottom_radius = 1.0
-		cyl.height = 4.2 if i == 0 else 7.6
+		cyl.height = heights[i]
 		cyl.radial_segments = 40
 		cyl.cap_top = false
 		cyl.cap_bottom = false
 		var mi := MeshInstance3D.new()
 		mi.mesh = cyl
 		mi.material_override = mat
-		mi.position = Vector3(0.0,1.2 if i == 0 else 2.2,0.0)
+		mi.position = Vector3(0.0,y_offs[i],0.0)
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		mist_layer_root.add_child(mi)
 		mist_mats.append(mat)
@@ -672,14 +675,15 @@ func set_floor_radius(r:float):
 	if mist_layer_root:
 		var show_m := floor_radius > 13.5 and not is_low and not is_reduced
 		mist_layer_root.visible = show_m
-		if mist_layer_root.get_child_count() >= 2:
-			var r0 := floor_radius * 1.15
-			var r1 := floor_radius * 1.60
-			mist_layer_root.get_child(0).scale = Vector3(r0,1.0,r0)
-			mist_layer_root.get_child(1).scale = Vector3(r1,1.0,r1)
+		var m_scales := [1.12,1.48,1.92]
+		for mi_c in mini(mist_layer_root.get_child_count(),3):
+			var rm:float = floor_radius * float(m_scales[mi_c])
+			mist_layer_root.get_child(mi_c).scale = Vector3(rm,1.0,rm)
+		var m_alphas := [0.068,0.050,0.034]
 		var m_col := Color("8b4266") if map_theme == 1 else (Color("3a6ea8") if map_theme == 2 else (Color("5a2e7c") if map_theme == 3 else (Color("9c7458") if map_theme == 4 else (Color("246f84") if map_theme == 5 else (Color("6e88b8") if map_theme == 6 else Color("4a5a82"))))))
 		for mi_i in mist_mats.size():
-			mist_mats[mi_i].albedo_color = Color(m_col.r,m_col.g,m_col.b,0.085 if mi_i == 0 else 0.055)
+			var ma:float = m_alphas[mi_i] if mi_i < m_alphas.size() else 0.034
+			mist_mats[mi_i].albedo_color = Color(m_col.r,m_col.g,m_col.b,ma)
 	for stone in relics:
 		stone.position.z = 12.95*s
 	if dust and dust.process_material is ParticleProcessMaterial:
@@ -688,8 +692,9 @@ func set_floor_radius(r:float):
 		dust.visibility_aabb = AABB(Vector3(-floor_radius-4,-4,-floor_radius-4),Vector3((floor_radius+4)*2,15,(floor_radius+4)*2))
 	if petals and petals.process_material is ParticleProcessMaterial:
 		var pp:ParticleProcessMaterial = petals.process_material
+		petals.amount = 160 if (floor_radius > 13.5 and not is_low and not is_reduced) else 110
 		pp.emission_ring_radius = floor_radius+5.2
-		pp.emission_ring_inner_radius = maxf(6.0,floor_radius-1.5)
+		pp.emission_ring_inner_radius = maxf(4.8,floor_radius*0.42) if floor_radius > 13.5 else maxf(6.0,floor_radius-1.5)
 		petals.visibility_aabb = AABB(Vector3(-floor_radius-9,-4,-floor_radius-9),Vector3((floor_radius+9)*2,20,(floor_radius+9)*2))
 	if floor_radius > 13.5:
 		# Keep all 26m-38m 3D temple/shrine/planet/mountain landmarks 100% razor-sharp!
@@ -753,6 +758,18 @@ func sync_custom_map(reg,theme:int,boss_id:String):
 						off_sh = true
 				if off_sh:
 					mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				# Wave-14B: Enforce alpha-scissor cutout + double-sided rendering on foliage card materials
+				if mi.mesh:
+					for si in mi.mesh.get_surface_count():
+						var sm := mi.get_active_material(si)
+						if sm is StandardMaterial3D:
+							var sm_n := String(sm.resource_name).to_lower()
+							var is_fol:bool = sm.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR or "foliage" in sm_n or "blossom" in sm_n or "maple" in sm_n or "pine" in sm_n
+							if is_fol:
+								sm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+								sm.alpha_scissor_threshold = 0.42
+								sm.cull_mode = BaseMaterial3D.CULL_DISABLED
+								mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			custom_map_root = Node3D.new()
 			custom_map_root.name = "CustomMapRoot"
 			var ms := floor_radius / 24.0
@@ -902,9 +919,9 @@ func select_arena(dragon:bool,mirrors=null,theme:=0,radius:=12.0):
 	is_ice = mirrors!=null
 	grade(dragon,is_ice)
 	var wide_l := radius > 13.5
-	air.tonemap_white = 2.75 if wide_l else 2.55
-	air.glow_hdr_threshold = 1.52 if wide_l else 1.42
-	air.glow_bloom = 0.032 if wide_l else 0.038
+	air.tonemap_white = 2.85 if wide_l else 2.55
+	air.glow_hdr_threshold = 1.62 if wide_l else 1.42
+	air.glow_bloom = 0.026 if wide_l else 0.038
 	if theme==1:
 		air.ambient_light_color = Color("b896a8") if wide_l else Color("f0a4c2")
 		air.ambient_light_energy = 0.36 if wide_l else 0.76
@@ -975,9 +992,10 @@ func animate(time:float, d,dawn:=0.0,gate_boost:=0.0):
 	if perimeter: perimeter.animate_gate(time,gate_boost)
 	if mist_layer_root:
 		mist_layer_root.visible = floor_radius > 13.5 and not is_low and not is_reduced
-		if mist_layer_root.visible and mist_layer_root.get_child_count() >= 2:
+		if mist_layer_root.visible and mist_layer_root.get_child_count() >= 3:
 			mist_layer_root.get_child(0).rotation.y = time * 0.032
 			mist_layer_root.get_child(1).rotation.y = -time * 0.021
+			mist_layer_root.get_child(2).rotation.y = time * 0.013
 	_animate_custom_map(time,d)
 	var dt_w := clampf(time - last_animate_t,0.0,0.05) if last_animate_t >= 0.0 else (1.0 / 60.0)
 	last_animate_t = time

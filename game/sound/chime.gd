@@ -865,14 +865,15 @@ func play(id:String,move:=""):
 		v.stream = bank[key]
 		var pitch := 1.0
 		if id in ["totality","finish"]: pitch = 0.88
-		elif id in ["parry","break"]: pitch = 0.94 + float(index % 3) * 0.025
-		elif id in ["slash","hit","dash","sword_light","sword_heavy","sword_twin","weapon_greatsword","weapon_pole","weapon_chakram"]:
+		elif id in ["sword_heavy","weapon_greatsword","ult_slash"]: pitch = 0.90 + float(index % 3) * 0.02
+		elif id in ["parry","break","core_break"]: pitch = 0.94 + float(index % 3) * 0.025
+		elif id in ["slash","hit","dash","sword_light","sword_twin","weapon_pole","weapon_chakram"]:
 			pitch = 0.94+float(index%5)*0.032
 		v.pitch_scale = pitch
 		var pickup := id.begins_with("comet_") or id.begins_with("tide_")
 		var is_elem:bool = id.begins_with("elem_") or id=="haki_clash"
 		var is_blade:bool = id=="slash" or id.begins_with("sword_") or id.begins_with("weapon_")
-		var base_db := 1.2 if id == "finisher_impact" else (0.5 if id in ["parry","break"] else (0.0 if is_elem else (-1.2 if is_blade else (-7.5 if pickup or id in ["jump","dash","shift"] else -2.5))))
+		var base_db := 1.8 if id == "finisher_impact" else (1.2 if id in ["parry","break","core_break"] else (0.4 if id in ["sword_heavy","weapon_greatsword","ult_slash"] else (0.0 if is_elem else (-1.2 if is_blade else (-7.5 if pickup or id in ["jump","dash","shift"] else -2.5)))))
 		v.volume_db = base_db+mix.gain(Mix.COMBAT)
 		v.play()
 		index = (index+1)%voices.size()

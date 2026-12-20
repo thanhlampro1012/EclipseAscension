@@ -667,3 +667,72 @@
 | **P95 / P99 / `>8ms`** | — / — / `24.4%` | **`10.89 ms` / `12.78 ms` / `19.3%`** | **`>8ms` giảm `5.1 điểm %`** (`resumes=1`) |
 | **Draws / Primitives** | `612` / `485,119` | **`597` / `485,119`** | **`-15 draws`** (nhờ bỏ khung HUD thừa) |
 | **Peak VRAM / Orphans** | `554.6 MiB` / `0` | **`494.3 MiB` / `0`** | **`-60.3 MiB` (`-10.9%`)**, 0 rò rỉ |
+
+
+## Bước 16 — Wave 14: 8/8 VRM CC0, Tán Lá Alpha-Card, Nén Bloom & Hoàn Thiện Sảnh/Cảm Giác Đánh (14A → 14E) · *tự kiểm bởi Gemini*
+
+- **Mốc an toàn Wave 13 đã commit & push:** `ecb6555` (`5824e95..ecb6555 main -> main`). Wave 14 đang giữ **chưa commit** để Lâm kiểm tra trực quan trước.
+- **Ảnh kiểm chứng Roster 8/8 & Cánh 6 phiến (`1920×1080`, chụp trọn đầu tới giày, 3 VRM CC0 mới ở ô 4/6/7, không cắt cổ áo, không T-pose):** ![Wave 14A: Roster nhóm B với 3 VRM CC0 mới & cánh bay](report_shots/step_26_w14_roster_wings.png)
+- **Ảnh kiểm chứng Tán Lá Alpha-Card & Bloom (`1920×1080`, lá anh đào `map_1`, lá phong đỏ `map_4`, thông tuyết `map_6` hữu cơ hết khối đa giác/hộp vuông, Nữ Hoàng Băng hết chói trắng váy `emp_gown`):** ![Wave 14B/14C: Tán lá alpha-cutout & Nữ Hoàng Băng sau nén bloom](report_shots/step_27_w14_foliage_bloom_ui.png)
+
+### Các hạng mục chính đã triển khai
+
+1. **Pha 14A — Đủ 8/8 VRM CC0, Sửa Cổ Áo Choàng & Cánh Bay 6 Phiến (`custom_assets/heroes/`, `game/art/anime_avatar.gd`, `game/art/arsenal_3d.gd`):**
+   - Tải và xác minh metadata GLB/VRM0 (`lic=CC0`) + ghi SHA-256 vào `custom_assets/LICENSES.md` cho 3 avatar VRoid Official Beta mới:
+     - `hero_4_vivi.vrm` (`18,089,136 B`, SHA-256: `eaf902e041a7a810f1423599ae75682f61184ab6ef0206da9a8ed9caa8ec3a9d`)
+     - `hero_6_hairsample_female.vrm` (`17,518,216 B`, SHA-256: `adfd242317aaabc773f31f7fff7b013979fbb5baa47e97427a78913d9cb4e979`)
+     - `hero_7_hairsample_male.vrm` (`18,481,892 B`, SHA-256: `7aeca142dabbc26ba0f5b9c998c8f3cb6df341287d67788427ac837223785a3f`)
+   - Sửa `_build_hero_dark_mantle()` chuyển sang đai cổ sau gáy (`MantleYoke` tại `z=-0.012`), thu gọn đệm vai (`z=-0.042`) và làm mỏng áo choàng 3 tà (`0.008m`), hết cắt cổ ở góc cận; giảm `hero_crest_rig` emission (`2.2 → 1.35`).
+   - Nâng cấp `build_flight_wings()` thành **6 phiến lông vũ mảnh mỗi bên** kèm nhuộm màu riêng theo từng hệ bay và mở nửa cánh trưng bày ở sảnh cho 5 hệ bay (`VALKYRIE`, `PHANTOM`, `FROSTMOON`, `SERAPH`, `MONARCH`).
+2. **Pha 14B — Tán Lá Alpha-Cutout, Sương Parallax & Vũng Nước Phản Chiếu (`art_source/pbr_lib.py`, `art_source/build_master_maps.py`, `game/art/sanctum.gd`, `game/art/dial.gdshader`):**
+   - Sinh 3 thẻ lá `512×512` RGBA (`foliage_sakura_card.png`, `foliage_maple_card.png`, `foliage_pine_card.png`), xây bằng các cụm card cong 2-quad pháp tuyến cầu mềm và dựng lại bằng Blender 4.3.2 (`--only 1,4,6`):
+     - `map_1.glb` (`5,226,776 B`, SHA-256: `4021b1570a38942a857e00a6aee22ce7d5c81be3b687a4b584c6921c0c86c8de`)
+     - `map_4.glb` (`4,698,560 B`, SHA-256: `a6eb3a5d9bb32c892f5c22e14bd7f3a1d96da93e8afa8509308c654f78837944`)
+     - `map_6.glb` (`4,943,352 B`, SHA-256: `dcc4bfc337a304493a60d922f3ed3d312fa02a87708bff9ac34b25708136c192`)
+   - Bật `TRANSPARENCY_ALPHA_SCISSOR` + `CULL_DISABLED` trong `sanctum.gd::sync_custom_map()`, nâng sương parallax lên **3 vòng**, tăng hạt hoa/tuyết sân rộng (`110 → 160`) và tăng độ sắc nét/phản xạ Fresnel vũng nước trong `dial.gdshader`.
+3. **Pha 14C — Nén Bloom HDR & Cân Bằng VFX (`game/art/ice_crystal.gdshader`, `game/art/empress.gd`, `game/art/skill_spectacle.gd`, `game/art/sanctum.gd`):**
+   - Thêm nén soft-knee cho `ice_crystal.gdshader`, nâng `tonemap_white=2.85`, `glow_hdr_threshold=1.62`, `glow_bloom=0.026` ở sân rộng, dịu tông `sky_pillar`, đĩa băng và bụi hậu quả.
+4. **Pha 14D — Keycap Sảnh Sáng Rõ, Swap Toast & Chặn Bóng Thoại Mờ (`game/ui/hud.gd`, `game/arena.gd`):**
+   - Đóng khung keycap pill tương phản cao cho menu dọc bên trái (`ENTER`, `4/15`, `TAB`, `L`, `T`, `ESC`); thêm `show_lobby_toast()` góc trên giữa khi đổi nhân vật/vũ khí/boss ở sảnh (tự xóa khi `launch()`); siết ngưỡng `fade_v` trong `draw_battle_dialogue()`.
+5. **Pha 14E — Cảm Giác Đánh, Sửa 4 Điểm QA Lượt 1 & Kiểm Thử Nhóm `#24` (`game/art/orbit.gd`, `game/arena.gd`, `game/sound/chime.gd`, `game/art/weather_fx.gd`, `game/art/empress.gd`, `game/art/skill_spectacle.gd`, `tests/anime_pipeline.gd`):**
+   - Siết góc máy `follow_parry_zoom` (`fov 37.5°`) và `follow_finisher`, tăng nhẹ hit-stop (`parry 0.098s`, `mega 0.112s`, `big 0.080s`) và độ đầm âm thanh (`finisher_impact +1.8 dB`, `parry/break +1.2 dB`).
+   - **Sửa 4 lỗi thị giác do subagent QA phát hiện ở lượt 1 (chụp lại v2 PASS 10/10):**
+     1. `game/art/weather_fx.gd`: gắn `GradientTexture2D` tròn mềm dùng chung cho `precip` & `mist` (kèm guard headless tránh lỗi exit `DummyTexture`) → xóa sạch hạt vuông cạnh sắc.
+     2. `game/art/empress.gd`: tách riêng `emp_gown` (vốn mang emission trắng `[0.9,0.9,0.9]` trong `empress.glb`) khỏi danh sách `glow_mats` và hạ xuống `0.14` → hết chói trắng ngực Nữ Hoàng Băng.
+     3. `game/art/skill_spectacle.gd`: hạ độ đục/HDR `sky_pillar` và dựng lại `nebula_web` bằng sao đa diện + dây năng lượng mảnh + đĩa/vòm xoáy tím.
+     4. Chỉnh framing `05`/`06` (trọn đầu tới giày) và đổi ô `07` TR sang `CONSTRUCT` (`map_theme=4` lá phong đỏ).
+   - Bổ sung nhóm kiểm thử **`#24`** (Wave 14) trong `tests/anime_pipeline.gd` (`425/425`).
+
+### Kết quả tự kiểm 8/8 cổng trên bản cuối Wave 14 (*tự kiểm bởi Gemini*)
+
+| Cổng | Bài kiểm thử | Kết quả thực đo |
+| :--- | :--- | :--- |
+| **Cổng 1** | `python -B tools/check.py` (ghi chú WASAPI bên dưới) | **PASS toàn bộ assertion** (`RESULT 846/846 failed=0`, `KNIGHT_SKIN 67/67`, `HERO_MOTION 26/26`, `WEAPON_ARTS 24/24`, `IMPACT 45/45`, `bench --smoke`; tất cả chạy lại với `--audio-driver Dummy` thoát `exit=0`) |
+| **Cổng 2** | `tests/anime_pipeline.gd` | **PASS** (`ANIME_PIPELINE checks=425 failures=0`, exit `0` — gồm nhóm Wave 14 `#24`) |
+| **Cổng 3** | `tests/techniques.gd` | **PASS** (`TECHNIQUES cases=16 faults=0`, exit `0`) |
+| **Cổng 4** | `tests/expansion.gd` | **PASS** (`EXPANSION cases=94 faults=0`, exit `0`) |
+| **Cổng 5** | `tests/skill_matrix.gd` | **PASS** (`M03 pairs=24 fights=12 failures=0`, exit `0`) |
+| **Cổng 6** | `python -B tools/playtest.py --smoke` | **PASS** (`P01-smoke-20261220-144753-346009`, exit `0`) |
+| **Cổng 7** | `art_source/outline_review.gd` (Vulkan RTX 4050) | **PASS** (`OUTLINE faults=0 rejected=0`, exit `0`) |
+| **Cổng 8** | Xuất Win64 release + Benchmark `1080p Normal` + ZIP + SHA-256 | **PASS** (`EXPORT_EXIT=0`, `BENCH_END ok=true`, `ZIP_VERIFY matched=108/108 bad=0`, `_temp/` đã xóa sạch) |
+
+> **Ghi chú kỹ thuật minh bạch:** Ở chế độ `--headless` mặc định trên Windows, Godot 4.7.2 đôi khi phát sinh race teardown `0xC0000005` từ trình điều khiển âm thanh WASAPI ngay sau khi in xong toàn bộ kết quả PASS. Đã xác nhận 8/8 lượt chạy với `--audio-driver Dummy` (`quit-after 12` ×4, `hero_motion`, `weapon_arts`, `impact`, `bench --smoke`) đều thoát sạch `exit=0`.
+
+### Bản phát hành cục bộ Wave 14 & So sánh Benchmark thực tế RTX 4050 (`1080p Normal`)
+
+- **File chạy cục bộ:** `build/windows/EclipseAscension.exe` (`109,268,480 B` / `104.2 MiB`, SHA-256: `d34d36f3be1a6c49c56525ae86469b92e4f417ddf0b43cf00dd80c385c4b0562`) + `build/windows/EclipseAscension.pck` (`62,925,776 B` / `60.0 MiB`, SHA-256: `e31effeec0df3576c6533f3ff811d85615dc7bf4f614f24661c65ef225f81227`).
+- **Gói ZIP cục bộ (đã gỡ `EclipseAscension-win64-wave13.zip`):** `build/EclipseAscension-win64-wave14.zip` (`256,634,114 B` / `244.7 MiB`, SHA-256: `d2a3b6ed723981b92711283c636ffb6ac7fd845699b82ead24c7caf23fa5a583`, `ZIP_VERIFY matched=108/108 bad=0`).
+
+| Chỉ số (`-- --release-bench match normal`, RTX 4050) | Wave 13 (HUD Wukong) | **Wave 14 (8 VRM + Foliage + Bloom)** | Thay đổi |
+| :--- | :---: | :---: | :--- |
+| **Khởi động `TITLE_US`** | `7.47 s` | **`6.79 s`** *(bản cuối sau QA: `5.71 s`)* | **`-0.68 s` (`-9.1%`)** |
+| **Median / FPS** (`release-1797752953-17416`, `n=17,340/23,657`) | `3.90 ms` (`256.4 FPS`) | **`4.07 ms` (`245.9 FPS`)** | Vượt xa ngưỡng `230 FPS` |
+| **P95 / P99 / `>8ms`** | `10.89 ms` / `12.78 ms` / `19.3%` | **`8.13 ms` / `10.05 ms` / `5.6%`** | **P95 `-25.3%`, `>8ms` `-13.7 điểm %`!** |
+| **Draws / Primitives** | `597` / `485,119` | **`449` (max `597`) / `480,874`** | **`-148 draws` median** |
+| **Peak VRAM / Orphans** | `494.3 MiB` / `0` | **`494.0 MiB` (max `494.1 MiB`) / `0`** | Không tăng VRAM, 0 rò rỉ |
+
+- **Tinh chỉnh thẩm mỹ cuối (Option 2 — subagent QA xác nhận `ALL CLEAR`):**
+  1. Dựng **áo choàng 3 tà cong chữ S đuôi én** (`anime_avatar.gd::_build_draped_cape_panel`, `_build_draped_hem_trim`) và **cánh bay 7 phiến lông vũ cong có gân sống** (`arsenal_3d.gd::_build_curved_feather_mesh`).
+  2. Xây kín **4 lớp mái chồng khít** trong `build_master_maps.py::add_curved_pagoda_roof()` + dầm gỗ & cột góc tầng 2 đình phong đỏ (`map_4.glb`, `map_1.glb`), xóa sạch thanh mái hở/bay lơ lửng.
+  3. Chuyển `emp_glow_prism` sang xanh sapphire đậm (`0.38–0.88`), nâng `roughness` giáp bạc và ẩn `body` cũ khi dùng `custom_rig` trong `empress.gd`, xóa sạch chói xanh ở ngực/tay Nữ Hoàng Băng.
+  4. Kiểm lại sau tinh chỉnh cuối: `ANIME_PIPELINE checks=425 failures=0`, `RESULT 846/846 failed=0`, `OUTLINE faults=0 rejected=0`, `SYNC_CHECK map_1/map_4 = True`, `ZIP_VERIFY matched=108/108 bad=0`.

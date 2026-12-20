@@ -296,14 +296,15 @@ void fragment() {
 	vec3 puddle_refl = vec3(0.0);
 	if (arena_radius > 13.5 && map_theme != 4 && map_theme != 6) {
 		float pn = glaze_noise(p * 0.24 + vec2(5.2, -3.4)) * 0.65 + glaze_noise(p * 0.62 - vec2(1.8, 2.7)) * 0.35;
-		puddle = smoothstep(0.58, 0.76, pn) * smoothstep(4.6, 8.2, r) * (1.0 - 0.85 * joint);
+		puddle = smoothstep(0.55, 0.72, pn) * smoothstep(4.2, 7.6, r) * (1.0 - 0.85 * joint);
 		if (puddle > 0.01 && (map_theme == 1 || map_theme == 2 || map_theme == 3 || map_theme == 5)) {
 			float rain_rip = sin(length(fract(p * 0.65) - 0.5) * 32.0 - TIME * 5.2 + pn * 12.0) * 0.5 + 0.5;
 			puddle *= 0.86 + 0.14 * rain_rip;
 		}
-		float pf = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.4);
-		vec3 sky_c = (map_theme == 1) ? vec3(0.52, 0.16, 0.28) : ((map_theme == 2) ? vec3(0.24, 0.58, 0.92) : ((map_theme == 3) ? vec3(0.52, 0.18, 0.48) : ((map_theme == 5) ? vec3(0.16, 0.68, 0.78) : vec3(0.32, 0.42, 0.66))));
-		puddle_refl = sky_c * pf * puddle * 0.54;
+		float pf = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.35);
+		vec3 sky_c = (map_theme == 1) ? vec3(0.54, 0.18, 0.30) : ((map_theme == 2) ? vec3(0.26, 0.62, 0.96) : ((map_theme == 3) ? vec3(0.56, 0.20, 0.52) : ((map_theme == 5) ? vec3(0.18, 0.72, 0.82) : vec3(0.32, 0.42, 0.66))));
+		float p_gain = (map_theme == 2) ? 0.82 : ((map_theme == 1 || map_theme == 3) ? 0.72 : 0.56);
+		puddle_refl = sky_c * pf * puddle * p_gain;
 	}
 	// Subtle DMC5 wet-obsidian iridescent rainbow oil sheen at grazing view angles (Ref #1)
 	float fres_w = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.2) * wet;
@@ -319,7 +320,7 @@ void fragment() {
 	if (pbr_rough >= 0.0) {
 		base_rgh = mix(base_rgh, clamp(pbr_rough * 1.05, 0.36, 0.94), 0.72);
 	}
-	ROUGHNESS = clamp(base_rgh + 0.16 * grain + 0.16 * joint - 0.14 * brass - 0.18 * wet + 0.24 * center_glare_damp - 0.42 * puddle, (map_theme == 2 || puddle > 0.35) ? 0.14 : (center_glare_damp > 0.25 ? 0.66 : (map_theme == 4 ? 0.56 : 0.30)), 0.96);
+	ROUGHNESS = clamp(base_rgh + 0.16 * grain + 0.16 * joint - 0.14 * brass - 0.18 * wet + 0.24 * center_glare_damp - 0.46 * puddle, (puddle > 0.35) ? 0.10 : ((map_theme == 2) ? 0.14 : (center_glare_damp > 0.25 ? 0.66 : (map_theme == 4 ? 0.56 : 0.30))), 0.96);
 	SPECULAR = (map_theme == 4 ? 0.12 : (map_theme == 2 ? 0.22 : 0.16)) + 0.10 * brass * (1.0 - 0.6 * center_glare_damp) + 0.10 * wet * (1.0 - 0.78 * center_glare_damp) + 0.20 * puddle;
 	vec3 rim_emit = map_theme == 1 ? vec3(0.95, 0.22, 0.34) : (map_theme == 2 ? vec3(0.28, 0.78, 1.05) : (map_theme == 3 ? vec3(0.68, 0.32, 1.15) : (map_theme == 4 ? vec3(0.92, 0.62, 0.18) : (map_theme == 5 ? vec3(0.22, 0.96, 1.15) : (map_theme == 6 ? vec3(0.75, 0.88, 1.25) : vec3(0.74, 0.31, 0.074))))));
 	vec3 p2_emit = vec3(0.0);

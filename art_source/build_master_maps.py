@@ -210,6 +210,121 @@ def add_rock_crag(bm, base_pos, rad, height, rot=(0, 0, 0), rng=None, segs=8):
             pass
 
 
+def make_foliage_card_mat(name, card_filename, tint_rgba=(1.0, 1.0, 1.0, 1.0), emit_rgba=None, emit_strength=0.14, roughness=0.58):
+    """Wave-14B: Alpha-cutout painted anime foliage card material (exports glTF alphaMode=MASK, doubleSided=true)."""
+    mat = bpy.data.materials.new(name=name)
+    mat.use_nodes = True
+    nt = mat.node_tree
+    bsdf = next(n for n in nt.nodes if n.type == "BSDF_PRINCIPLED")
+    bsdf.inputs["Metallic"].default_value = 0.0
+    bsdf.inputs["Roughness"].default_value = roughness
+    if hasattr(mat, "blend_method"):
+        try:
+            mat.blend_method = "CLIP"
+        except Exception:
+            pass
+    if hasattr(mat, "alpha_threshold"):
+        try:
+            mat.alpha_threshold = 0.45
+        except Exception:
+            pass
+    mat.use_backface_culling = False
+    card_path = os.path.join(TEX_DIR, card_filename)
+    if os.path.exists(card_path):
+        img = bpy.data.images.load(card_path, check_existing=True)
+        img.pack()
+        tex = nt.nodes.new("ShaderNodeTexImage")
+        tex.image = img
+        mix = nt.nodes.new("ShaderNodeMix")
+        mix.data_type = "RGBA"
+        mix.blend_type = "MULTIPLY"
+        mix.inputs["Factor"].default_value = 1.0
+        mix.inputs["B"].default_value = tint_rgba
+        nt.links.new(tex.outputs["Color"], mix.inputs["A"])
+        nt.links.new(mix.outputs["Result"], bsdf.inputs["Base Color"])
+        nt.links.new(tex.outputs["Alpha"], bsdf.inputs["Alpha"])
+        if emit_rgba is not None and emit_strength > 0.0 and "Emission Color" in bsdf.inputs:
+            mix_e = nt.nodes.new("ShaderNodeMix")
+            mix_e.data_type = "RGBA"
+            mix_e.blend_type = "MULTIPLY"
+            mix_e.inputs["Factor"].default_value = 1.0
+            mix_e.inputs["B"].default_value = emit_rgba
+            nt.links.new(tex.outputs["Color"], mix_e.inputs["A"])
+            nt.links.new(mix_e.outputs["Result"], bsdf.inputs["Emission Color"])
+            bsdf.inputs["Emission Strength"].default_value = emit_strength
+    else:
+        bsdf.inputs["Base Color"].default_value = tint_rgba
+    return mat
+
+
+def add_foliage_card_mesh_obj(name, clusters, mat, pivot=(0, 8, 8), cards_per_cluster=14, rng=None, droop=0.0):
+    """Wave-14B: Crossed/bent 2-quad foliage cards with spherical outward custom normals for painted anime shading."""
+    if rng is None:
+        rng = random.Random(1402)
+    bm = bmesh.new()
+    uv_layer = bm.loops.layers.uv.verify()
+    pv = Vector(pivot)
+    vert_normals = []
+    for cl_center, rx, ry, rz in clusters:
+        c = Vector(cl_center)
+        for k in range(cards_per_cluster):
+            yaw = (k * 2.399963) + rng.uniform(-0.35, 0.35)
+            pitch = rng.uniform(-0.62, 0.58) - droop
+            roll = rng.uniform(-0.42, 0.42)
+            rad_u = (k / float(max(1, cards_per_cluster))) ** 0.55
+            off = Vector((
+                math.cos(yaw) * rx * rad_u * rng.uniform(0.32, 0.92),
+                math.sin(yaw) * ry * rad_u * rng.uniform(0.32, 0.92),
+                rng.uniform(-rz * 0.45, rz * 0.58),
+            ))
+            pos = c + off
+            cw = max(rx, ry) * rng.uniform(0.72, 1.08)
+            ch = cw * rng.uniform(0.86, 1.16)
+            bend = cw * 0.16
+            rot = Euler((pitch, roll, yaw)).to_matrix()
+            local_pts = [
+                Vector((-cw * 0.5, -bend, -ch * 0.45)),
+                Vector((0.0, bend * 0.65, -ch * 0.48)),
+                Vector((cw * 0.5, -bend, -ch * 0.45)),
+                Vector((-cw * 0.5, -bend * 0.6, ch * 0.52)),
+                Vector((0.0, bend, ch * 0.55)),
+                Vector((cw * 0.5, -bend * 0.6, ch * 0.52)),
+            ]
+            uvs = [(0.0, 0.0), (0.5, 0.0), (1.0, 0.0), (0.0, 1.0), (0.5, 1.0), (1.0, 1.0)]
+            bvs = []
+            for lp in local_pts:
+                wp = pos + rot @ lp
+                v = bm.verts.new(wp - pv)
+                bvs.append(v)
+                sp_n = (wp - c)
+                sp_n.z += max(rz, 0.6) * 0.55
+                if sp_n.length < 1e-4:
+                    sp_n = Vector((0.0, 0.0, 1.0))
+                vert_normals.append(sp_n.normalized())
+            for q_idx, uv_idx in (((0, 1, 4, 3), (0, 1, 4, 3)), ((1, 2, 5, 4), (1, 2, 5, 4))):
+                try:
+                    f = bm.faces.new(tuple(bvs[i] for i in q_idx))
+                    f.smooth = True
+                    for loop, ui in zip(f.loops, uv_idx):
+                        loop[uv_layer].uv = uvs[ui]
+                except ValueError:
+                    pass
+    mesh = bpy.data.meshes.new(name)
+    bm.to_mesh(mesh)
+    bm.free()
+    for p in mesh.polygons:
+        p.use_smooth = True
+    try:
+        mesh.normals_split_custom_set_from_vertices(vert_normals)
+    except Exception:
+        pass
+    obj = bpy.data.objects.new(name, mesh)
+    bpy.context.collection.objects.link(obj)
+    obj.data.materials.append(mat)
+    obj.location = pv
+    return obj
+
+
 def add_foliage_cluster(bm, center, rad_x, rad_y, rad_z, rng):
     """Sculpted crisp faceted anime foliage tuft (3-5 overlapping tilted low-poly leaf plates — ZERO round cotton balls!)."""
     c = Vector(center)
@@ -228,39 +343,39 @@ def add_foliage_cluster(bm, center, rad_x, rad_y, rad_z, rng):
 
 
 def add_curved_pagoda_roof(bm_roof, bm_gold, center, width, depth, height, yaw=0.0):
-    """Authentic upturned Eastern curved pavilion roof with swept corner eaves & golden ridge crest!"""
+    """Authentic solid Eastern tiered pavilion roof with continuous overlapping eaves & seated corner horns (zero air gaps!)."""
     rot_m = Euler((0, 0, yaw)).to_matrix()
     c = Vector(center)
-    # 3 tiered pitched roof skirts stepping inward cleanly
+    # 4 continuous overlapping roof tiers (zero vertical gaps between slabs!)
     tiers = [
-        (0.0, width, depth, 0.35),
-        (height * 0.38, width * 0.80, depth * 0.78, 0.42),
-        (height * 0.74, width * 0.56, depth * 0.54, 0.44),
+        (height * 0.14, width, depth, max(0.36, height * 0.34)),
+        (height * 0.42, width * 0.84, depth * 0.82, max(0.36, height * 0.34)),
+        (height * 0.68, width * 0.66, depth * 0.64, max(0.36, height * 0.32)),
+        (height * 0.90, width * 0.46, depth * 0.44, max(0.30, height * 0.28)),
     ]
     for z_off, w, d, th in tiers:
         p = c + rot_m @ Vector((0, 0, z_off))
         add_box(bm_roof, p, (w, d, th), (0, 0, yaw))
-    # 4 Swept upturned flying eaves (corner horns!)
+    # 4 firmly anchored upturned corner eaves overlapping main lower tier (zero floating planks!)
     for sx in (-1, 1):
         for sy in (-1, 1):
-            local_pt = Vector((sx * width * 0.51, sy * depth * 0.51, height * 0.22))
+            local_pt = Vector((sx * width * 0.44, sy * depth * 0.44, height * 0.16))
             p = c + rot_m @ local_pt
-            # Tilt corner horn dramatically upward!
-            horn_rot = (Euler((0, 0, yaw)).to_matrix() @ Euler((-sy * 0.42, sx * 0.42, 0)).to_matrix()).to_euler()
-            add_box(bm_roof, p, (width * 0.20, depth * 0.20, 0.26), horn_rot)
-            tip = c + rot_m @ Vector((sx * width * 0.58, sy * depth * 0.58, height * 0.46))
-            add_spike(bm_gold, p, tip, 0.16, 4)
-    # Under-eave ornate bracket rafters (Tokyo architectural trim) + curved roof ridge ribs!
+            horn_rot = (Euler((0, 0, yaw)).to_matrix() @ Euler((-sy * 0.22, sx * 0.22, 0)).to_matrix()).to_euler()
+            add_box(bm_roof, p, (width * 0.18, depth * 0.18, max(0.24, height * 0.20)), horn_rot)
+            tip = c + rot_m @ Vector((sx * width * 0.50, sy * depth * 0.50, height * 0.34))
+            add_spike(bm_gold, p, tip, min(0.16, width * 0.025), 4)
+    # Under-eave solid rafters tucked flush beneath the lower roof slab
     for bi in range(-2, 3):
         bx_off = bi * width * 0.18
-        add_box(bm_gold, c + rot_m @ Vector((bx_off, 0.0, -0.22)), (0.28, depth * 0.96, 0.28), (0, 0, yaw))
-    # Central golden roof ridge beam & twin upturned Shachihoko finials
+        add_box(bm_gold, c + rot_m @ Vector((bx_off, 0.0, -0.02)), (min(0.28, width * 0.04), depth * 0.92, min(0.22, height * 0.18)), (0, 0, yaw))
+    # Central golden roof ridge beam & twin upturned Shachihoko finials seated directly on top tier
     ridge_z = height * 1.02
-    add_box(bm_gold, c + rot_m @ Vector((0, 0, ridge_z)), (width * 0.58, 0.44, 0.42), (0, 0, yaw))
+    add_box(bm_gold, c + rot_m @ Vector((0, 0, ridge_z)), (width * 0.48, min(0.44, depth * 0.14), min(0.38, height * 0.28)), (0, 0, yaw))
     for sx in (-1, 1):
-        fp = c + rot_m @ Vector((sx * width * 0.30, 0, ridge_z + 0.12))
-        ft = c + rot_m @ Vector((sx * width * 0.36, 0, ridge_z + 1.05))
-        add_spike(bm_gold, fp, ft, 0.28, 4)
+        fp = c + rot_m @ Vector((sx * width * 0.22, 0, ridge_z + 0.08))
+        ft = c + rot_m @ Vector((sx * width * 0.27, 0, ridge_z + min(0.95, height * 0.52)))
+        add_spike(bm_gold, fp, ft, min(0.24, width * 0.03), 4)
 
 
 def add_torii_gate(bm_red, bm_dark, bm_gold, bm_lamp, center, width, height, yaw=0.0):
@@ -438,11 +553,12 @@ def build_map_1_sakura_shrine():
     m_dark = make_mat("sak_obsidian", (0.16, 0.15, 0.20, 1.0), metallic=0.22, roughness=0.48, tex_prefix="map_shrine_stone")
     m_gold = make_mat("sak_gold", (0.94, 0.74, 0.28, 1.0), metallic=0.86, roughness=0.22, tex_prefix="map_gilded_bronze")
     m_bark = make_mat("sak_bark", (0.18, 0.11, 0.10, 1.0), metallic=0.04, roughness=0.82, tex_prefix="map_tree_bark")
-    m_blos_a = make_mat("sak_blossom_pink", (0.98, 0.42, 0.64, 1.0), metallic=0.02, roughness=0.52, emit_rgba=(0.94, 0.26, 0.52, 1.0), emit_strength=0.45)
-    m_blos_b = make_mat("sak_blossom_pale", (1.0, 0.74, 0.84, 1.0), metallic=0.02, roughness=0.48, emit_rgba=(1.0, 0.58, 0.74, 1.0), emit_strength=0.32)
+    m_blos_a = make_foliage_card_mat("sak_blossom_foliage_pink", "foliage_sakura_card.png", (1.0, 0.68, 0.84, 1.0), (0.94, 0.30, 0.56, 1.0), emit_strength=0.14, roughness=0.58)
+    m_blos_b = make_foliage_card_mat("sak_blossom_foliage_pale", "foliage_sakura_card.png", (1.0, 0.90, 0.94, 1.0), (1.0, 0.66, 0.80, 1.0), emit_strength=0.12, roughness=0.54)
     m_lamp = make_mat("sak_lamp_glow", (1.0, 0.64, 0.26, 1.0), metallic=0.04, roughness=0.18, emit_rgba=(1.0, 0.52, 0.18, 1.0), emit_strength=4.8)
 
-    bm_red, bm_dark, bm_gold, bm_bark, bm_ba, bm_bb, bm_lamp = [bmesh.new() for _ in range(7)]
+    bm_red, bm_dark, bm_gold, bm_bark, bm_lamp = [bmesh.new() for _ in range(5)]
+    sak_clusters_a, sak_clusters_b = [], []
 
     # 1. Monumental North Grand Myojin Torii + Iconic Senbon Torii Procession receding into the Blood Moon!
     add_torii_gate(bm_red, bm_dark, bm_gold, bm_lamp, (0.0, 26.8, 0.0), 13.4, 14.2, 0.0)
@@ -490,7 +606,8 @@ def build_map_1_sakura_shrine():
                 blen = rng.uniform(3.2, 5.2)
                 bt = p2 + Vector((math.cos(ba) * blen, math.sin(ba) * blen, rng.uniform(-0.3, 2.2)))
                 add_cyl(bm_bark, p2, bt, 0.28, 0.10, 6)
-                add_foliage_cluster(bm_ba if b_k % 2 == 0 else bm_bb, bt, rng.uniform(2.6, 3.8), rng.uniform(2.4, 3.6), rng.uniform(1.1, 1.8), rng)
+                cl = (bt, rng.uniform(2.5, 3.6), rng.uniform(2.4, 3.4), rng.uniform(1.3, 1.9))
+                (sak_clusters_a if b_k % 2 == 0 else sak_clusters_b).append(cl)
 
     # Low stone courtyard curb with vermilion rail posts
     for i in range(32):
@@ -505,8 +622,8 @@ def build_map_1_sakura_shrine():
     add_mesh_obj("SakuraStone", bm_dark, m_dark)
     add_mesh_obj("SakuraGold", bm_gold, m_gold)
     add_mesh_obj("SakuraTrunks", bm_bark, m_bark)
-    add_mesh_obj("AnimSway_SakuraBlossomsPink", bm_ba, m_blos_a, smooth=False, pivot=(0, 8, 8))
-    add_mesh_obj("AnimSway_SakuraBlossomsPale", bm_bb, m_blos_b, smooth=False, pivot=(0, 8, 8))
+    add_foliage_card_mesh_obj("AnimSway_SakuraBlossomsPink", sak_clusters_a, m_blos_a, pivot=(0, 8, 8), cards_per_cluster=13, rng=rng)
+    add_foliage_card_mesh_obj("AnimSway_SakuraBlossomsPale", sak_clusters_b, m_blos_b, pivot=(0, 8, 8), cards_per_cluster=13, rng=rng)
     add_mesh_obj("SakuraLanterns", bm_lamp, m_lamp)
     # Hanging Swaying Crimson-Gold Chochin Lanterns beneath Grand North Torii!
     for li, lx in enumerate((-4.2, -1.6, 1.6, 4.2)):
@@ -687,11 +804,12 @@ def build_map_4_maple_courtyard():
     m_roof = make_mat("map4_azure_tile", (0.14, 0.19, 0.29, 1.0), metallic=0.32, roughness=0.36, tex_prefix="map_pagoda_roof")
     m_gold = make_mat("map4_gold", (0.94, 0.72, 0.24, 1.0), metallic=0.86, roughness=0.22, tex_prefix="map_gilded_bronze")
     m_shoji = make_mat("map4_shoji_warm", (1.0, 0.84, 0.52, 1.0), metallic=0.02, roughness=0.42, emit_rgba=(1.0, 0.74, 0.34, 1.0), emit_strength=1.45)
-    m_maple_r = make_mat("map4_maple_scarlet", (0.92, 0.14, 0.10, 1.0), metallic=0.02, roughness=0.56, emit_rgba=(0.76, 0.10, 0.06, 1.0), emit_strength=0.22)
-    m_maple_o = make_mat("map4_maple_amber", (0.98, 0.42, 0.10, 1.0), metallic=0.02, roughness=0.54, emit_rgba=(0.82, 0.32, 0.06, 1.0), emit_strength=0.20)
-    m_maple_g = make_mat("map4_maple_gold", (0.96, 0.74, 0.18, 1.0), metallic=0.02, roughness=0.52, emit_rgba=(0.72, 0.52, 0.10, 1.0), emit_strength=0.16)
+    m_maple_r = make_foliage_card_mat("map4_maple_foliage_scarlet", "foliage_maple_card.png", (1.0, 0.34, 0.24, 1.0), (0.76, 0.14, 0.08, 1.0), emit_strength=0.12, roughness=0.60)
+    m_maple_o = make_foliage_card_mat("map4_maple_foliage_amber", "foliage_maple_card.png", (1.0, 0.68, 0.30, 1.0), (0.82, 0.36, 0.08, 1.0), emit_strength=0.10, roughness=0.58)
+    m_maple_g = make_foliage_card_mat("map4_maple_foliage_gold", "foliage_maple_card.png", (1.0, 0.90, 0.42, 1.0), (0.72, 0.52, 0.12, 1.0), emit_strength=0.08, roughness=0.56)
 
-    bm_st, bm_wd, bm_rf, bm_gd, bm_sh, bm_mr, bm_mo, bm_mg = [bmesh.new() for _ in range(8)]
+    bm_st, bm_wd, bm_rf, bm_gd, bm_sh = [bmesh.new() for _ in range(5)]
+    maple_clusters = [[], [], []]
 
     # 1. Grand North 2-Tiered Eastern Palace Pavilion with Curved Swept Eaves, Steps & Warm Shoji Screens!
     add_box(bm_st, (0, 29.0, 0.9), (20.5, 8.2, 2.2))
@@ -708,11 +826,16 @@ def build_map_4_maple_courtyard():
     for mx in (-4.2, -2.1, 0.0, 2.1, 4.2):
         add_box(bm_wd, (mx, 27.05, 5.8), (0.22, 0.24, 4.8))
     add_box(bm_wd, (0, 27.05, 5.8), (13.0, 0.24, 0.22))
-    # Tier 1 & Tier 2 Authentic Sweeping Curved Pagoda Roofs!
+    # Tier 1 & Tier 2 Authentic Sweeping Curved Pagoda Roofs (solidly seated beams, columns & mullions — zero gap!)
     add_curved_pagoda_roof(bm_rf, bm_gd, (0, 28.8, 9.6), 23.2, 11.4, 2.8, 0.0)
     add_box(bm_wd, (0, 29.0, 13.6), (11.2, 5.2, 3.4))
-    add_box(bm_sh, (0, 26.3, 13.6), (7.8, 0.22, 2.0))
-    add_curved_pagoda_roof(bm_rf, bm_gd, (0, 29.0, 15.5), 16.4, 8.6, 2.4, 0.0)
+    add_box(bm_sh, (0, 26.3, 13.5), (7.8, 0.22, 2.2))
+    for sx2 in (-5.2, 5.2):
+        add_cyl(bm_wd, (sx2, 26.25, 11.8), (sx2, 26.25, 15.1), 0.36, 0.32, 8)
+    for mx2 in (-2.0, 0.0, 2.0):
+        add_box(bm_wd, (mx2, 26.18, 13.5), (0.20, 0.24, 2.4))
+    add_box(bm_wd, (0, 26.25, 14.88), (11.6, 0.50, 0.56))
+    add_curved_pagoda_roof(bm_rf, bm_gd, (0, 29.0, 15.05), 16.4, 8.6, 2.4, 0.0)
 
     # 2. Twin Flanking Moon-Viewing Pavilions on East & West!
     for sx in (-1, 1):
@@ -724,7 +847,8 @@ def build_map_4_maple_courtyard():
                 p = Vector((px, py, 1.4)) + Euler((0, 0, yaw)).to_matrix() @ Vector((cx_l, cy_l, 0))
                 add_cyl(bm_wd, p, p + Vector((0, 0, 5.8)), 0.36, 0.32, 8)
         add_box(bm_sh, (px, py, 4.6), (3.8, 3.8, 3.6), (0, 0, yaw))
-        add_curved_pagoda_roof(bm_rf, bm_gd, (px, py, 7.3), 11.8, 11.8, 2.2, yaw)
+        add_box(bm_wd, (px, py, 6.65), (6.2, 6.2, 1.25), (0, 0, yaw))
+        add_curved_pagoda_roof(bm_rf, bm_gd, (px, py, 7.0), 11.8, 11.8, 2.2, yaw)
 
     # 3. White Carved Stone Balustrades, Warm Lantern Posts & Multi-Color Autumn Maple Trees (3 Leaf Shades!)
     for i in range(18):
@@ -746,21 +870,20 @@ def build_map_4_maple_courtyard():
             top = Vector((tx + in_x * 1.8, ty + in_y * 1.8, rng.uniform(7.6, 10.6)))
             add_cyl(bm_wd, (tx, ty, -0.5), mid, 0.88, 0.58, 8)
             add_cyl(bm_wd, mid, top, 0.58, 0.30, 7)
-            bm_leaves = [bm_mr, bm_mo, bm_mg]
             for k in range(5):
                 ba = ang + math.pi + (k - 2.0) * 0.65
                 br = top + Vector((math.cos(ba) * rng.uniform(3.0, 4.8), math.sin(ba) * rng.uniform(3.0, 4.8), rng.uniform(-0.2, 2.0)))
                 add_cyl(bm_wd, top, br, 0.24, 0.09, 6)
-                add_foliage_cluster(bm_leaves[(i + k) % 3], br, rng.uniform(2.5, 3.7), rng.uniform(2.3, 3.4), rng.uniform(1.1, 1.7), rng)
+                maple_clusters[(i + k) % 3].append((br, rng.uniform(2.5, 3.6), rng.uniform(2.3, 3.4), rng.uniform(1.2, 1.8)))
 
     add_mesh_obj("CourtyardStone", bm_st, m_stone)
     add_mesh_obj("CourtyardTimber", bm_wd, m_wood)
     add_mesh_obj("CourtyardRoofs", bm_rf, m_roof)
     add_mesh_obj("CourtyardGold", bm_gd, m_gold)
     add_mesh_obj("CourtyardShoji", bm_sh, m_shoji)
-    add_mesh_obj("AnimSway_MapleScarlet", bm_mr, m_maple_r, pivot=(0, 6, 8))
-    add_mesh_obj("AnimSway_MapleAmber", bm_mo, m_maple_o, pivot=(0, 6, 8))
-    add_mesh_obj("AnimSway_MapleGold", bm_mg, m_maple_g, pivot=(0, 6, 8))
+    add_foliage_card_mesh_obj("AnimSway_MapleScarlet", maple_clusters[0], m_maple_r, pivot=(0, 6, 8), cards_per_cluster=13, rng=rng)
+    add_foliage_card_mesh_obj("AnimSway_MapleAmber", maple_clusters[1], m_maple_o, pivot=(0, 6, 8), cards_per_cluster=13, rng=rng)
+    add_foliage_card_mesh_obj("AnimSway_MapleGold", maple_clusters[2], m_maple_g, pivot=(0, 6, 8), cards_per_cluster=13, rng=rng)
     # Hanging Warm Palace Lanterns swaying gently under North Pavilion eaves!
     for li, lx in enumerate((-5.8, 5.8)):
         bm_pl4 = bmesh.new()
@@ -870,11 +993,12 @@ def build_map_6_snow_lightning():
     m_rock = make_mat("snow_cliff_ink", (0.14, 0.17, 0.24, 1.0), metallic=0.10, roughness=0.78, tex_prefix="map_snow_rock")
     m_snow = make_mat("snow_drift_white", (0.88, 0.93, 0.99, 1.0), metallic=0.02, roughness=0.56, tex_prefix="map_snow_rock")
     m_bark = make_mat("snow_pine_bark", (0.09, 0.08, 0.11, 1.0), metallic=0.04, roughness=0.88, tex_prefix="map_tree_bark")
-    m_pine = make_mat("snow_pine_needles", (0.14, 0.26, 0.30, 1.0), metallic=0.04, roughness=0.72)
+    m_pine = make_foliage_card_mat("snow_pine_foliage_cards", "foliage_pine_card.png", (0.94, 1.0, 1.0, 1.0), (0.35, 0.52, 0.64, 1.0), emit_strength=0.06, roughness=0.68)
     m_bronze = make_mat("snow_ancient_bronze", (0.58, 0.44, 0.24, 1.0), metallic=0.78, roughness=0.38, tex_prefix="map_gilded_bronze")
-    m_ice_glow = make_mat("snow_thunder_crystal", (0.48, 0.88, 1.0, 1.0), metallic=0.12, roughness=0.12, emit_rgba=(0.42, 0.86, 1.0, 1.0), emit_strength=4.2)
+    m_ice_glow = make_mat("snow_thunder_crystal", (0.48, 0.88, 1.0, 1.0), metallic=0.12, roughness=0.12, emit_rgba=(0.42, 0.86, 1.0, 1.0), emit_strength=3.2)
 
-    bm_rk, bm_sn, bm_bk, bm_pn, bm_br, bm_ic = [bmesh.new() for _ in range(6)]
+    bm_rk, bm_sn, bm_bk, bm_br, bm_ic = [bmesh.new() for _ in range(5)]
+    pine_clusters = []
 
     # 1. North Ruined Snow-Covered Mountain Shrine Gate + Suspended Ancient Bronze Thunder Bell!
     for sx in (-6.4, 6.4):
@@ -911,12 +1035,11 @@ def build_map_6_snow_lightning():
         bx, by = r * math.cos(ang), r * math.sin(ang)
         h_t = rng.uniform(8.5, 12.5)
         add_cyl(bm_bk, (bx, by, -0.4), (bx, by, h_t), 0.55, 0.18, 7)
-        # 3 layered angular dark-pine + white-snow bough tiers
+        # 3 layered alpine snow-dusted pine frond card tiers (zero bare low-poly cones!)
         for tier in range(3):
-            tz = h_t * (0.38 + tier * 0.24)
-            trad = (3.4 - tier * 0.78)
-            add_spike(bm_pn, (bx, by, tz), (bx, by, tz + 2.8), trad, 6)
-            add_spike(bm_sn, (bx, by, tz + 0.65), (bx, by, tz + 3.0), trad * 0.84, 6)
+            tz = h_t * (0.36 + tier * 0.25)
+            trad = (3.4 - tier * 0.72)
+            pine_clusters.append((Vector((bx, by, tz + 1.1)), trad, trad, 1.25))
 
     # 4. Towering Ink-Wash Himalayan Jagged Mountain Peaks encircling North/East/West Horizon!
     for i in range(18):
@@ -931,7 +1054,7 @@ def build_map_6_snow_lightning():
     add_mesh_obj("SummitInkCliffs", bm_rk, m_rock)
     add_mesh_obj("SummitSnowBlanket", bm_sn, m_snow)
     add_mesh_obj("SummitPineTrunks", bm_bk, m_bark)
-    add_mesh_obj("SummitPineBoughs", bm_pn, m_pine)
+    add_foliage_card_mesh_obj("AnimSway_SummitPineBoughs", pine_clusters, m_pine, pivot=(0, 8, 6), cards_per_cluster=14, rng=rng, droop=0.22)
     add_mesh_obj("AnimBell_ThunderBell", bm_bell, m_bronze, pivot=(0.0, 27.6, 12.4))
     add_mesh_obj("AnimBell_ThunderBellHalo", bm_bell_halo, m_ice_glow, pivot=(0.0, 27.6, 12.4))
     add_mesh_obj("SummitThunderCrystals", bm_ic, m_ice_glow)
@@ -939,11 +1062,24 @@ def build_map_6_snow_lightning():
 
 
 if __name__ == "__main__":
-    build_map_0_eclipse_observatory()
-    build_map_1_sakura_shrine()
-    build_map_2_astral_mirror()
-    build_map_3_volcanic_crater()
-    build_map_4_maple_courtyard()
-    build_map_5_split_planet()
-    build_map_6_snow_lightning()
-    print("ALL_7_MASTER_MAPS_EXPORTED_OK")
+    import sys
+    only_ids = None
+    if "--" in sys.argv:
+        extra = sys.argv[sys.argv.index("--") + 1:]
+        if "--only" in extra:
+            oi = extra.index("--only")
+            if oi + 1 < len(extra):
+                only_ids = {int(x.strip()) for x in extra[oi + 1].split(",") if x.strip().isdigit()}
+    builders = {
+        0: build_map_0_eclipse_observatory,
+        1: build_map_1_sakura_shrine,
+        2: build_map_2_astral_mirror,
+        3: build_map_3_volcanic_crater,
+        4: build_map_4_maple_courtyard,
+        5: build_map_5_split_planet,
+        6: build_map_6_snow_lightning,
+    }
+    for mid, fn in builders.items():
+        if only_ids is None or mid in only_ids:
+            fn()
+    print("ALL_SELECTED_MASTER_MAPS_EXPORTED_OK", sorted(only_ids) if only_ids else "ALL")
