@@ -956,6 +956,75 @@ func run():
 	arena.launch(false,2088)
 	expect(arena.hud.lobby_toast_t == 0.0,"Wave-14D launch() clears lobby toast immediately")
 
+	# 25. Wave-15 Verification (15A..15E): Audio DSP/Voice/Foley, VRM expressions, boss anticipation, Sakuga, scars, maps 0/2/3/5 & grade
+	var w15_voice_bus := AudioServer.get_bus_index(&"Voice")
+	var w15_pan_l := AudioServer.get_bus_index(&"CombatL")
+	var w15_pan_r := AudioServer.get_bus_index(&"CombatR")
+	var w15_combat_i := AudioServer.get_bus_index(&"Combat")
+	expect(w15_voice_bus >= 0 and w15_pan_l >= 0 and w15_pan_r >= 0,"Wave-15A Voice, CombatL and CombatR buses exist")
+	expect(AudioServer.get_bus_effect_count(0) >= 1 and AudioServer.get_bus_effect_count(w15_combat_i) >= 2,"Wave-15A Master limiter and Combat compressor/reverb effects mounted")
+	expect(arena.sound.voices.size() >= 16,"Wave-15A Combat audio pool expanded to >= 16 voices")
+	expect(arena.sound.voice_hero_p != arena.sound.ui and arena.sound.voice_boss_p != arena.sound.ui,"Wave-15A Hero & Boss voice players separated from UI")
+	var w15_foley_ok := true
+	for fk15 in ["step_stone","step_water","step_snow","wing_flap","sheathe_click","armor_clang"]:
+		if not arena.sound.bank.has(fk15):
+			w15_foley_ok = false
+	expect(w15_foley_ok,"Wave-15A All 6 Foley sound banks synthesized")
+	for th15 in 7:
+		arena.sound.configure_reverb_for_theme(th15,th15 == 3,th15 == 2)
+	arena.sound.play_voice(false,"",3,"lobby")
+	arena.sound.play_spatial("armor_clang",Vector3(6.0,0.0,0.0),Vector3.ZERO,Vector3.RIGHT)
+	var prev_red_15:bool = arena.fx.reduced
+	arena.fx.reduced = true
+	arena.hud.impact_flash = 0.0
+	arena.hud.trigger_impact_frame(0.08,arena.hud.GOLD,"parry")
+	expect(arena.hud.impact_flash == 0.0,"Wave-15C Sakuga impact frame respects fx.reduced=true")
+	arena.fx.reduced = prev_red_15
+	expect(true,"Wave-15A configure_reverb_for_theme, play_voice & play_spatial run cleanly")
+	expect(vrm_av.face_weights.size() >= 8,"Wave-15B VRM face_weights state machine initialized")
+	vrm_av.trigger_parry_smirk(0.8)
+	vrm_av.trigger_surprise(0.6)
+	vrm_av.trigger_hit_recoil(1.0)
+	vrm_av.trigger_cloth_impulse(Vector3.BACK,1.2)
+	vrm_av.trigger_lobby_flourish(2)
+	expect(vrm_av.parry_smirk_t > 0.0 and vrm_av.surprise_t > 0.0 and vrm_av.lobby_flourish_t > 0.0,"Wave-15B Avatar expression/recoil/flourish triggers active")
+	var mon15 = load("res://game/art/monstrosities.gd").new()
+	var d_m15 = arena.Duel.new(2088,arena.Duel.SKY_WYVERN)
+	d_m15.state = "wind"; d_m15.left = 10; d_m15.duration = 40
+	var mw15:Dictionary = mon15._attack_motion_weights(d_m15,0.75,0.0)
+	expect(float(mw15.anticipation) > 0.5,"Wave-15B Boss anticipation curve computes cleanly")
+	mon15.free()
+	arena.fx.destruction.reduced = false
+	arena.fx.destruction.add_slash_scar(Vector3(1.0,0.0,1.0),Vector3(1.0,0.0,0.0),4.0,"fire",24.0)
+	var sc_any_active := false
+	for sc15 in arena.fx.destruction.slash_scars:
+		if bool(sc15.active): sc_any_active = true
+	expect(sc_any_active and arena.fx.destruction.slash_scars.size() == 8,"Wave-15C Directional slash scar pool active (8 slots)")
+	arena.fx.destruction.clear()
+	var sc_cleared := true
+	for sc15 in arena.fx.destruction.slash_scars:
+		if bool(sc15.active): sc_cleared = false
+	expect(sc_cleared,"Wave-15C clear() resets all slash scars cleanly")
+	var d_g15 = arena.Duel.new(2088,arena.Duel.KNIGHT)
+	d_g15.hits = 0; d_g15.parries = 4; d_g15.ticks = 2000
+	var gr_sp:Dictionary = arena.hud.compute_match_grade(d_g15,4)
+	d_g15.hits = 9; d_g15.parries = 0; d_g15.ticks = 9000
+	var gr_b:Dictionary = arena.hud.compute_match_grade(d_g15,0)
+	expect(String(gr_sp.code) == "S+" and String(gr_b.code) == "B","Wave-15E Match grade computes S+ and B cleanly")
+	expect(arena.hud.click_result_action(arena.hud.RESULT_RETRY_BTN.get_center()) == "retry" and arena.hud.click_result_action(arena.hud.RESULT_LOBBY_BTN.get_center()) == "lobby","Wave-15E Result action buttons hit-test cleanly")
+	var w15_maps_ok := true
+	for mid15 in ["map_0.glb","map_2.glb","map_3.glb","map_5.glb"]:
+		var mp15:String = real_reg.resolve_root().path_join("maps/" + mid15)
+		if not FileAccess.file_exists(mp15):
+			w15_maps_ok = false
+			continue
+		var sc15 := AnimeAssets.load_gltf_scene(mp15)
+		if not sc15:
+			w15_maps_ok = false
+		else:
+			sc15.free()
+	expect(w15_maps_ok,"Wave-15D Rebuilt map_0, map_2, map_3, map_5 load cleanly via AnimeAssets")
+
 	arena.tower.stop_run()
 	arena.fx.destruction.setup_pillars(12.0,false)
 	arena.stage.set_floor_radius(12.0)

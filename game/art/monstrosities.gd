@@ -493,6 +493,31 @@ func sync_cel_mats(mats:Array[ShaderMaterial],flash_w:float,enrage_w:float):
 		m.set_shader_parameter("enrage",enrage_w)
 		m.set_shader_parameter("vein_strength",lerpf(0.76,1.72,enrage_w))
 
+func _attack_motion_weights(d,load:float,strike_w:float) -> Dictionary:
+	var wind:bool = d.state == "wind"
+	var antic := smoothstep(0.05,0.78,load) if wind else 0.0
+	var strike := (smoothstep(0.78,1.0,load) if wind else 0.0)
+	strike = maxf(strike,strike_w)
+	var recoil := (float(d.boss_flash) / 5.0) if (d.boss_flash > 0 and d.outcome == "") else 0.0
+	var settle := clampf(1.0 - smoothstep(0.0,0.65,strike_w),0.0,1.0) if d.state in ["recover","link"] else 0.0
+	return {
+		"anticipation":antic,
+		"strike":strike,
+		"recoil":recoil,
+		"settle":settle
+	}
+
+func _hit_stagger_side(d) -> float:
+	var rel:Vector3 = d.hero - d.boss
+	rel.y = 0.0
+	if rel.length_squared() < 0.001:
+		return 0.0
+	var side_dir:Vector3 = global_transform.basis.x
+	side_dir.y = 0.0
+	if side_dir.length_squared() < 0.001:
+		return 0.0
+	return clampf(rel.normalized().dot(side_dir.normalized()),-1.0,1.0)
+
 func pose(d, time:float, victory:=0.0):
 	if not visible: return
 	var did:int = d.get_instance_id()
@@ -517,50 +542,55 @@ func pose(d, time:float, victory:=0.0):
 	var wind:bool = d.state=="wind"
 	var load := (1.0-float(d.left)/float(maxi(1,d.duration))) if wind else 0.0
 	var strike_w := (1.0-smoothstep(0.0,16.0,float(d.duration-d.left))) if d.state in ["recover","link"] else 0.0
+	var mw := _attack_motion_weights(d,load,strike_w)
+	var antic_w:float = float(mw.anticipation)
+	var strike_pk:float = float(mw.strike)
+	var stag_side:float = _hit_stagger_side(d)
 	var down:bool = d.state=="break" or d.outcome=="won"
 	var fl_jolt := (float(d.boss_flash)/5.0) if (d.boss_flash>0 and d.outcome=="") else 0.0
 	var p2 := 1.25 if d.phase==2 else 1.0
 	var enrage_w := 1.0 if d.phase==2 else 0.0
 	var smooth_a := 1.0 if snap else (1.0-exp(-dt*10.5))
+	var defeat_w := smoothstep(0.05,0.95,victory) if d.outcome == "won" else 0.0
 
 	if active_id=="sky_wyvern":
 		sync_cel_mats(wyv_mats,fl_jolt,enrage_w)
-		var flap_spd := 4.4*p2 if wind else 2.8*p2
-		var flap := sin(time*flap_spd)
-		var lift_bob := -0.34*cos(time*flap_spd) # Body lifts naturally on downstroke!
+		var flap_spd := (1.2 if defeat_w > 0.2 else (4.4*p2 if wind else 2.8*p2))
+		var flap := sin(time*flap_spd) * (1.0 - defeat_w * 0.78)
+		var lift_bob := -0.34*cos(time*flap_spd) * (1.0 - defeat_w * 0.85) # Body lifts naturally on downstroke!
 		var goal_y := 3.12+lift_bob
 		var goal_pitch := 0.11*sin(time*flap_spd)
 		if wind:
 			if d.move=="swoop":
-				goal_y = lerpf(4.45,1.25,smoothstep(0.55,1.0,load))
-				goal_pitch = lerpf(0.32,-0.55,smoothstep(0.5,1.0,load))
+				goal_y = lerpf(4.45 + 0.55 * antic_w,1.15,strike_pk)
+				goal_pitch = lerpf(0.36 * antic_w,-0.58,strike_pk)
 			elif d.move=="breath":
-				goal_y = 2.45+0.42*sin(load*PI)
-				goal_pitch = 0.28*load
+				goal_y = 2.45+0.48*antic_w - 0.18*strike_pk
+				goal_pitch = 0.34*antic_w - 0.16*strike_pk
 			else:
-				goal_y = lerpf(4.55,0.98,smoothstep(0.65,1.0,load))
-				goal_pitch = lerpf(0.24,-0.38,load)
+				goal_y = lerpf(4.55 + 0.35 * antic_w,0.98,strike_pk)
+				goal_pitch = lerpf(0.28 * antic_w,-0.40,strike_pk)
 		elif strike_w>0.01:
 			goal_y = lerpf(1.45,3.12,1.0-strike_w)
 		if down:
-			goal_y = lerpf(1.10,0.65,victory)
-			goal_pitch = -0.35
-		var goal_roll := clampf(-yaw_rate*0.14+0.11*sin(time*1.5),-0.42,0.42)
-		var goal_jaw := -0.68*smoothstep(0.35,0.95,load) if (wind or strike_w>0.2) else (-0.12-0.08*sin(time*3.0))
+			goal_y = lerpf(1.10,0.48,defeat_w)
+			goal_pitch = lerpf(-0.35,-0.52,defeat_w)
+		var goal_roll := clampf(-yaw_rate*0.14+0.11*sin(time*1.5) + stag_side * 0.26 * fl_jolt,-0.46,0.46)
+		var goal_jaw := -0.74*maxf(antic_w,strike_pk) if (wind or strike_w>0.2) else (-0.12-0.08*sin(time*3.0))
 		wyv_y = lerpf(wyv_y,goal_y,smooth_a)
 		wyv_pitch = lerpf(wyv_pitch,goal_pitch,smooth_a)
 		wyv_roll = lerpf(wyv_roll,goal_roll,smooth_a)
 		wyv_jaw_cur = lerpf(wyv_jaw_cur,goal_jaw,smooth_a)
-		wyv_body.position = Vector3(0,wyv_y-0.24*fl_jolt,0.32*fl_jolt)
-		wyv_body.rotation = Vector3(wyv_pitch+0.18*fl_jolt,0.12*fl_jolt,wyv_roll)
-		var lag := sin(time*flap_spd-0.95)
-		var sweep_fwd := cos(time*flap_spd)*0.22
+		wyv_body.position = Vector3(stag_side * 0.18 * fl_jolt,wyv_y-0.24*fl_jolt,0.34*fl_jolt)
+		wyv_body.rotation = Vector3(wyv_pitch+0.18*fl_jolt,0.12*fl_jolt*stag_side,wyv_roll)
+		var lag := sin(time*flap_spd-0.95) * (1.0 - defeat_w * 0.78)
+		var sweep_fwd := cos(time*flap_spd)*0.22 + 0.28 * antic_w - 0.36 * strike_pk
 		for i in 2:
 			var sf := -1.0 if i==0 else 1.0
-			wyv_wings[i].rotation = Vector3(0.16+0.16*flap,sf*(0.16+sweep_fwd),sf*(0.56*flap-0.16 if not down else -0.65))
-			wyv_outers[i].rotation = Vector3(0.08*lag,0,sf*(0.52*lag-0.22 if not down else -0.52))
+			wyv_wings[i].rotation = Vector3(0.16+0.16*flap - 0.18 * antic_w + 0.22 * strike_pk,sf*(0.16+sweep_fwd),sf*(0.56*flap-0.16 - 0.32 * defeat_w if not down else -0.65 - 0.26 * defeat_w))
+			wyv_outers[i].rotation = Vector3(0.08*lag,0,sf*(0.52*lag-0.22 if not down else -0.52 - 0.24 * defeat_w))
 		for i in wyv_neck.size():
-			wyv_neck[i].rotation = Vector3(0.09*sin(time*3.0-float(i)*0.55)-(0.14 if wind and d.move=="breath" else 0.0),0.10*cos(time*2.0-float(i)*0.5)+clampf(yaw_rate*0.03,-0.12,0.12),0)
+			wyv_neck[i].rotation = Vector3(0.09*sin(time*3.0-float(i)*0.55)-(0.18 * antic_w if wind and d.move=="breath" else 0.0) + 0.14 * defeat_w,0.10*cos(time*2.0-float(i)*0.5)+clampf(yaw_rate*0.03,-0.12,0.12),0)
 		wyv_jaw.rotation.x = wyv_jaw_cur
 		wyv_breath.visible = not reduced and d.move=="breath" and ((wind and load>0.72) or strike_w>0.25) and d.outcome==""
 		for i in wyv_tail.size():
@@ -572,12 +602,12 @@ func pose(d, time:float, victory:=0.0):
 			var rn:Node3D = cr.root
 			rn.position = wyv_body.position
 			rn.rotation = wyv_body.rotation
-			_set_rig_bone(cr,"wing_l_0",Vector3(0.14 * flap,-(0.14 + sweep_fwd),-(0.52 * flap - 0.12 if not down else -0.58)))
-			_set_rig_bone(cr,"wing_l_1",Vector3(0.06 * lag,0.0,-(0.48 * lag - 0.18 if not down else -0.46)))
-			_set_rig_bone(cr,"wing_r_0",Vector3(0.14 * flap,(0.14 + sweep_fwd),(0.52 * flap - 0.12 if not down else -0.58)))
-			_set_rig_bone(cr,"wing_r_1",Vector3(0.06 * lag,0.0,(0.48 * lag - 0.18 if not down else -0.46)))
+			_set_rig_bone(cr,"wing_l_0",Vector3(0.14 * flap - 0.14 * antic_w + 0.18 * strike_pk,-(0.14 + sweep_fwd),-(0.52 * flap - 0.12 if not down else -0.58 - 0.22 * defeat_w)))
+			_set_rig_bone(cr,"wing_l_1",Vector3(0.06 * lag,0.0,-(0.48 * lag - 0.18 if not down else -0.46 - 0.20 * defeat_w)))
+			_set_rig_bone(cr,"wing_r_0",Vector3(0.14 * flap - 0.14 * antic_w + 0.18 * strike_pk,(0.14 + sweep_fwd),(0.52 * flap - 0.12 if not down else -0.58 - 0.22 * defeat_w)))
+			_set_rig_bone(cr,"wing_r_1",Vector3(0.06 * lag,0.0,(0.48 * lag - 0.18 if not down else -0.46 - 0.20 * defeat_w)))
 			for ni in 3:
-				_set_rig_bone(cr,"neck_" + str(ni),Vector3(0.08 * sin(time * 3.0 - float(ni) * 0.55) - (0.12 if wind and d.move == "breath" else 0.0),0.09 * cos(time * 2.0 - float(ni) * 0.5),0.0))
+				_set_rig_bone(cr,"neck_" + str(ni),Vector3(0.08 * sin(time * 3.0 - float(ni) * 0.55) - (0.16 * antic_w if wind and d.move == "breath" else 0.0) + 0.12 * defeat_w,0.09 * cos(time * 2.0 - float(ni) * 0.5),0.0))
 			_set_rig_bone(cr,"jaw",Vector3(wyv_jaw_cur * 0.72,0.0,0.0))
 			for ti in 4:
 				_set_rig_bone(cr,"tail_" + str(ti),Vector3(0.07 * sin(time * 3.2 - float(ti) * 0.6),0.22 * sin(time * 2.6 - float(ti) * 0.58),0.0))
@@ -586,41 +616,43 @@ func pose(d, time:float, victory:=0.0):
 		sync_cel_mats(sp_mats,fl_jolt,enrage_w)
 		var goal_rear := 0.0
 		if wind and d.move in ["cleave","twin","return"]:
-			goal_rear = smoothstep(0.15,0.85,load)*(1.0-smoothstep(0.86,1.0,load))
-		var goal_crouch := smoothstep(0.1,0.7,load) if (wind and d.move=="lance") else (0.55 if down else 0.0)
+			goal_rear = antic_w * (1.0 - strike_pk * 0.85)
+		var goal_crouch := maxf(antic_w * 0.75,strike_pk * 0.35) if (wind and d.move=="lance") else (0.55 + 0.32 * defeat_w if down else 0.0)
 		sp_rear_cur = lerpf(sp_rear_cur,goal_rear,smooth_a)
 		sp_crouch_cur = lerpf(sp_crouch_cur,goal_crouch,smooth_a)
 		# Velocity-coupled organic tetrapod crawl (legs settle gracefully when idle instead of frantic spinning!)
-		var move_w := clampf(horiz_speed*0.26,0.0,1.4)
-		sp_gait += dt*(1.4+move_w*8.8)*p2
-		sp_body.position = Vector3(0,1.28+0.68*sp_rear_cur-0.48*sp_crouch_cur+0.055*sin(time*4.2)-0.16*fl_jolt,0.28*fl_jolt)
-		sp_body.rotation = Vector3(0.58*sp_rear_cur-0.18*sp_crouch_cur+0.15*fl_jolt,0.14*fl_jolt,0.045*sin(sp_gait)*clampf(move_w,0.25,1.0))
-		sp_abdomen.rotation.x = -0.32*sp_rear_cur+0.09*sin(time*3.6)
+		var move_w := clampf(horiz_speed*0.26,0.0,1.4) * (1.0 - defeat_w * 0.85)
+		sp_gait += dt*(1.4+move_w*8.8)*p2 * (1.0 - defeat_w * 0.75)
+		var lunge_z := -0.45 * strike_pk if (wind or strike_w > 0.05) else 0.0
+		sp_body.position = Vector3(stag_side * 0.16 * fl_jolt,1.28+0.78*sp_rear_cur-0.52*sp_crouch_cur+0.055*sin(time*4.2)-0.16*fl_jolt,0.28*fl_jolt + lunge_z)
+		sp_body.rotation = Vector3(0.66*sp_rear_cur-0.22*sp_crouch_cur-0.24*strike_pk+0.15*fl_jolt,0.14*fl_jolt*stag_side,0.045*sin(sp_gait)*clampf(move_w,0.25,1.0) + stag_side * 0.18 * fl_jolt + 0.16 * defeat_w)
+		sp_abdomen.rotation.x = -0.34*sp_rear_cur+0.14*strike_pk+0.09*sin(time*3.6)
 		for i in 2:
 			var sf := -1.0 if i==0 else 1.0
-			var snap_m := 0.34*sin(time*8.5+float(i)*0.8)+(0.32 if wind else 0.0)
+			var snap_m := 0.34*sin(time*8.5+float(i)*0.8)+(0.38 * antic_w + 0.25 * strike_pk if wind else 0.0)
 			sp_mandibles[i].rotation.y = sf*snap_m
-		var lift_amp := lerpf(0.08,0.44,clampf(move_w,0.0,1.0))
-		var fwd_amp := lerpf(0.04,0.24,clampf(move_w,0.0,1.0))
+		var lift_amp := lerpf(0.08,0.44,clampf(move_w,0.0,1.0)) * (1.0 - defeat_w * 0.85)
+		var fwd_amp := lerpf(0.04,0.24,clampf(move_w,0.0,1.0)) * (1.0 - defeat_w * 0.85)
 		for leg in sp_legs:
 			var idx:int = int(leg.idx)
 			var sf:float = float(leg.side)
 			var phase := sp_gait+float(idx)*1.65+(PI if sf>0 else 0.0)
 			var step_h := maxf(0.0,sin(phase))*lift_amp
 			var step_f := cos(phase)*fwd_amp
-			var front_raise := (1.15 if idx==0 else 0.72)*sp_rear_cur if idx<=1 else 0.0
+			var front_raise := (1.28 if idx==0 else 0.82)*sp_rear_cur if idx<=1 else 0.0
+			var curl_d := -0.42 * defeat_w
 			leg.hip.rotation.y = float(leg.yaw0)+sf*step_f
-			leg.femur.rotation.z = sf*(0.62+step_h+front_raise-0.45*sp_crouch_cur)
-			leg.tibia.rotation.z = -sf*(1.12+0.32*step_h-0.45*front_raise-0.25*sp_crouch_cur)
+			leg.femur.rotation.z = sf*(0.62+step_h+front_raise-0.45*sp_crouch_cur + curl_d)
+			leg.tibia.rotation.z = -sf*(1.12+0.32*step_h-0.45*front_raise-0.25*sp_crouch_cur - curl_d * 0.8)
 		sp_light.light_energy = (5.4 if fl_jolt>0.1 else (3.6 if d.phase==2 else 2.4))*(1.0-victory)
 		if custom_rigs.has("arachnid") and (custom_rigs["arachnid"].root as Node3D).visible:
 			var cr:Dictionary = custom_rigs["arachnid"]
 			_sync_custom_mats(cr,fl_jolt,enrage_w)
 			var rn:Node3D = cr.root
-			rn.position = Vector3(0.0,0.58 * sp_rear_cur - 0.36 * sp_crouch_cur + 0.04 * sin(time * 4.2) - 0.12 * fl_jolt,0.22 * fl_jolt)
-			rn.rotation = Vector3(0.46 * sp_rear_cur - 0.14 * sp_crouch_cur + 0.12 * fl_jolt,0.10 * fl_jolt,0.035 * sin(sp_gait) * clampf(move_w,0.25,1.0))
-			_set_rig_bone(cr,"abdomen",Vector3(-0.24 * sp_rear_cur + 0.07 * sin(time * 3.6),0.0,0.0))
-			var snap_m0 := 0.28 * sin(time * 8.5) + (0.28 if wind else 0.0)
+			rn.position = Vector3(stag_side * 0.14 * fl_jolt,0.62 * sp_rear_cur - 0.38 * sp_crouch_cur + 0.04 * sin(time * 4.2) - 0.12 * fl_jolt,0.22 * fl_jolt + lunge_z * 0.72)
+			rn.rotation = Vector3(0.52 * sp_rear_cur - 0.16 * sp_crouch_cur - 0.20 * strike_pk + 0.12 * fl_jolt,0.10 * fl_jolt * stag_side,0.035 * sin(sp_gait) * clampf(move_w,0.25,1.0) + stag_side * 0.14 * fl_jolt + 0.14 * defeat_w)
+			_set_rig_bone(cr,"abdomen",Vector3(-0.26 * sp_rear_cur + 0.12 * strike_pk + 0.07 * sin(time * 3.6),0.0,0.0))
+			var snap_m0 := 0.28 * sin(time * 8.5) + (0.34 * antic_w + 0.20 * strike_pk if wind else 0.0)
 			_set_rig_bone(cr,"mand_l",Vector3(0.0,-snap_m0,0.0))
 			_set_rig_bone(cr,"mand_r",Vector3(0.0,snap_m0,0.0))
 			for s_i in 2:
@@ -630,35 +662,39 @@ func pose(d, time:float, victory:=0.0):
 					var ph := sp_gait + float(idx) * 1.65 + (PI if sf > 0.0 else 0.0)
 					var step_h := maxf(0.0,sin(ph)) * lift_amp * 0.72
 					var step_f := cos(ph) * fwd_amp * 0.85
-					var front_r := (0.68 if idx == 0 else 0.42) * sp_rear_cur if idx <= 1 else 0.0
+					var front_r := (0.76 if idx == 0 else 0.48) * sp_rear_cur if idx <= 1 else 0.0
+					var curl_c := -0.34 * defeat_w
 					_set_rig_bone(cr,"leg_%s_%d_hip" % [s_nm,idx],Vector3(0.0,sf * step_f,0.0))
-					_set_rig_bone(cr,"leg_%s_%d_fem" % [s_nm,idx],Vector3(0.0,0.0,sf * (step_h + front_r - 0.28 * sp_crouch_cur)))
-					_set_rig_bone(cr,"leg_%s_%d_tib" % [s_nm,idx],Vector3(0.0,0.0,-sf * (0.25 * step_h - 0.30 * front_r)))
+					_set_rig_bone(cr,"leg_%s_%d_fem" % [s_nm,idx],Vector3(0.0,0.0,sf * (step_h + front_r - 0.28 * sp_crouch_cur + curl_c)))
+					_set_rig_bone(cr,"leg_%s_%d_tib" % [s_nm,idx],Vector3(0.0,0.0,-sf * (0.25 * step_h - 0.30 * front_r - curl_c * 0.8)))
 
 	elif active_id=="eldritch":
 		sync_cel_mats(el_mats,fl_jolt,enrage_w)
-		var goal_h := (2.95+0.32*sin(time*1.9)) if not down else lerpf(1.65,0.9,victory)
+		var goal_h := (2.95+0.32*sin(time*1.9) + 0.35 * antic_w - 0.24 * strike_pk) if not down else lerpf(1.65,0.72,defeat_w)
 		el_hover_cur = lerpf(el_hover_cur,goal_h,smooth_a)
-		el_core.position = Vector3(0,el_hover_cur-0.22*fl_jolt,0.30*fl_jolt)
-		el_core.rotation = Vector3(0.18*fl_jolt,0.14*sin(time*1.0),0.09*cos(time*1.2))
+		el_core.position = Vector3(stag_side * 0.16 * fl_jolt,el_hover_cur-0.22*fl_jolt,0.30*fl_jolt)
+		el_core.rotation = Vector3(0.18*fl_jolt + 0.22 * defeat_w,0.14*sin(time*1.0),0.09*cos(time*1.2) + stag_side * 0.20 * fl_jolt + 0.28 * defeat_w)
 		var to_p:Vector3 = (d.hero+Vector3.UP*1.1-global_position-el_core.position)
 		if to_p.length_squared()>0.05:
 			var local_to := global_transform.basis.inverse()*to_p.normalized()
 			var goal_eye := Vector3(clampf(local_to.y*0.65,-0.55,0.55),clampf(atan2(-local_to.x,-local_to.z),-0.65,0.65),0)
 			el_eye_rot = el_eye_rot.lerp(goal_eye,smooth_a)
 			el_eye.rotation = el_eye_rot
-		var ring_spd := 0.25 if down else (2.2*p2 if wind else 1.0*p2)
-		el_rings[0].rotation = Vector3(time*0.85*ring_spd,time*1.25*ring_spd,0.4)
-		el_rings[1].rotation = Vector3(-time*1.05*ring_spd,0.6,time*1.45*ring_spd)
-		el_rings[2].rotation = Vector3(0.8,-time*0.75*ring_spd,-time*1.15*ring_spd)
-		var whip_amp := 0.56 if (wind or strike_w>0.1) else 0.30
+		var ring_spd := (0.25 * (1.0 - defeat_w * 0.82)) if down else ((0.45 + 2.4 * strike_pk) * p2 if wind else 1.0*p2)
+		var ring_scale := lerpf(1.0,0.82,antic_w * (1.0 - strike_pk)) * (1.0 - defeat_w * 0.18)
+		el_rings[0].rotation = Vector3(time*0.85*ring_spd,time*1.25*ring_spd,0.4 + 0.35 * defeat_w)
+		el_rings[1].rotation = Vector3(-time*1.05*ring_spd,0.6 - 0.32 * defeat_w,time*1.45*ring_spd)
+		el_rings[2].rotation = Vector3(0.8 + 0.25 * defeat_w,-time*0.75*ring_spd,-time*1.15*ring_spd)
+		for ri in 3:
+			el_rings[ri].scale = Vector3.ONE * ring_scale
+		var whip_amp := (0.64 * strike_pk + 0.42 * antic_w) if (wind or strike_w>0.1) else 0.30 * (1.0 - defeat_w * 0.72)
 		for t_i in el_tentacles.size():
 			var segs:Array = el_tentacles[t_i]
 			var base_a := TAU*float(t_i)/8.0
 			for s_i in segs.size():
 				var seg:Node3D = segs[s_i]
 				var w_v := sin(time*3.4*p2-float(s_i)*0.82+float(t_i)*1.15)
-				var splay := (0.48+0.42*load) if s_i==0 else 0.22
+				var splay := (0.48+0.50*strike_pk-0.18*antic_w) if s_i==0 else 0.22
 				seg.rotation = Vector3(
 					cos(base_a)*splay+whip_amp*w_v,
 					0.14*sin(time*2.0+float(t_i)),
@@ -673,9 +709,9 @@ func pose(d, time:float, victory:=0.0):
 			rn.position = el_core.position
 			rn.rotation = el_core.rotation
 			_set_rig_bone(cr,"eye",el_eye_rot)
-			_set_rig_bone(cr,"ring_0",Vector3(time * 0.85 * ring_spd,time * 1.25 * ring_spd,0.4))
-			_set_rig_bone(cr,"ring_1",Vector3(-time * 1.05 * ring_spd,0.6,time * 1.45 * ring_spd))
-			_set_rig_bone(cr,"ring_2",Vector3(0.8,-time * 0.75 * ring_spd,-time * 1.15 * ring_spd))
+			_set_rig_bone(cr,"ring_0",Vector3(time * 0.85 * ring_spd,time * 1.25 * ring_spd,0.4 + 0.35 * defeat_w))
+			_set_rig_bone(cr,"ring_1",Vector3(-time * 1.05 * ring_spd,0.6 - 0.32 * defeat_w,time * 1.45 * ring_spd))
+			_set_rig_bone(cr,"ring_2",Vector3(0.8 + 0.25 * defeat_w,-time * 0.75 * ring_spd,-time * 1.15 * ring_spd))
 			for ti in 8:
 				for si in 3:
 					var w_v := sin(time * 3.4 * p2 - float(si) * 0.82 + float(ti) * 1.15)

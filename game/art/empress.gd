@@ -173,9 +173,14 @@ func pose(d,time:float,victory:=0.0):
 	wave *= 1.0-fall
 	var cast:float = 1.0-smoothstep(0,16,d.duration-d.left) if d.state=="recover" and d.move!="prism" else 0.0
 	var shift:float = sin(PI*d.left/d.duration) if d.state=="shift" else 0.0
-	body.position.y = lerpf(0.09+sin(time*2.3)*0.047*(1.0-beam)+0.45*wave+0.35*shift,0.052 if victory>0.0 else -0.18,fall)
+	var rel_h:Vector3 = d.hero - d.boss
+	rel_h.y = 0.0
+	var side_b := clampf(rel_h.normalized().dot(global_transform.basis.x.normalized()),-1.0,1.0) if (rel_h.length_squared() > 0.001 and global_transform.basis.x.length_squared() > 0.001) else 0.0
+	var defeat_e := smoothstep(0.05,0.95,victory) if d.outcome == "won" else 0.0
+	body.position.y = lerpf(0.09+sin(time*2.3)*0.047*(1.0-beam)+0.45*wave+0.35*shift,0.052 if victory>0.0 else -0.18,fall) - 0.14 * defeat_e
 	var jolt := art_reaction(d)*(1.0-beam)
 	body.rotation.x = lerpf(0.12*mark-0.17*cast,-0.12 if victory>0.0 else -0.38,fall)+0.093*jolt
+	body.rotation.z = side_b * 0.11 * jolt + 0.08 * defeat_e
 	# Local forward is the locked incoming segment. Look down to the mirror
 	# before the arm extends, then uncurl the casting hand from index to pinky.
 	var sight := smoothstep(0.0,0.36,beam)
@@ -227,10 +232,10 @@ func pose(d,time:float,victory:=0.0):
 			ch.visible = not using_c
 	if using_c:
 		var rn:Node3D = custom_rig.root
-		rn.position = Vector3(0.0,body.position.y * 0.85,0.0)
-		rn.rotation = Vector3(body.rotation.x * 0.75,0.0,0.0)
 		var enrage_w := 1.0 if d.phase == 2 else 0.0
 		var fl_w := (float(d.boss_flash) / 5.0) if (d.boss_flash > 0 and d.outcome == "") else 0.0
+		rn.position = Vector3(side_b * 0.10 * fl_w,body.position.y * 0.85,0.0)
+		rn.rotation = Vector3(body.rotation.x * 0.75,0.0,body.rotation.z * 0.85)
 		for gm in custom_rig.glow_mats:
 			var m := gm as StandardMaterial3D
 			m.emission_energy_multiplier = clampf(float(m.get_meta("base_en",0.50)) * (1.0 + 0.30 * enrage_w + 0.42 * fl_w),0.38,0.88)

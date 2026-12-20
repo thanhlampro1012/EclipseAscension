@@ -469,7 +469,7 @@ def build_map_0_eclipse_observatory():
     m_marble = make_mat("obs_marble", (0.28, 0.34, 0.46, 1.0), metallic=0.18, roughness=0.44, tex_prefix="map_obs_stone")
     m_slate = make_mat("obs_slate", (0.14, 0.18, 0.28, 1.0), metallic=0.24, roughness=0.58, tex_prefix="map_obs_stone")
     m_gold = make_mat("obs_gold", (0.92, 0.70, 0.28, 1.0), metallic=0.88, roughness=0.22, tex_prefix="map_gilded_bronze")
-    m_amber = make_mat("obs_amber_fire", (1.0, 0.62, 0.18, 1.0), metallic=0.05, roughness=0.18, emit_rgba=(1.0, 0.56, 0.12, 1.0), emit_strength=4.6)
+    m_amber = make_mat("obs_amber_fire", (1.0, 0.62, 0.18, 1.0), metallic=0.05, roughness=0.18, emit_rgba=(1.0, 0.56, 0.12, 1.0), emit_strength=2.3)
 
     bm_m, bm_s, bm_g, bm_a = bmesh.new(), bmesh.new(), bmesh.new(), bmesh.new()
 
@@ -529,6 +529,34 @@ def build_map_0_eclipse_observatory():
         add_fluted_column(bm_isl_m, bm_isl_g, ix, iy, iz + 9.5, 1.4, True, rng)
         add_ring(bm_isl_g, (ix, iy, iz + 12.5), 3.4, 0.24, (0.2, 0.3, 0.1), 20, 6)
 
+    # Wave-15D: Astronomical sundial crest on North Arch, broken East/West viaduct arches & floating bronze braziers
+    add_ring(bm_g, (0.0, 26.2, 18.8), 3.2, 0.22, (math.pi * 0.5, 0.0, 0.0), 28, 6)
+    for tk in range(12):
+        ta = tk * math.tau / 12.0
+        add_box(bm_g, (2.6 * math.cos(ta), 26.1, 18.8 + 2.6 * math.sin(ta)), (0.95, 0.22, 0.16), (0.0, ta, 0.0))
+    for side_v in (-1, 1):
+        for va in (0.12, 0.48):
+            a0 = va if side_v > 0 else (math.pi - va)
+            x0, y0 = 27.6 * math.cos(a0), 27.6 * math.sin(a0)
+            a1 = (va + 0.34) if side_v > 0 else (math.pi - va - 0.34)
+            x1, y1 = 27.6 * math.cos(a1), 27.6 * math.sin(a1)
+            mx, my = (x0 + x1) * 0.5, (y0 + y1) * 0.5
+            yaw_v = math.atan2(y1 - y0, x1 - x0)
+            add_box(bm_m, (mx, my, 8.2), (6.2, 1.45, 1.1), (0.0, 0.0, yaw_v))
+            add_box(bm_g, (mx, my, 8.9), (6.4, 1.65, 0.24), (0.0, 0.0, yaw_v))
+    bm_brz_g, bm_brz_a = bmesh.new(), bmesh.new()
+    for bi in range(6):
+        ba = math.radians(18 + bi * 28.8)
+        bx, by = 24.4 * math.cos(ba), 24.4 * math.sin(ba)
+        bz = 5.4 + (1.2 if bi % 2 == 0 else 0.0)
+        add_cyl(bm_brz_g, (bx, by, bz - 0.4), (bx, by, bz + 0.5), 0.52, 0.92, 8)
+        add_spike(bm_brz_a, (bx, by, bz + 0.5), (bx, by, bz + 2.0), 0.48, 5)
+    for pi in range(8):
+        pa = math.radians(-12 + pi * 29.0)
+        if is_south_camera(pa):
+            continue
+        add_cyl(bm_s, (29.8 * math.cos(pa), 29.8 * math.sin(pa), -0.3), (29.8 * math.cos(pa), 29.8 * math.sin(pa), 1.4), 1.35, 1.1, 8)
+
     add_mesh_obj("ObsMarble", bm_m, m_marble)
     add_mesh_obj("ObsSlate", bm_s, m_slate)
     add_mesh_obj("ObsGold", bm_g, m_gold)
@@ -540,6 +568,8 @@ def build_map_0_eclipse_observatory():
     add_mesh_obj("AnimBob_SkyIslandsRock", bm_isl_s, m_slate, pivot=(0, 32, 8))
     add_mesh_obj("AnimBob_SkyIslandsMarble", bm_isl_m, m_marble, pivot=(0, 32, 8))
     add_mesh_obj("AnimBob_SkyIslandsGold", bm_isl_g, m_gold, pivot=(0, 32, 8))
+    add_mesh_obj("AnimBob_BraziersGold", bm_brz_g, m_gold, pivot=(0, 14, 6))
+    add_mesh_obj("AnimBob_BraziersGlow", bm_brz_a, m_amber, pivot=(0, 14, 6))
     export_map(os.path.join(MAPS_DIR, "map_0.glb"))
 
 
@@ -645,7 +675,7 @@ def build_map_2_astral_mirror():
     m_marble = make_mat("mir_white_marble", (0.52, 0.64, 0.84, 1.0), metallic=0.32, roughness=0.22, emit_strength=0.45, tex_prefix="map_astral_marble")
     m_indigo = make_mat("mir_indigo_stone", (0.12, 0.20, 0.38, 1.0), metallic=0.45, roughness=0.28, tex_prefix="map_obs_stone")
     m_gold = make_mat("mir_celestial_gold", (0.94, 0.78, 0.36, 1.0), metallic=0.90, roughness=0.18, tex_prefix="map_gilded_bronze")
-    m_glass = make_mat("mir_crystal", (0.48, 0.90, 1.0, 1.0), metallic=0.78, roughness=0.06, emit_rgba=(0.28, 0.78, 1.0, 1.0), emit_strength=2.4)
+    m_glass = make_mat("mir_crystal", (0.48, 0.90, 1.0, 1.0), metallic=0.78, roughness=0.06, emit_rgba=(0.28, 0.78, 1.0, 1.0), emit_strength=1.85)
 
     bm_m, bm_i, bm_g, bm_c = [bmesh.new() for _ in range(4)]
 
@@ -699,6 +729,28 @@ def build_map_2_astral_mirror():
         add_box(bm_i, (x, y, 0.28), (4.4, 1.05, 0.58), (0, 0, a + math.pi * 0.5))
         add_box(bm_g, (x, y, 0.62), (4.2, 0.24, 0.14), (0, 0, a + math.pi * 0.5))
 
+    # Wave-15D: Gothic Rose Window (12 bronze-gold mullions), North marble steps & 8-point star plinths
+    rose_c = (0.0, 26.8, 16.5)
+    add_ring(bm_g, rose_c, 4.4, 0.22, (math.pi * 0.5, 0.0, 0.0), 32, 6)
+    add_ring(bm_g, rose_c, 2.1, 0.14, (math.pi * 0.5, 0.0, 0.0), 24, 6)
+    for rk in range(12):
+        ra = rk * math.tau / 12.0
+        add_cyl(bm_g, rose_c, (4.35 * math.cos(ra), 26.8, 16.5 + 4.35 * math.sin(ra)), 0.08, 0.06, 6)
+    for st_k in range(4):
+        add_box(bm_m, (0.0, 23.6 + st_k * 0.95, 0.18 + st_k * 0.22), (11.2 - st_k * 0.7, 1.05, 0.36))
+    for i in range(12):
+        ang = i * math.tau / 12.0
+        if is_south_camera(ang) or abs(ang - math.pi * 0.5) < 0.30:
+            continue
+        r = 26.8
+        x, y = r * math.cos(ang), r * math.sin(ang)
+        add_box(bm_g, (x, y, 0.18), (4.2, 2.8, 0.22), (0, 0, ang + math.pi * 0.5))
+        add_box(bm_g, (x, y, 0.22), (3.1, 3.1, 0.22), (0, 0, ang + math.pi * 0.75))
+        tx, ty = -math.sin(ang), math.cos(ang)
+        for sd in (-2.05, 2.05):
+            add_cyl(bm_m, (x + tx * sd, y + ty * sd, 0.2), (x + tx * sd, y + ty * sd, 5.2), 0.22, 0.16, 8)
+            add_spike(bm_g, (x + tx * sd, y + ty * sd, 5.2), (x + tx * sd, y + ty * sd, 6.4), 0.20, 6)
+
     add_mesh_obj("MirrorMarble", bm_m, m_marble)
     add_mesh_obj("MirrorIndigo", bm_i, m_indigo)
     add_mesh_obj("MirrorGold", bm_g, m_gold)
@@ -718,8 +770,8 @@ def build_map_3_volcanic_crater():
     rng = random.Random(303)
     m_obsidian = make_mat("crater_obsidian", (0.10, 0.11, 0.16, 1.0), metallic=0.38, roughness=0.18, emit_strength=0.95, tex_prefix="map_volcanic_rock")
     m_basalt = make_mat("crater_basalt", (0.19, 0.16, 0.21, 1.0), metallic=0.14, roughness=0.68, emit_strength=0.55, tex_prefix="map_volcanic_rock")
-    m_magma = make_mat("crater_magenta_core", (1.0, 0.30, 0.62, 1.0), metallic=0.06, roughness=0.12, emit_rgba=(1.0, 0.22, 0.56, 1.0), emit_strength=4.5)
-    m_ember = make_mat("crater_ember_lava", (1.0, 0.44, 0.14, 1.0), metallic=0.05, roughness=0.16, emit_rgba=(1.0, 0.36, 0.08, 1.0), emit_strength=3.8)
+    m_magma = make_mat("crater_magenta_core", (1.0, 0.30, 0.62, 1.0), metallic=0.06, roughness=0.12, emit_rgba=(1.0, 0.22, 0.56, 1.0), emit_strength=2.35)
+    m_ember = make_mat("crater_ember_lava", (1.0, 0.44, 0.14, 1.0), metallic=0.05, roughness=0.16, emit_rgba=(1.0, 0.36, 0.08, 1.0), emit_strength=2.15)
 
     bm_obs, bm_bas, bm_mag, bm_emb = [bmesh.new() for _ in range(4)]
 
@@ -784,12 +836,30 @@ def build_map_3_volcanic_crater():
         target_bm = bm_sh0 if k % 2 == 0 else bm_sh1
         add_rock_crag(target_bm, (r * math.cos(ang), r * math.sin(ang), z), rng.uniform(0.75, 1.75), rng.uniform(1.8, 4.2), (rng.uniform(-0.6, 0.6), rng.uniform(-0.6, 0.6), rng.uniform(0, 3)), rng, 5)
 
+    # Wave-15D: Hexagonal stepped basalt pillar clusters along East/West ridges & 4 swaying obsidian chains on North Maw
+    for side_b in (-1, 1):
+        for cl in range(3):
+            ca = math.radians(16 + cl * 18) if side_b > 0 else math.radians(164 - cl * 18)
+            cx, cy = 31.8 * math.cos(ca), 31.8 * math.sin(ca)
+            for hp in range(5):
+                ox, oy = cx + rng.uniform(-2.6, 2.6), cy + rng.uniform(-2.6, 2.6)
+                ph = 3.2 + hp * 2.1 + rng.uniform(-0.6, 1.2)
+                add_cyl(bm_bas, (ox, oy, -0.5), (ox, oy, ph), 1.05, 0.96, 6)
+                add_box(bm_emb, (ox, oy, 0.28), (1.35, 1.35, 0.14), (0, 0, hp * 0.6))
+    bm_chains = bmesh.new()
+    for ch_x in (-5.2, -2.8, 2.8, 5.2):
+        top_z = 16.0 - abs(ch_x) * 0.32
+        for lk in range(6):
+            lz = top_z - lk * 1.15
+            add_ring(bm_chains, (ch_x, 28.8, lz), 0.42, 0.11, (math.pi * 0.5, 0.0, (math.pi * 0.5 if lk % 2 else 0.0)), 12, 6)
+
     add_mesh_obj("CraterObsidian", bm_obs, m_obsidian)
     add_mesh_obj("CraterBasaltCliffs", bm_bas, m_basalt)
     add_mesh_obj("CraterMagentaCrystals", bm_mag, m_magma)
     add_mesh_obj("CraterLavaSeams", bm_emb, m_ember)
     add_mesh_obj("AnimOrbit_LavaShards0", bm_sh0, m_obsidian, pivot=(0.0, 0.0, 11.0))
     add_mesh_obj("AnimOrbit_LavaShards1", bm_sh1, m_obsidian, pivot=(0.0, 0.0, 12.5))
+    add_mesh_obj("AnimSway_Chains", bm_chains, m_obsidian, pivot=(0.0, 28.8, 15.2))
     export_map(os.path.join(MAPS_DIR, "map_3.glb"))
 
 
@@ -901,7 +971,7 @@ def build_map_5_split_planet():
     rng = random.Random(505)
     m_ruin = make_mat("ref4_megalith_stone", (0.24, 0.30, 0.38, 1.0), metallic=0.14, roughness=0.72, emit_strength=0.65, tex_prefix="map_planet_ruin")
     m_dark = make_mat("ref4_basalt_slab", (0.12, 0.16, 0.22, 1.0), metallic=0.18, roughness=0.66, tex_prefix="map_obs_stone")
-    m_teal = make_mat("ref4_teal_rift", (0.22, 0.94, 1.0, 1.0), metallic=0.10, roughness=0.14, emit_rgba=(0.18, 0.92, 1.0, 1.0), emit_strength=4.8)
+    m_teal = make_mat("ref4_teal_rift", (0.22, 0.94, 1.0, 1.0), metallic=0.10, roughness=0.14, emit_rgba=(0.18, 0.92, 1.0, 1.0), emit_strength=2.35)
     m_planet = make_mat("ref4_planet_crust", (0.14, 0.46, 0.62, 1.0), metallic=0.06, roughness=0.66, emit_strength=0.95, tex_prefix="map_planet_ruin")
 
     bm_r, bm_d, bm_t, bm_pl = [bmesh.new() for _ in range(4)]
@@ -981,6 +1051,23 @@ def build_map_5_split_planet():
     add_mesh_obj("SplitPlanetCrust", bm_pl, m_planet)
     add_mesh_obj("AnimDrift_PlanetShards", bm_pshard, m_dark, pivot=(1.5, 65.0, 25.5))
     add_mesh_obj("AnimPulse_PlanetCore", bm_pcore, m_teal, smooth=True, pivot=(1.0, 72.0, 24.0))
+    # Wave-15D: Broken megalith cross-lintels, fallen rune column drums & orbiting mid-ground ruin shard ring
+    bm_extra_r, bm_extra_t, bm_orb_r = bmesh.new(), bmesh.new(), bmesh.new()
+    for side_m in (-1, 1):
+        add_box(bm_extra_r, (side_m * 14.5, 23.2, 12.6), (9.8, 1.8, 1.35), (0.0, side_m * 0.14, -side_m * 0.34))
+        add_box(bm_extra_r, (side_m * 22.8, 13.8, 10.4), (7.6, 1.6, 1.25), (0.0, -side_m * 0.18, side_m * 0.88))
+        for dk in range(3):
+            dx, dy = side_m * (24.5 + dk * 2.2), 2.0 + dk * 4.5
+            add_cyl(bm_extra_r, (dx, dy, 0.9), (dx + side_m * 1.4, dy + 1.8, 0.85), 1.05, 0.98, 10)
+            add_ring(bm_extra_t, (dx + side_m * 0.7, dy + 0.9, 0.92), 1.06, 0.08, (math.pi * 0.38, 0.0, 0.65), 16, 6)
+    for rk in range(12):
+        ra = math.radians(-12 + rk * 18.5)
+        rr = 34.5 + rng.uniform(-2.0, 3.5)
+        rz = 10.0 + rng.uniform(-2.5, 7.5)
+        add_rock_crag(bm_orb_r, (rr * math.cos(ra), rr * math.sin(ra), rz), rng.uniform(0.9, 1.6), rng.uniform(2.0, 3.8), (rng.uniform(-0.5, 0.5), rng.uniform(-0.5, 0.5), ra), rng, 5)
+    add_mesh_obj("SplitPlanetExtraLintels", bm_extra_r, m_ruin)
+    add_mesh_obj("SplitPlanetExtraRunes", bm_extra_t, m_teal)
+    add_mesh_obj("AnimOrbit_RuinShards", bm_orb_r, m_ruin, pivot=(0.0, 8.0, 12.0))
     export_map(os.path.join(MAPS_DIR, "map_5.glb"))
 
 

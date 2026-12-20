@@ -376,23 +376,23 @@ func follow_victory_finisher(d, dt:float, boss_pos:Vector3, u:float):
 	var look_pt:Vector3
 	var goal_fov := 46.0
 	var roll := 0.0
-	if u < 0.38:
-		var t1 := smoothstep(0.0,0.38,u)
+	if u < 0.36:
+		var t1 := smoothstep(0.0,0.36,u)
 		# Beat 1: Dramatic low-angle sweep framing the shattering Boss burst behind the Hero!
 		var mid := h_pos.lerp(boss_pos,0.48)
 		cam_target = mid - fwd * lerpf(4.8,5.6,t1) + side * lerpf(2.8,2.1,t1) + Vector3.UP * lerpf(1.35,1.65,t1)
 		look_pt = mid + Vector3.UP * 1.42
-		goal_fov = lerpf(44.0,58.0,t1)
+		goal_fov = lerpf(44.0,56.0,t1)
 		roll = lerpf(0.065,0.0,t1)
 	else:
-		var t2 := smoothstep(0.38,1.0,u)
-		# Beat 2: Heroic front-3/4 portrait showcase orbiting into the Hero's Weapon Victory Pose!
-		var ang := lerpf(0.62,0.22,t2)
+		var t2 := smoothstep(0.36,1.0,u)
+		# Beat 2: Heroic ~118° cinematic sheathe slow-pan orbiting Hero & Boss aftermath (calm/reduced holds steady!)
+		var ang := 0.32 if (calm or reduced) else lerpf(-0.95,1.10,t2)
 		var orbit_dir := (fwd * cos(ang) + side * sin(ang)).normalized()
-		cam_target = h_pos + orbit_dir * lerpf(3.9,3.35,t2) + Vector3.UP * lerpf(1.42,1.28,t2)
+		cam_target = h_pos + orbit_dir * (3.55 if (calm or reduced) else lerpf(3.85,3.15,t2)) + Vector3.UP * (1.32 if (calm or reduced) else lerpf(1.48,1.24,t2))
 		look_pt = h_pos + Vector3.UP * 1.18
-		goal_fov = lerpf(46.0,39.5,t2)
-		roll = -0.025 * (1.0 - t2)
+		goal_fov = 42.0 if (calm or reduced) else lerpf(48.0,37.5,t2)
+		roll = 0.0 if (calm or reduced) else -0.028 * (1.0 - t2)
 	position = position.lerp(cam_target,a)
 	if not calm and not reduced and shake > 0.0:
 		position += Vector3(sin(u * 95.0),cos(u * 80.0),0.0) * shake * 0.55

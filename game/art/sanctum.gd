@@ -71,6 +71,8 @@ var is_dragon := false
 var is_ice := false
 var map_theme := 0
 var floor_radius := 12.0
+var accent_lights:Array[OmniLight3D] = []
+var accent_base_e:Array[float] = [1.85,1.55]
 var daylight := 0.0
 var _last_sun_energy := -1.0
 var _last_amb_energy := -1.0
@@ -103,6 +105,16 @@ func _ready():
 	air.glow_enabled = true
 	air.glow_intensity = 0.34
 	air.glow_bloom = 0.038
+	# Wave-15D: 2 lightweight flickering environmental accent OmniLight3D (no shadows)
+	for ai in 2:
+		var al := OmniLight3D.new()
+		al.shadow_enabled = false
+		al.omni_range = 18.0
+		al.omni_attenuation = 1.5
+		al.light_energy = 0.0
+		al.visible = false
+		add_child(al)
+		accent_lights.append(al)
 	air.glow_hdr_threshold = 1.42
 	air.set_glow_level(1,0.55)
 	air.set_glow_level(3,0.32)
@@ -981,6 +993,7 @@ func select_arena(dragon:bool,mirrors=null,theme:=0,radius:=12.0):
 		phase2_fx.reset()
 		dial.set_shader_parameter("phase2_crack",0.0)
 	_apply_custom_map_visibility()
+	_sync_accent_lights(theme)
 	update_atmosphere()
 	if mirrors:
 		floor_mesh.material_override = hall.ice
@@ -1083,6 +1096,14 @@ func animate(time:float, d,dawn:=0.0,gate_boost:=0.0):
 		furnace.set_shader_parameter("reduced",not dust.visible)
 		furnace.set_shader_parameter("progress",1.0-float(d.left)/d.duration)
 		return
+	for i in accent_lights.size():
+		var al:OmniLight3D = accent_lights[i]
+		if al.visible:
+			if is_low or is_reduced:
+				al.visible = false
+			else:
+				var flick := 0.86 + 0.14 * sin(time * (3.7 + float(i) * 1.1) + float(i) * 2.1) + 0.06 * cos(time * 7.3 + float(i))
+				al.light_energy = accent_base_e[i] * flick
 	for i in relics.size():
 		relics[i].position.y = 1.7+sin(time*1.7+i)*0.24
 		relics[i].rotation.y = sin(time+i)*0.5
@@ -1097,6 +1118,31 @@ func animate(time:float, d,dawn:=0.0,gate_boost:=0.0):
 	if _last_knight.distance_squared_to(d.boss) > 0.00001:
 		_last_knight = d.boss
 		dial.set_shader_parameter("knight",d.boss)
+
+func _sync_accent_lights(theme:int):
+	if accent_lights.size() < 2: return
+	var allow := (not is_low) and (not is_reduced)
+	var col := Color("ffae48")
+	var p0 := Vector3(-6.8,4.6,-25.2)
+	var p1 := Vector3(6.8,4.6,-25.2)
+	var en0 := 1.85
+	var en1 := 1.65
+	match theme:
+		0: col = Color("ffaa44"); p0 = Vector3(-9.5,5.2,-24.8); p1 = Vector3(9.5,5.2,-24.8); en0 = 2.0; en1 = 2.0
+		1: col = Color("ff78a8"); p0 = Vector3(-6.5,4.2,-25.0); p1 = Vector3(6.5,4.2,-25.0); en0 = 1.5; en1 = 1.5
+		2: col = Color("64d8ff"); p0 = Vector3(-6.6,5.8,-25.5); p1 = Vector3(6.6,5.8,-25.5); en0 = 1.9; en1 = 1.9
+		3: col = Color("ff5824"); p0 = Vector3(-6.0,4.8,-26.5); p1 = Vector3(6.0,4.8,-26.5); en0 = 2.4; en1 = 2.2
+		4: col = Color("ff9440"); p0 = Vector3(-6.2,4.4,-24.5); p1 = Vector3(6.2,4.4,-24.5); en0 = 1.6; en1 = 1.6
+		5: col = Color("36f2ff"); p0 = Vector3(-4.5,3.8,-24.8); p1 = Vector3(4.5,3.8,-24.8); en0 = 2.1; en1 = 2.1
+		6: col = Color("92ccff"); p0 = Vector3(-5.8,4.6,-25.2); p1 = Vector3(5.8,4.6,-25.2); en0 = 1.6; en1 = 1.6
+	accent_base_e = [en0,en1]
+	var pts := [p0,p1]
+	for i in 2:
+		var l:OmniLight3D = accent_lights[i]
+		l.position = pts[i]
+		l.light_color = col
+		l.light_energy = accent_base_e[i] if allow else 0.0
+		l.visible = allow
 
 func _load_pbr_tex(path:String) -> Texture2D:
 	if _pbr_cache.has(path):

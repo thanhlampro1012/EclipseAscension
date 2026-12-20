@@ -161,6 +161,29 @@ var current_weapon := -1
 var weapon_dual := false
 var blade_tip_r:Node3D
 var ult_face_mode := ""
+var face_weights:Dictionary = {
+	"blink":0.0,
+	"angry":0.0,
+	"joy":0.0,
+	"sorrow":0.0,
+	"surprised":0.0,
+	"fun":0.0,
+	"mouth_a":0.0,
+	"mouth_o":0.0
+}
+var parry_smirk_t := 0.0
+var surprise_t := 0.0
+var weapon_recoil_t := 0.0
+var weapon_recoil_mag := 0.0
+var land_squash_t := 0.0
+var was_airborne := false
+var lobby_flourish_t := 0.0
+var lobby_flourish_max := 1.15
+var lobby_flourish_state := "victory"
+var cloth_impulse_vec := Vector3.ZERO
+var cloth_impulse_t := 0.0
+var gaze_yaw_smooth := 0.0
+var gaze_pitch_smooth := 0.0
 const WEAPON_AURA_SHADER = preload("res://game/art/weapon_aura.gdshader")
 var weapon_aura_r:Node3D
 var weapon_aura_l:Node3D
@@ -1497,6 +1520,31 @@ func apply_hit_recoil(impulse_local:Vector3,strength:float):
 	hit_recoil_vec = impulse_local.normalized() if impulse_local.length_squared() > 0.001 else Vector3.BACK
 	hit_recoil_mag = maxf(hit_recoil_mag,clampf(strength,0.0,1.25))
 
+func trigger_parry_smirk(dur:=0.75):
+	parry_smirk_t = maxf(parry_smirk_t,clampf(dur,0.2,2.0))
+
+func trigger_surprise(dur:=0.55):
+	surprise_t = maxf(surprise_t,clampf(dur,0.2,1.6))
+
+func trigger_hit_recoil(strength:=1.0):
+	weapon_recoil_t = 0.11
+	weapon_recoil_mag = maxf(weapon_recoil_mag,clampf(strength,0.2,1.4))
+
+func trigger_cloth_impulse(world_dir:Vector3,strength:=1.0):
+	var d_v := world_dir
+	if d_v.length_squared() < 0.0001:
+		d_v = Vector3.BACK
+	cloth_impulse_vec = d_v.normalized() * clampf(strength,0.2,2.6)
+	cloth_impulse_t = 0.42
+
+func trigger_lobby_flourish(hero_idx:=0):
+	const STATES := ["attack_1","attack_2","skill_wave","parry","victory","skill_spin","skill_summon","heavy"]
+	lobby_flourish_state = STATES[posmod(hero_idx,STATES.size())]
+	lobby_flourish_max = 1.05
+	lobby_flourish_t = lobby_flourish_max
+	parry_smirk_t = maxf(parry_smirk_t,0.95)
+	trigger_cloth_impulse(Vector3(0.45,0.22,0.86),1.15)
+
 static func _skill_anim_for_tech(tid:int) -> String:
 	match tid:
 		1,6,26,28: return "skill_wave"
@@ -1512,6 +1560,8 @@ static func _skill_anim_for_tech(tid:int) -> String:
 func _pick_combat_state(actor,d) -> String:
 	if override_state != "":
 		return override_state
+	if not is_enemy and d.ticks <= 2 and d.outcome == "" and lobby_flourish_t > 0.0:
+		return lobby_flourish_state if anim_clips.has(lobby_flourish_state) else "victory"
 	if d.outcome == "won":
 		return "victory" if not is_enemy else "hurt"
 	if d.outcome == "lost":
@@ -1746,7 +1796,36 @@ func update_avatar(actor,d,live_time:float,outline_enabled:bool):
 		_apply_sword_grip_fingers()
 		fingers_posed = true
 
-	# Wave-7A: Phase-Locked Stride Hip Weight Shift (100% synced to clip stride cycle — ZERO out-of-phase bobbing or 1-frame foot jitter!)
+	# Wave-15B: Weapon-hit micro-recoil on right arm & spine
+	if weapon_recoil_t > 0.0:
+		var wr_u := clampf(weapon_recoil_t / 0.11,0.0,1.0)
+		var wr_a := sin(wr_u * PI) * weapon_recoil_mag
+		for wp in [["upper_arm_r",Vector3(-0.085 * wr_a,0.03 * wr_a,-0.04 * wr_a)],["hand_r",Vector3(-0.11 * wr_a,0.0,0.0)],["spine",Vector3(0.038 * wr_a,0.0,0.0)]]:
+			var w_bn := String(wp[0])
+			if bones.has(w_bn):
+				var w_bi:int = bones[w_bn]
+				var w_pgq:Quaternion = rest_parent_gq.get(w_bi,Quaternion.IDENTITY)
+				var w_cq := Quaternion.from_euler(Vector3(wp[1]))
+				var w_lq := (w_pgq.inverse() * w_cq * w_pgq).normalized()
+				var w_base:Quaternion = skeleton.get_bone_pose_rotation(w_bi)
+				skeleton.set_bone_pose_rotation(w_bi,(w_lq * w_base).normalized())
+		weapon_recoil_t = maxf(0.0,weapon_recoil_t - dt)
+		if weapon_recoil_t <= 0.0:
+			weapon_recoil_mag = 0.0
+
+	# Wave-15B: Advance expression, flourish & cloth shockwave timers
+	if parry_smirk_t > 0.0: parry_smirk_t = maxf(0.0,parry_smirk_t - dt)
+	if surprise_t > 0.0: surprise_t = maxf(0.0,surprise_t - dt)
+	if lobby_flourish_t > 0.0: lobby_flourish_t = maxf(0.0,lobby_flourish_t - dt)
+	if cloth_impulse_t > 0.0: cloth_impulse_t = maxf(0.0,cloth_impulse_t - dt)
+
+	# Wave-15B: Detect airborne -> grounded transition for weighted landing squash
+	var is_air_now:bool = (not is_enemy) and d.hero.y > 0.14
+	if was_airborne and not is_air_now and d.outcome == "":
+		land_squash_t = 0.16
+	was_airborne = is_air_now
+
+	# Wave-7A: Phase-Locked Stride Hip Weight Shift + Wave-15B Landing Squash
 	if bones.has("hips"):
 		var hi:int = bones["hips"]
 		var h_off := Vector3.ZERO
@@ -1759,6 +1838,10 @@ func update_avatar(actor,d,live_time:float,outline_enabled:bool):
 			h_off.y = -0.095
 		elif active_state == "idle":
 			h_off.y = 0.009 * sin(anim_t * 2.4)
+		if land_squash_t > 0.0:
+			var l_u := clampf(1.0 - land_squash_t / 0.16,0.0,1.0)
+			h_off.y -= 0.065 * sin(l_u * PI)
+			land_squash_t = maxf(0.0,land_squash_t - dt)
 		skeleton.set_bone_pose_position(hi,rest_pos[hi] + h_off)
 
 	# Weapon hand visibility, dynamic Hero/Boss blade aura colors, Flight Wings & Kitsune Tails!
@@ -1871,18 +1954,35 @@ func update_avatar(actor,d,live_time:float,outline_enabled:bool):
 			var e_mul := (2.65 + 0.75 * sin(anim_t * 8.0)) if p2_on else 1.25
 			for bm in boss_glow_mats:
 				bm.emission_energy_multiplier = e_mul
-	# Subtle alive head look-at tracking toward Boss during idle / run / guard!
-	if not is_enemy and bones.has("head") and active_state in ["idle","run","run_fwd","run_back","strafe_l","strafe_r","jog_combat","guard"] and d.outcome == "":
-		var to_b:Vector3 = d.boss - d.ground(d.hero)
-		to_b.y = 0.0
-		if to_b.length_squared() > 0.25:
+	# Subtle alive head/eye micro-gaze tracking toward Boss in combat or Camera in lobby/victory!
+	if not is_enemy and bones.has("head") and active_state in ["idle","run","run_fwd","run_back","strafe_l","strafe_r","jog_combat","guard","victory"]:
+		var aim_target:Vector3 = d.boss
+		var is_lobby_or_win:bool = d.ticks <= 2 or d.outcome == "won"
+		if is_lobby_or_win:
+			var vp:Viewport = actor.get_viewport()
+			var active_cam:Camera3D = vp.get_camera_3d() if vp else null
+			if active_cam:
+				aim_target = active_cam.global_position
+		var to_b:Vector3 = aim_target - actor.global_position
+		var flat_len := Vector2(to_b.x,to_b.z).length()
+		var goal_g_yaw := 0.0
+		var goal_g_pitch := 0.0
+		if flat_len > 0.35:
 			var aim_yaw := atan2(-to_b.x,-to_b.z)
-			var rel_yaw := clampf(angle_difference(actor.rotation.y,aim_yaw),-0.42,0.42)
+			goal_g_yaw = clampf(angle_difference(actor.rotation.y,aim_yaw),-0.175,0.175)
+			goal_g_pitch = clampf(atan2(to_b.y - 1.35,flat_len) * 0.45,-0.105,0.105)
+		var g_alpha := clampf(dt * 8.5,0.0,1.0)
+		gaze_yaw_smooth = lerpf(gaze_yaw_smooth,goal_g_yaw,g_alpha)
+		gaze_pitch_smooth = lerpf(gaze_pitch_smooth,goal_g_pitch,g_alpha)
+		if absf(gaze_yaw_smooth) > 0.002 or absf(gaze_pitch_smooth) > 0.002:
 			var h_bi:int = bones["head"]
 			var h_cur:Quaternion = cur_rot.get(h_bi,rest_rot[h_bi])
 			var p_gq:Quaternion = rest_parent_gq.get(h_bi,Quaternion.IDENTITY)
-			var look_q := (p_gq.inverse() * Quaternion(Vector3.UP,rel_yaw * 0.55) * p_gq).normalized()
+			var look_q := (p_gq.inverse() * Quaternion.from_euler(Vector3(gaze_pitch_smooth,gaze_yaw_smooth,0.0)) * p_gq).normalized()
 			skeleton.set_bone_pose_rotation(h_bi,(look_q * h_cur).normalized())
+	else:
+		gaze_yaw_smooth = lerpf(gaze_yaw_smooth,0.0,clampf(dt * 8.0,0.0,1.0))
+		gaze_pitch_smooth = lerpf(gaze_pitch_smooth,0.0,clampf(dt * 8.0,0.0,1.0))
 	if not is_enemy and weapon_aura_r and weapon_aura_r.visible:
 		weapon_aura_r.rotation.y = 0.0
 		if aura_rune_r: aura_rune_r.rotation.y = anim_t * (3.6 if weapon_aura_id > 0 else 2.0)
@@ -2020,39 +2120,84 @@ func _update_face_blendshapes(d,dt:float):
 	var blink_v := 0.0
 	if blink_clock > 3.42:
 		blink_v = sin(((blink_clock - 3.42) / 0.18) * PI)
+	var in_lobby:bool = (not is_enemy) and d.ticks <= 2 and d.outcome == ""
 	var battle_focus := 1.0 if (d.action in ["heavy","totality","parry"] or active_state in ["clash","finisher"] or d.state == "wind") else 0.0
 	var is_hurt := 1.0 if (d.action == "hurt" or hit_recoil_mag > 0.25) else 0.0
 	var happy := 1.0 if (d.outcome == "won" and not is_enemy) else 0.0
-	var mouth_open := 0.0
-	var eye_close_ult := 0.0
-	var smirk_ult := 0.0
+	var t_blink := maxf(blink_v,is_hurt * 0.72)
+	var t_angry := battle_focus * 0.78
+	var t_joy := happy * 0.82
+	var t_fun := happy * 0.45
+	var t_sorrow := is_hurt * 0.65
+	var t_surprised := 0.0
+	var t_mouth_a := 0.0
+	var t_mouth_o := 0.0
+	if in_lobby:
+		t_joy = maxf(t_joy,0.28)
+		t_fun = maxf(t_fun,0.18)
+		if lobby_flourish_t > 0.0:
+			t_joy = maxf(t_joy,0.55)
+			t_angry = maxf(t_angry,0.28)
+	if not is_enemy and parry_smirk_t > 0.0:
+		t_fun = maxf(t_fun,0.68)
+		t_angry = maxf(t_angry,0.35)
+	if not is_enemy and surprise_t > 0.0:
+		t_surprised = 0.82
+		t_mouth_o = 0.38
+	if not is_enemy and active_state in ["ultimate","finisher"] and d.outcome == "":
+		t_angry = maxf(t_angry,0.92)
+		t_mouth_a = maxf(t_mouth_a,0.52 + 0.32 * absf(sin(state_time * 8.0)))
 	if not is_enemy and ult_face_mode != "":
 		match ult_face_mode:
 			"calm_close":
-				eye_close_ult = 0.88
-				battle_focus = 0.25
+				t_blink = maxf(t_blink,0.88)
+				t_angry = 0.25
 			"smirk":
-				smirk_ult = 0.72
-				battle_focus = 0.65
+				t_joy = maxf(t_joy,0.72)
+				t_fun = maxf(t_fun,0.72)
+				t_angry = maxf(t_angry,0.65)
 			"intense":
-				battle_focus = 1.0
-				mouth_open = 0.22
+				t_angry = 1.0
+				t_mouth_a = maxf(t_mouth_a,0.22)
 			"shout":
-				battle_focus = 1.0
-				mouth_open = 0.86
+				t_angry = 1.0
+				t_mouth_a = maxf(t_mouth_a,0.86)
+	var lerp_a := clampf(1.0 - exp(-dt * 12.0),0.0,1.0)
+	face_weights["blink"] = lerpf(float(face_weights["blink"]),t_blink,lerp_a)
+	face_weights["angry"] = lerpf(float(face_weights["angry"]),t_angry,lerp_a)
+	face_weights["joy"] = lerpf(float(face_weights["joy"]),t_joy,lerp_a)
+	face_weights["sorrow"] = lerpf(float(face_weights["sorrow"]),t_sorrow,lerp_a)
+	face_weights["surprised"] = lerpf(float(face_weights["surprised"]),t_surprised,lerp_a)
+	face_weights["fun"] = lerpf(float(face_weights["fun"]),t_fun,lerp_a)
+	face_weights["mouth_a"] = lerpf(float(face_weights["mouth_a"]),t_mouth_a,lerp_a)
+	face_weights["mouth_o"] = lerpf(float(face_weights["mouth_o"]),t_mouth_o,lerp_a)
+	var w_blink:float = float(face_weights["blink"])
+	var w_angry:float = float(face_weights["angry"])
+	var w_joy:float = float(face_weights["joy"])
+	var w_sorrow:float = float(face_weights["sorrow"])
+	var w_surp:float = float(face_weights["surprised"])
+	var w_fun:float = float(face_weights["fun"])
+	var w_ma:float = float(face_weights["mouth_a"])
+	var w_mo:float = float(face_weights["mouth_o"])
 	for fm in face_meshes:
 		for bi in fm.get_blend_shape_count():
 			var bn := String(fm.mesh.get_blend_shape_name(bi)).to_lower()
-			if ("fcl_eye_close" == bn or ("blink" in bn or "eye_close" in bn)) and not ("_l" in bn or "_r" in bn):
-				fm.set_blend_shape_value(bi,maxf(eye_close_ult,maxf(blink_v,is_hurt * 0.65)))
-			elif "angry" in bn or "serious" in bn or "fcl_brw_angry" in bn:
-				fm.set_blend_shape_value(bi,battle_focus * 0.78)
-			elif "joy" in bn or "fun" in bn or "smile" in bn:
-				fm.set_blend_shape_value(bi,maxf(happy * 0.72,smirk_ult))
-			elif "fcl_mth_a" in bn or "fcl_mth_o" in bn or bn == "a" or bn == "aa":
-				fm.set_blend_shape_value(bi,mouth_open)
-			elif "sorrow" in bn or "fcl_mth_i" in bn:
-				fm.set_blend_shape_value(bi,is_hurt * 0.45)
+			if ("fcl_eye_close" == bn or "blink" in bn or "eye_close" in bn) and not ("_l" in bn or "_r" in bn):
+				fm.set_blend_shape_value(bi,w_blink)
+			elif bn in ["fcl_all_angry","fcl_brw_angry","fcl_mth_angry"] or "angry" in bn or "serious" in bn:
+				fm.set_blend_shape_value(bi,w_angry)
+			elif bn == "fcl_all_joy" or "joy" in bn or "smile" in bn:
+				fm.set_blend_shape_value(bi,w_joy)
+			elif bn in ["fcl_all_fun","fcl_mth_fun"] or "fun" in bn:
+				fm.set_blend_shape_value(bi,w_fun)
+			elif bn in ["fcl_all_surprised","fcl_brw_surprised"] or "surprised" in bn or "surprise" in bn:
+				fm.set_blend_shape_value(bi,w_surp)
+			elif bn == "fcl_all_sorrow" or "sorrow" in bn or "fcl_mth_i" in bn:
+				fm.set_blend_shape_value(bi,w_sorrow)
+			elif bn in ["fcl_mth_a","a","aa"]:
+				fm.set_blend_shape_value(bi,w_ma)
+			elif bn in ["fcl_mth_o","o","oh"]:
+				fm.set_blend_shape_value(bi,w_mo)
 
 func _step_spring_bones(actor,anim_t:float,dt:float,wind_mult:=1.0):
 	if not skeleton or not skeleton.is_inside_tree() or not actor.is_inside_tree(): return
@@ -2065,6 +2210,7 @@ func _step_spring_bones(actor,anim_t:float,dt:float,wind_mult:=1.0):
 			sp.prev_tip = tw
 	var wind := Vector3(0.75 * sin(anim_t * 2.4) - 0.55 * (wind_mult - 1.0),0.18 * cos(anim_t * 1.9),0.62 * cos(anim_t * 1.6)) * wind_mult
 	var inertia_drag := (-world_vel * 0.016).limit_length(0.24)
+	var shock_force := cloth_impulse_vec * (cloth_impulse_t / 0.42) * 0.55 if cloth_impulse_t > 0.0 else Vector3.ZERO
 	for sp in spring_chains:
 		var idx:int = sp.idx
 		var p_idx:int = sp.parent
@@ -2077,7 +2223,7 @@ func _step_spring_bones(actor,anim_t:float,dt:float,wind_mult:=1.0):
 		var rest_dir_w:Vector3 = (rest_world_basis * l_dir).normalized()
 		var vel:Vector3 = (Vector3(sp.tip) - Vector3(sp.prev_tip)) * float(sp.drag)
 		sp.prev_tip = sp.tip
-		var ext_force:Vector3 = Vector3.DOWN * float(sp.gravity) + wind * 0.032 + inertia_drag * 0.85
+		var ext_force:Vector3 = Vector3.DOWN * float(sp.gravity) + wind * 0.032 + inertia_drag * 0.85 + shock_force
 		var nxt_tip:Vector3 = Vector3(sp.tip) + vel + rest_dir_w * (float(sp.stiffness) * float(sp.len)) + ext_force * dt
 		var cur_dir:Vector3 = nxt_tip - head_world
 		if cur_dir.length_squared() < 1e-6:

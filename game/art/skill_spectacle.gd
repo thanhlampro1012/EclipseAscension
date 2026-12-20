@@ -242,6 +242,10 @@ var flash_light := OmniLight3D.new()
 var flash_age := -1.0
 var flash_max := 0.45
 var flash_energy := 3.5
+var hero_elem_light := OmniLight3D.new()
+var hero_elem_age := -1.0
+var hero_elem_max := 0.42
+var hero_elem_energy := 2.4
 
 var reduced := false
 
@@ -1120,12 +1124,17 @@ func build_pools():
 	add_child(aftermath_mesh)
 	aftermath_mesh.hide()
 
-	# 6. Dynamic Elemental Impact Bounce Light
+	# 6. Dynamic Elemental Impact Bounce Light (max 2 shadowless OmniLight3D)
 	flash_light.omni_range = 10.5
-	flash_light.omni_attenuation = 1.35
+	flash_light.omni_attenuation = 1.6
 	flash_light.shadow_enabled = false
 	add_child(flash_light)
 	flash_light.hide()
+	hero_elem_light.omni_range = 7.2
+	hero_elem_light.omni_attenuation = 1.6
+	hero_elem_light.shadow_enabled = false
+	add_child(hero_elem_light)
+	hero_elem_light.hide()
 
 	# 7. Pool of 3 Lavish Expanding Double-Ring Radial Light Crowns (adds anime grandeur to ALL 28 skills!)
 	var cr_cyl := CylinderMesh.new()
@@ -1406,6 +1415,8 @@ func clear():
 	aftermath_mesh.hide()
 	flash_age = -1.0
 	flash_light.hide()
+	hero_elem_age = -1.0
+	hero_elem_light.hide()
 	water_vortex_rig.hide()
 	solar_nova_rig.hide()
 	heaven_smite_rig.hide()
@@ -2237,11 +2248,21 @@ func spawn_flash(pos:Vector3,col:Color,energy:=4.2,dur:=0.36):
 	if reduced: return
 	flash_age = 0.0
 	flash_max = dur
-	flash_energy = energy
+	flash_energy = clampf(energy,0.5,3.6)
 	flash_light.position = pos+Vector3.UP*1.65
 	flash_light.light_color = col
-	flash_light.light_energy = energy
+	flash_light.light_energy = flash_energy
 	flash_light.show()
+
+func spawn_hero_elem_light(pos:Vector3,col:Color,energy:=2.6,dur:=0.38):
+	if reduced: return
+	hero_elem_age = 0.0
+	hero_elem_max = maxf(0.12,dur)
+	hero_elem_energy = clampf(energy,0.4,3.2)
+	hero_elem_light.position = pos + Vector3.UP * 1.35
+	hero_elem_light.light_color = col
+	hero_elem_light.light_energy = hero_elem_energy
+	hero_elem_light.show()
 
 func on_event(e,d):
 	if reduced: return
@@ -2689,6 +2710,18 @@ func advance(dt:float):
 		else:
 			var fu := clampf(flash_age/flash_max,0.0,1.0)
 			flash_light.light_energy = flash_energy*(1.0-fu)*(1.0-fu)
+			if flash_light.light_energy < 0.02:
+				flash_light.hide()
+	if hero_elem_age >= 0.0:
+		hero_elem_age += dt
+		if hero_elem_age >= hero_elem_max or reduced:
+			hero_elem_age = -1.0
+			hero_elem_light.hide()
+		else:
+			var hu := clampf(hero_elem_age / hero_elem_max,0.0,1.0)
+			hero_elem_light.light_energy = hero_elem_energy * (1.0 - hu) * (1.0 - hu)
+			if hero_elem_light.light_energy < 0.02:
+				hero_elem_light.hide()
 	for cr in crowns:
 		if float(cr.age)<0.0: continue
 		cr.age = float(cr.age)+dt

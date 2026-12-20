@@ -50,6 +50,10 @@ var boss := "knight"
 var breath := 0.0
 var ambient := AudioStreamPlayer.new()
 var ui := AudioStreamPlayer.new()
+var voice_hero_p := AudioStreamPlayer.new()
+var voice_boss_p := AudioStreamPlayer.new()
+var voice_hero_cd := 0.0
+var voice_boss_cd := 0.0
 var score := AudioStreamSynchronized.new()
 var duck := 0.0
 var cine_duck_db := 0.0
@@ -86,10 +90,13 @@ func _ready():
 	ambient.stream = preload("res://game/sound/wind.wav")
 	ambient.bus = &"Ambient"
 	ui.bus = &"UI"
+	var voice_bus := &"Voice" if AudioServer.get_bus_index(&"Voice") >= 0 else &"UI"
+	voice_hero_p.bus = voice_bus
+	voice_boss_p.bus = voice_bus
 	mix_layers()
-	for player in [music,ambient,ui]: add_child(player)
+	for player in [music,ambient,ui,voice_hero_p,voice_boss_p]: add_child(player)
 	rng.seed = 402
-	for i in 8:
+	for i in 16:
 		var v := AudioStreamPlayer.new()
 		v.bus = &"Combat"
 		add_child(v)
@@ -136,6 +143,13 @@ func _ready():
 	bank["rank_up"] = cadence([294,440,587])
 	bank["card_pick"] = cadence([220,330,440])
 	bank["shutter"] = bank["ui"]
+	# Wave-15A Foley & tactile steel acoustics
+	bank["step_stone"] = synth_foley("step_stone")
+	bank["step_water"] = synth_foley("step_water")
+	bank["step_snow"] = synth_foley("step_snow")
+	bank["wing_flap"] = synth_foley("wing_flap")
+	bank["sheathe_click"] = synth_foley("sheathe_click")
+	bank["armor_clang"] = synth_foley("armor_clang")
 	# Upgrade default "slash" itself when no external slash WAV is provided
 	if not ext_audio.has("slash"):
 		bank["slash"] = synth_weapon("sword_light")
@@ -355,6 +369,10 @@ func _exit_tree():
 func silence():
 	for v in voices: v.stop()
 	ui.stop()
+	voice_hero_p.stop()
+	voice_boss_p.stop()
+	voice_hero_cd = 0.0
+	voice_boss_cd = 0.0
 	music.stop()
 	ambient.stop()
 	duck = 0
@@ -429,6 +447,8 @@ func mix_layers():
 	music.pitch_scale = p_target
 
 func advance(phase:int,dt:float,ultimate_age:=0,victory:=0.0):
+	if voice_hero_cd > 0.0: voice_hero_cd = maxf(0.0,voice_hero_cd - dt)
+	if voice_boss_cd > 0.0: voice_boss_cd = maxf(0.0,voice_boss_cd - dt)
 	if not enabled or not music.playing or music.stream_paused: return
 	var target := 1.0 if phase==2 else 0.0
 	var pull := smoothstep(0,7,ultimate_age)*(1.0-smoothstep(18,35,ultimate_age))
@@ -839,19 +859,122 @@ func tone(hz:int,move:="") -> AudioStreamWAV:
 		buf[i] = x*env
 	return make_wav(buf,rate)
 
-func play_voice(is_boss:=false,creature_id:=""):
-	if not enabled: return
-	var k := "voice_hero"
-	if is_boss:
-		if creature_id in ["sky_wyvern","dragon","storm","kirin"]: k = "roar_dragon"
-		elif creature_id=="arachnid": k = "screech_spider"
-		elif creature_id in ["eldritch","behemoth"]: k = "drone_eldritch"
-		else: k = "voice_boss"
-	ui.stream = bank[k]
-	ui.volume_db = (-7.5 if is_boss else -9.0)+mix.gain(Mix.UI)
-	ui.play()
+func configure_reverb_for_theme(theme:int,is_dragon:=false,is_ice:=false):
+	var room_c := 0.42
+	var damp_c := 0.58
+	var wet_c := 0.14
+	var room_a := 0.65
+	var wet_a := 0.24
+	if theme == 2 or is_ice:
+		room_c = 0.64; damp_c = 0.46; wet_c = 0.21; room_a = 0.78; wet_a = 0.30
+	elif theme == 0:
+		room_c = 0.60; damp_c = 0.52; wet_c = 0.19; room_a = 0.72; wet_a = 0.26
+	elif theme in [1,4,6]:
+		room_c = 0.34; damp_c = 0.62; wet_c = 0.11; room_a = 0.56; wet_a = 0.20
+	elif theme == 3 or is_dragon:
+		room_c = 0.48; damp_c = 0.72; wet_c = 0.16; room_a = 0.68; wet_a = 0.24
+	elif theme == 5:
+		room_c = 0.70; damp_c = 0.44; wet_c = 0.22; room_a = 0.82; wet_a = 0.32
+	var ci := AudioServer.get_bus_index(&"Combat")
+	if ci >= 0:
+		for ei in AudioServer.get_bus_effect_count(ci):
+			var eff := AudioServer.get_bus_effect(ci,ei)
+			if eff is AudioEffectReverb:
+				eff.room_size = room_c
+				eff.damping = damp_c
+				eff.wet = wet_c
+				eff.dry = 1.0 - wet_c * 0.42
+	var ai := AudioServer.get_bus_index(&"Ambient")
+	if ai >= 0:
+		for ei in AudioServer.get_bus_effect_count(ai):
+			var eff := AudioServer.get_bus_effect(ai,ei)
+			if eff is AudioEffectReverb:
+				eff.room_size = room_a
+				eff.wet = wet_a
 
-func play(id:String,move:=""):
+func synth_foley(kind:String) -> AudioStreamWAV:
+	var rate := 22050
+	var dur := 0.11
+	if kind == "wing_flap": dur = 0.22
+	elif kind == "sheathe_click": dur = 0.18
+	elif kind == "armor_clang": dur = 0.20
+	elif kind == "step_water": dur = 0.13
+	elif kind == "step_snow": dur = 0.12
+	else: dur = 0.09
+	var count := int(dur * float(rate))
+	var buf := PackedFloat32Array()
+	buf.resize(count)
+	var lp := 0.0
+	for i in count:
+		var t := float(i) / float(rate)
+		var nz := rng.randf_range(-1.0,1.0)
+		var x := 0.0
+		match kind:
+			"step_stone":
+				lp = lerpf(lp,nz,0.34)
+				var thump := sub_drop(125.0,48.0,40.0,34.0,t) * 0.45
+				x = thump + (lp * 0.42 + nz * 0.18) * exp(-42.0 * t)
+			"step_water":
+				lp = lerpf(lp,nz,0.52)
+				var plop := sin(TAU * lerpf(240.0,520.0,clampf(t * 14.0,0.0,1.0)) * t) * exp(-28.0 * t) * 0.22
+				x = (lp * 0.52 + nz * 0.26) * exp(-22.0 * t) + plop
+			"step_snow":
+				lp = lerpf(lp,nz,0.22)
+				var crunch := (nz - lp) * 0.45 * exp(-26.0 * t) * (0.65 + 0.35 * sin(t * 95.0))
+				x = crunch + sub_drop(88.0,42.0,28.0,32.0,t) * 0.22
+			"wing_flap":
+				lp = lerpf(lp,nz,0.16)
+				var w_env := smoothstep(0.0,0.05,t) * (1.0 - smoothstep(0.07,dur,t))
+				x = (lp * 0.72 + sub_drop(92.0,36.0,16.0,10.0,t) * 0.28) * w_env
+			"sheathe_click":
+				var click := sin(TAU * 2850.0 * t) * exp(-65.0 * t) * 0.42 + sin(TAU * 1920.0 * t) * exp(-42.0 * t) * 0.28
+				var ring := sin(TAU * 4280.0 * t + 0.4 * sin(TAU * 1420.0 * t)) * exp(-22.0 * t) * 0.24
+				x = click + ring + nz * exp(-80.0 * t) * 0.22
+			"armor_clang":
+				var c1 := sin(TAU * 620.0 * t + 1.1 * sin(TAU * 940.0 * t)) * exp(-18.0 * t) * 0.40
+				var c2 := sin(TAU * 1480.0 * t) * exp(-24.0 * t) * 0.24
+				x = c1 + c2 + sub_drop(160.0,62.0,30.0,20.0,t) * 0.34
+		var env := minf(1.0,t * 900.0) * (1.0 - smoothstep(dur - 0.025,dur,t))
+		buf[i] = clampf(x * env,-0.92,0.92)
+	return make_wav(buf,rate)
+
+func play_voice(is_boss:=false,creature_id:="",hero_idx:=-1,context:="attack"):
+	if not enabled: return
+	var bypass_cd := context in ["ult","victory","lobby"]
+	if is_boss:
+		if not bypass_cd and voice_boss_cd > 0.0: return
+		voice_boss_cd = 0.55
+		var k_b := "voice_boss"
+		if creature_id in ["sky_wyvern","dragon","storm","kirin"]: k_b = "roar_dragon"
+		elif creature_id == "arachnid": k_b = "screech_spider"
+		elif creature_id in ["eldritch","behemoth"]: k_b = "drone_eldritch"
+		voice_boss_p.stream = bank[k_b]
+		voice_boss_p.pitch_scale = 0.90 if context == "ult" else 0.96 + rng.randf_range(-0.04,0.04)
+		voice_boss_p.volume_db = (-6.2 if context == "ult" else -7.5) + mix.gain(Mix.UI)
+		voice_boss_p.play()
+	else:
+		if not bypass_cd and voice_hero_cd > 0.0: return
+		voice_hero_cd = 0.42
+		const HERO_PITCH := [1.06,1.10,1.04,0.92,1.12,0.95,1.08,0.88]
+		var hp:float = HERO_PITCH[clampi(hero_idx,0,HERO_PITCH.size() - 1)] if hero_idx >= 0 else 1.0
+		if context == "hurt": hp *= 1.10
+		elif context == "ult": hp *= 0.96
+		voice_hero_p.stream = bank["voice_hero"]
+		voice_hero_p.pitch_scale = hp + rng.randf_range(-0.02,0.02)
+		var v_db := -7.2 if context == "ult" else (-12.5 if context == "lobby" else (-10.2 if context == "victory" else -9.0))
+		voice_hero_p.volume_db = v_db + mix.gain(Mix.UI)
+		voice_hero_p.play()
+
+func play_spatial(id:String,world_pos:Vector3,listener_pos:Vector3,listener_right:Vector3,move:=""):
+	var rel := world_pos - listener_pos
+	var dist := rel.length()
+	var atten := clampf(-maxf(0.0,dist - 6.0) * 0.36,-10.0,0.0)
+	var pan := 0.0
+	if dist > 0.05:
+		pan = clampf(rel.normalized().dot(listener_right.normalized()),-1.0,1.0)
+	play(id,move,pan,atten)
+
+func play(id:String,move:="",pan:=0.0,dist_atten_db:=0.0):
 	if not enabled: return
 	var key = move if id=="warn" else CUES.get("echo" if id=="skill" else id,id)
 	if id=="shift":
@@ -862,6 +985,12 @@ func play(id:String,move:=""):
 			duck = DUCK_SECONDS
 			mix_layers()
 		var v:AudioStreamPlayer = voices[index]
+		if pan < -0.22 and AudioServer.get_bus_index(&"CombatL") >= 0:
+			v.bus = &"CombatL"
+		elif pan > 0.22 and AudioServer.get_bus_index(&"CombatR") >= 0:
+			v.bus = &"CombatR"
+		else:
+			v.bus = &"Combat"
 		v.stream = bank[key]
 		var pitch := 1.0
 		if id in ["totality","finish"]: pitch = 0.88
@@ -869,11 +998,14 @@ func play(id:String,move:=""):
 		elif id in ["parry","break","core_break"]: pitch = 0.94 + float(index % 3) * 0.025
 		elif id in ["slash","hit","dash","sword_light","sword_twin","weapon_pole","weapon_chakram"]:
 			pitch = 0.94+float(index%5)*0.032
+		elif id.begins_with("step_") or id == "wing_flap":
+			pitch = 0.92 + float(index % 5) * 0.04
 		v.pitch_scale = pitch
 		var pickup := id.begins_with("comet_") or id.begins_with("tide_")
+		var is_foley:bool = id.begins_with("step_") or id == "wing_flap"
 		var is_elem:bool = id.begins_with("elem_") or id=="haki_clash"
 		var is_blade:bool = id=="slash" or id.begins_with("sword_") or id.begins_with("weapon_")
-		var base_db := 1.8 if id == "finisher_impact" else (1.2 if id in ["parry","break","core_break"] else (0.4 if id in ["sword_heavy","weapon_greatsword","ult_slash"] else (0.0 if is_elem else (-1.2 if is_blade else (-7.5 if pickup or id in ["jump","dash","shift"] else -2.5)))))
-		v.volume_db = base_db+mix.gain(Mix.COMBAT)
+		var base_db := 1.8 if id == "finisher_impact" else (1.2 if id in ["parry","break","core_break"] else (0.4 if id in ["sword_heavy","weapon_greatsword","ult_slash"] else (0.0 if is_elem else (-1.2 if is_blade else (-5.2 if id in ["sheathe_click","armor_clang"] else (-11.5 if is_foley else (-7.5 if pickup or id in ["jump","dash","shift"] else -2.5)))))))
+		v.volume_db = base_db + clampf(dist_atten_db,-10.0,0.0) + mix.gain(Mix.COMBAT)
 		v.play()
 		index = (index+1)%voices.size()

@@ -330,9 +330,14 @@ func pose(d,time:float,victory:=0.0):
 		var enrage_w := 1.0 if d.phase == 2 else 0.0
 		var fl_w := (float(d.boss_flash) / 5.0) if (d.boss_flash > 0 and d.outcome == "") else 0.0
 		var is_down:bool = (d.state in ["break","stun"]) or d.outcome == "won"
+		var rel_h:Vector3 = d.hero - d.boss
+		rel_h.y = 0.0
+		var stag_s := clampf(rel_h.normalized().dot(global_transform.basis.x.normalized()),-1.0,1.0) if (rel_h.length_squared() > 0.001 and global_transform.basis.x.length_squared() > 0.001) else 0.0
+		var antic_d := smoothstep(0.08,0.80,load) if wind else 0.0
+		var defeat_d := smoothstep(0.05,0.95,victory) if d.outcome == "won" else 0.0
 		var rn:Node3D = custom_rig.root
-		rn.position = Vector3(0.0,0.08 * sin(time * 2.4) + (0.65 if d.state == "wind" and d.move == "landing" else (-0.28 if is_down else 0.0)) - 0.14 * fl_w,0.28 * fl_w)
-		rn.rotation = Vector3(-0.22 * fl_w + (-0.26 if is_down else 0.0),0.0,0.08 * fl_w)
+		rn.position = Vector3(stag_s * 0.14 * fl_w,0.08 * sin(time * 2.4) + (0.65 * antic_d if d.state == "wind" and d.move == "landing" else (-0.28 - 0.18 * defeat_d if is_down else 0.0)) - 0.14 * fl_w,0.28 * fl_w)
+		rn.rotation = Vector3(-0.22 * fl_w + 0.16 * antic_d + (-0.26 - 0.16 * defeat_d if is_down else 0.0),0.0,0.08 * fl_w + stag_s * 0.16 * fl_w)
 		for gm in custom_rig.glow_mats:
 			var m := gm as StandardMaterial3D
 			m.emission_energy_multiplier = clampf(float(m.get_meta("base_en",1.0)) * (1.0 + 0.35 * enrage_w + 0.85 * fl_w),0.55,1.85)

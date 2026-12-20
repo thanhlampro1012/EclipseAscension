@@ -9,14 +9,17 @@ const TEX_ROCK_DIFF = preload("res://game/assets/pbr/dark_rock_diff.jpg")
 const TEX_ROCK_NOR = preload("res://game/assets/pbr/dark_rock_nor_gl.jpg")
 const TEX_ROCK_ARM = preload("res://game/assets/pbr/dark_rock_arm.jpg")
 const POOL_SIZE := 10
+const SCAR_POOL_SIZE := 8
 const DEBRIS_COUNT := 24
 const PILLAR_COUNT := 6
 
 var slots:Array[Dictionary] = []
+var slash_scars:Array[Dictionary] = []
 var debris:Array[Dictionary] = []
 var pillars:Array[Dictionary] = []
 var debris_cursor := 0
 var cursor := 0
+var scar_cursor := 0
 var reduced := false
 var pillars_active := false
 
@@ -215,6 +218,50 @@ func build_pool():
 			"node":m,"vel":Vector3.ZERO,"spin":Vector3.ZERO,"age":-1.0,"max":1.15,"sc":1.0
 		})
 	build_pillars()
+	build_slash_scars()
+
+func build_slash_scars():
+	# Tapered double-pointed anime sword-scar diamond on XZ plane (no flat rectangular ends!)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var v_tip_f := Vector3(0.0,0.0,0.5)
+	var v_tip_b := Vector3(0.0,0.0,-0.5)
+	var v_mid_l := Vector3(-0.23,0.0,0.0)
+	var v_mid_r := Vector3(0.23,0.0,0.0)
+	var v_c := Vector3(0.0,0.004,0.0)
+	for tri in [
+		[v_tip_f,v_mid_r,v_c],
+		[v_tip_f,v_c,v_mid_l],
+		[v_tip_b,v_mid_l,v_c],
+		[v_tip_b,v_c,v_mid_r]
+	]:
+		for v in tri:
+			st.set_normal(Vector3.UP)
+			st.add_vertex(v)
+	var scar_mesh := st.commit()
+	for i in SCAR_POOL_SIZE:
+		var m := MeshInstance3D.new()
+		m.mesh = scar_mesh
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var mat := StandardMaterial3D.new()
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.albedo_color = Color(0.14,0.11,0.12,0.85)
+		mat.emission_enabled = true
+		mat.emission = Color("ff6218")
+		mat.emission_energy_multiplier = 0.72
+		mat.roughness = 0.55
+		mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		m.material_override = mat
+		add_child(m)
+		m.hide()
+		slash_scars.append({
+			"node":m,
+			"mat":mat,
+			"active":false,
+			"age":0.0,
+			"col":Color("ff6218"),
+			"life":24.0
+		})
 
 func build_pillars():
 	# Direction-D Interactive Destructible Ancient Monolith Pillars (Ref #4 Bleak Faith dark weathered stone!)
@@ -394,13 +441,65 @@ func hit_pillar_near(pos:Vector3,reach:float,impact_dir:Vector3,is_boss_charge:=
 
 func clear():
 	cursor = 0
+	scar_cursor = 0
 	for s in slots:
 		s.active = false
 		s.age = 0.0
 		s.root.hide()
+	for sc in slash_scars:
+		sc.active = false
+		sc.age = 0.0
+		(sc.node as MeshInstance3D).hide()
 	for d_i in debris:
 		d_i.age = -1.0
 		d_i.node.hide()
+
+func add_slash_scar(pos:Vector3,dir:Vector3,length:=3.8,elem:="fire",arena_r:=24.0):
+	if reduced or slash_scars.is_empty(): return
+	var flat := Vector3(pos.x,0.032,pos.z)
+	var max_p := maxf(2.0,arena_r - 1.6)
+	var flat_xz := Vector2(flat.x,flat.z)
+	if flat_xz.length() > max_p:
+		flat_xz = flat_xz.normalized() * max_p
+		flat.x = flat_xz.x
+		flat.z = flat_xz.y
+	var d_xz := Vector2(dir.x,dir.z)
+	if d_xz.length_squared() < 0.001:
+		d_xz = Vector2(0.0,-1.0)
+	var yaw := atan2(d_xz.x,d_xz.y)
+	var sc:Dictionary = slash_scars[scar_cursor]
+	scar_cursor = (scar_cursor + 1) % SCAR_POOL_SIZE
+	sc.active = true
+	sc.age = 0.0
+	var base_c := Color("231d20")
+	var em_c := Color("ff6218")
+	var rough := 0.78
+	var metal := 0.10
+	var life_s := 24.0
+	match elem:
+		"fire","earth":
+			base_c = Color("231d20"); em_c = Color("ff6218"); rough = 0.85; metal = 0.08; life_s = 24.0
+		"ice","water":
+			base_c = Color("62c8e8"); em_c = Color("4ef0ff"); rough = 0.14; metal = 0.22; life_s = 20.0
+		"void","lightning","thunder":
+			base_c = Color("1f182e"); em_c = Color("c454ff"); rough = 0.48; metal = 0.30; life_s = 22.0
+		"light","solar":
+			base_c = Color("3a3324"); em_c = Color("ffd452"); rough = 0.35; metal = 0.42; life_s = 18.0
+		"wind","nature":
+			base_c = Color("1f322a"); em_c = Color("4cf7a8"); rough = 0.52; metal = 0.15; life_s = 18.0
+	sc.col = em_c
+	sc.life = life_s
+	var mat:StandardMaterial3D = sc.mat
+	mat.albedo_color = Color(base_c.r,base_c.g,base_c.b,0.86)
+	mat.emission = em_c
+	mat.emission_energy_multiplier = 0.82
+	mat.roughness = rough
+	mat.metallic = metal
+	var n:MeshInstance3D = sc.node
+	n.position = flat
+	n.rotation = Vector3(0.0,yaw,0.0)
+	n.scale = Vector3(clampf(length * 0.24,0.75,1.65),1.0,clampf(length,1.8,6.5))
+	n.show()
 
 func spawn_debris(pos:Vector3,count:=12,power:=1.0):
 	if reduced: return
@@ -440,25 +539,27 @@ func add_crater(pos:Vector3,rad:float,elem:="fire",arena_r:=24.0):
 
 	var col := Color("ff5c18")
 	var stone_c := Color("565e70")
+	var stone_r := 0.72
+	var stone_m := 0.26
 	match elem:
 		"fire","earth":
-			col = Color("ff6218"); stone_c = Color("545c6e")
+			col = Color("ff6218"); stone_c = Color("231d20"); stone_r = 0.86; stone_m = 0.12
 		"ice","water":
-			col = Color("4ef0ff"); stone_c = Color("4d647d")
-		"void","lightning":
-			col = Color("c454ff"); stone_c = Color("524866")
+			col = Color("4ef0ff"); stone_c = Color("527894"); stone_r = 0.14; stone_m = 0.22
+		"void","lightning","thunder":
+			col = Color("c454ff"); stone_c = Color("2c223e"); stone_r = 0.56; stone_m = 0.28
 		"light","solar":
-			col = Color("ffd452"); stone_c = Color("635e6b")
+			col = Color("ffd452"); stone_c = Color("635e6b"); stone_r = 0.42; stone_m = 0.36
 		"wind","nature":
-			col = Color("4cf7a8"); stone_c = Color("47605c")
+			col = Color("4cf7a8"); stone_c = Color("3b5850"); stone_r = 0.62; stone_m = 0.18
 
 	s.col = col
 	s.mat.set_shader_parameter("glow_col",Vector3(col.r,col.g,col.b))
 	s.mat.set_shader_parameter("heat",1.0)
 	s.mat.set_shader_parameter("seed_v",float(cursor)*2.73+flat.x*0.37)
 	s.stone.albedo_color = stone_c
-	s.stone.roughness = 0.72
-	s.stone.metallic = 0.26
+	s.stone.roughness = stone_r
+	s.stone.metallic = stone_m
 	s.stone.emission = col
 	s.stone.emission_energy_multiplier = 0.04
 	if s.has("vein_mat"):
@@ -481,14 +582,30 @@ func advance(dt:float):
 		rim.position.y = lerpf(-0.35,0.0,pop)
 		var height_s := clampf(float(s.rad)*0.44,0.85,1.55)
 		rim.scale = Vector3(1.0,lerpf(0.25,height_s,pop),1.0)
-		# Crater heat cools slowly over 18s from blazing magma to glowing scarred fissures
-		var heat := clampf(1.0-float(s.age)/18.0,0.26,1.0)
+		# Crater heat cools slowly over 24s from blazing magma to glowing scarred fissures
+		var heat := clampf(1.0-float(s.age)/24.0,0.22,1.0)
 		s.mat.set_shader_parameter("heat",heat)
 		s.stone.emission_energy_multiplier = 0.01+0.05*heat
 		if s.has("vein_mat"):
 			var vc:Color = s.col
 			var vm:StandardMaterial3D = s.vein_mat
 			vm.albedo_color = Color(vc.r * 1.15,vc.g * 1.15,vc.b * 1.15,0.24 + 0.68 * heat)
+	for sc in slash_scars:
+		if not sc.active: continue
+		if reduced:
+			sc.active = false
+			(sc.node as MeshInstance3D).hide()
+			continue
+		sc.age = float(sc.age) + dt
+		var life_v := float(sc.life)
+		if float(sc.age) >= life_v:
+			sc.active = false
+			(sc.node as MeshInstance3D).hide()
+			continue
+		var cool := clampf(1.0 - float(sc.age) / life_v,0.0,1.0)
+		var mat_sc:StandardMaterial3D = sc.mat
+		mat_sc.albedo_color.a = 0.86 * smoothstep(0.0,0.28,cool)
+		mat_sc.emission_energy_multiplier = 0.14 + 0.72 * cool * cool
 	for d_i in debris:
 		if float(d_i.age)<0.0: continue
 		d_i.age = float(d_i.age)+dt

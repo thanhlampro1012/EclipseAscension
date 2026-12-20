@@ -1,12 +1,73 @@
 [gd_resource type="AudioBusLayout" format=3]
 
+[sub_resource type="AudioEffectLimiter" id="eff_master_lim"]
+ceiling_db = -0.8
+threshold_db = -1.5
+
+[sub_resource type="AudioEffectCompressor" id="eff_combat_cmp"]
+threshold = -10.0
+ratio = 3.0
+attack_us = 1200.0
+release_ms = 110.0
+
+[sub_resource type="AudioEffectReverb" id="eff_combat_rev"]
+room_size = 0.42
+damping = 0.58
+spread = 0.85
+wet = 0.14
+dry = 0.92
+
+[sub_resource type="AudioEffectReverb" id="eff_amb_rev"]
+room_size = 0.65
+damping = 0.5
+wet = 0.24
+dry = 0.86
+
+[sub_resource type="AudioEffectCompressor" id="eff_voice_cmp"]
+threshold = -14.0
+ratio = 2.6
+gain = 1.5
+
+[sub_resource type="AudioEffectReverb" id="eff_voice_rev"]
+room_size = 0.35
+wet = 0.12
+dry = 0.94
+
+[sub_resource type="AudioEffectPanner" id="eff_pan_l"]
+pan = -0.38
+
+[sub_resource type="AudioEffectPanner" id="eff_pan_r"]
+pan = 0.38
+
 [resource]
 bus/0/name = &"Master"
+bus/0/effect/0/effect = SubResource("eff_master_lim")
+bus/0/effect/0/enabled = true
 bus/1/name = &"Music"
 bus/1/send = &"Master"
 bus/2/name = &"Combat"
 bus/2/send = &"Master"
+bus/2/effect/0/effect = SubResource("eff_combat_cmp")
+bus/2/effect/0/enabled = true
+bus/2/effect/1/effect = SubResource("eff_combat_rev")
+bus/2/effect/1/enabled = true
 bus/3/name = &"UI"
 bus/3/send = &"Master"
 bus/4/name = &"Ambient"
 bus/4/send = &"Master"
+bus/4/effect/0/effect = SubResource("eff_amb_rev")
+bus/4/effect/0/enabled = true
+bus/5/name = &"Voice"
+bus/5/send = &"Master"
+bus/5/effect/0/effect = SubResource("eff_voice_cmp")
+bus/5/effect/0/enabled = true
+bus/5/effect/1/effect = SubResource("eff_voice_rev")
+bus/5/effect/1/enabled = true
+bus/6/name = &"CombatL"
+bus/6/send = &"Combat"
+bus/6/effect/0/effect = SubResource("eff_pan_l")
+bus/6/effect/0/enabled = true
+bus/7/name = &"CombatR"
+bus/7/send = &"Combat"
+bus/7/effect/0/effect = SubResource("eff_pan_r")
+bus/7/effect/0/enabled = true

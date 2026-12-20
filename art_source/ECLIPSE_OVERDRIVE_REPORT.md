@@ -736,3 +736,47 @@
   2. Xây kín **4 lớp mái chồng khít** trong `build_master_maps.py::add_curved_pagoda_roof()` + dầm gỗ & cột góc tầng 2 đình phong đỏ (`map_4.glb`, `map_1.glb`), xóa sạch thanh mái hở/bay lơ lửng.
   3. Chuyển `emp_glow_prism` sang xanh sapphire đậm (`0.38–0.88`), nâng `roughness` giáp bạc và ẩn `body` cũ khi dùng `custom_rig` trong `empress.gd`, xóa sạch chói xanh ở ngực/tay Nữ Hoàng Băng.
   4. Kiểm lại sau tinh chỉnh cuối: `ANIME_PIPELINE checks=425 failures=0`, `RESULT 846/846 failed=0`, `OUTLINE faults=0 rejected=0`, `SYNC_CHECK map_1/map_4 = True`, `ZIP_VERIFY matched=108/108 bad=0`.
+
+---
+
+## Bước 17 — Wave 15 (Gói B): Audio DSP/Voice/Foley, Biểu Cảm VRM & Boss Motion, Sakuga Impact, Đồng Bộ 4 Map & Bảng Tổng Kết `S+`
+
+- **Người thực hiện (mô hình hỗ trợ):** Gemini (*tự kiểm bởi Gemini*, không sửa `game/core/`, `planning/`, `docs/`, chưa commit/push).
+- **Ảnh kiểm chứng Vulkan (`1920×1080`, 2 bảng 2×2 mới):**
+  - ![Bước 17A: 4 đấu trường đồng bộ map_0/2/3/5](report_shots/step_28_w15_maps_0235.png)
+  - ![Bước 17B: Sảnh Boss Preview, Sakuga Parry, Slash Scars & Win Panel S+](report_shots/step_29_w15_sakuga_grade_lobby.png)
+
+### Các nâng cấp chính đã triển khai (`15A → 15E`)
+
+1. **Pha 15A — Audio DSP Mastering, Bus `Voice` Riêng, Stereo Panning & Foley (`game/sound/buses.tres`, `game/sound/chime.gd`, `game/arena.gd`):**
+   - Bổ sung `AudioEffectLimiter` (`Master`), `AudioEffectCompressor` + `AudioEffectReverb` (`Combat`, `Voice`), `AudioEffectReverb` (`Ambient`), và 2 sub-bus stereo `CombatL`/`CombatR` (`pan=-0.38/+0.38`).
+   - Tăng pool combat từ `8 → 16` voices; tách riêng `voice_hero_p`/`voice_boss_p` khỏi `ui` với pitch đặc trưng 8 hero & cooldown chống spam.
+   - Bổ sung `configure_reverb_for_theme()` cho cả 7 map, `play_spatial()` định hướng trái/phải theo camera, và 6 bank Foley (`step_stone`, `step_water`, `step_snow`, `wing_flap`, `sheathe_click`, `armor_clang`).
+2. **Pha 15B — Hồn Nhân Vật (VRM Face BlendShapes, Gaze, Recoil, Cloth Impulse) & Boss Anticipation (`game/art/anime_avatar.gd`, `game/art/monstrosities.gd`, `game/art/empress.gd`, `game/art/drake.gd`):**
+   - Nâng cấp `_update_face_blendshapes()` thành state machine lerp mượt (`blink`, `angry`, `joy`, `sorrow`, `surprised`, `fun`, `mouth_a`, `mouth_o`) + các hàm `trigger_parry_smirk()`, `trigger_surprise()`, `trigger_hit_recoil()`, `trigger_cloth_impulse()`, `trigger_lobby_flourish()`.
+   - Thêm eye/head micro-gaze tracking, giật cổ tay/lưng khi chém trúng giáp, nén hông khi tiếp đất và xung kích gió cho spring-bone.
+   - Bổ sung `_attack_motion_weights()` (`anticipation/strike/recoil/settle`), `_hit_stagger_side()` và defeat collapse cho `sky_wyvern`, `arachnid`, `eldritch`, cùng stagger/collapse tương ứng trên `empress.gd` (giữ nguyên clamp bloom Wave 14C) và `drake.gd`.
+3. **Pha 15C — Sakuga 2-Beat Impact, Dynamic Element Lights, Tapered Slash Scars & 118° Victory Cam (`game/ui/hud.gd`, `game/art/skill_spectacle.gd`, `game/art/arena_destruction.gd`, `game/art/orbit.gd`):**
+   - Nâng cấp `trigger_impact_frame(dur, accent, sakuga_style)` (`"parry"`, `"core_break"`, `"finisher"`) với 2 nhịp Sakuga mực đen-trắng + đường chém chéo sắc cạnh (tự tắt khi `reduced`/`low`/`calm`).
+   - Thêm `hero_elem_light` (`OmniLight3D` không shadow, clamp `<= 3.2`) phản xạ màu nguyên tố lên nhân vật; thêm pool 8 vệt chém hình thoi mũi nhọn 2 đầu (`slash_scars`) bền theo nguyên tố; mở rộng góc xoay Beat 2 `follow_victory_finisher()` lên ~118°.
+4. **Pha 15D — Đồng Bộ Kiến Trúc & Bloom Cho 4 Map Còn Lại (`art_source/build_master_maps.py`, `game/art/sanctum.gd`, `custom_assets/LICENSES.md`):**
+   - Rebuild `map_0.glb` (`3,033,024 B`, SHA-256 `d1457272835b6b5bb8a71d9dd751c8f0ea1f9cfe55805af8ce0520afea209bd1`), `map_2.glb` (`4,706,636 B`, SHA-256 `50b25ee155655da811a1fa63c1c28c97c520ec33edf373ec9243ca37fc0adac8`), `map_3.glb` (`3,014,148 B`, SHA-256 `e5f87c0203d79acad29234979e80118d01acf532b81d9d7b886e2edee2da6a97`), `map_5.glb` (`3,431,420 B`, SHA-256 `a6254a9fef8ecc5a0fd3cbe115b95ca2613b37884ccf1fdb099175ea8d35df66`); nén `emit_strength` (`1.85–2.35`) và thêm 2 `accent_lights` lập lòe nhẹ trong `sanctum.gd`.
+5. **Pha 15E — Sảnh Chờ Sống Động, Bảng Tổng Kết `S+/S/A/B`, QA 2 Lượt & Group `#25`:**
+   - Thêm **Boss Preview Strip** gọn góc phải-dưới (đồng bộ nguồn với `Boss X/15`), flourish + voice nhẹ khi đổi hero ở sảnh.
+   - Nâng cấp `win_panel` với huy hiệu hạng `S+/S/A/B` (`compute_match_grade()`), 5 chỉ số breakdown và 3 nút bấm tương tác `[R]` / `[ENTER]` / `[M]`.
+   - Sửa trọn bộ 4 lỗi thị giác do subagent QA lượt 1 phát hiện (chồng chữ Win Panel, thiếu hero trong ảnh sảnh, `LIVE DPS` bật do `launch(true)`, `map_3` dùng nhầm encounter `DRAGON` thay vì `STORM`) và sửa lỗi triangulation đường chém Sakuga → lượt QA 2 đạt **`ALL CLEAR`**.
+
+### Kết quả tự kiểm & Benchmark Wave 15 (*tự kiểm bởi Gemini*)
+
+| Cổng / Phép đo | Kết quả thực đo |
+| :--- | :--- |
+| `tests/anime_pipeline.gd` (kèm Group `#25`) | **PASS** (`ANIME_PIPELINE checks=440 failures=0`, exit `0`) |
+| `tests/suite.gd` | **PASS** (`RESULT 846/846 failed=0`, exit `0`) |
+| `tests/knight_motion.gd` | **PASS** (`KNIGHT_SKIN cases=67 frames=7744 min_y=0.00214591622353 faults=0`) |
+| `tests/hero_motion.gd` / `weapon_arts.gd` / `impact.gd` | **PASS** (`26/26`, `24/24`, `45/45`, `faults=0`) |
+| `tests/techniques.gd` / `expansion.gd` / `skill_matrix.gd` | **PASS** (`16/16`, `94/94`, `M03 12/12`, `0 failures`) |
+| `tools/playtest.py --smoke` | `game.log` kết thúc `P01 smoke OK` *(Python báo lỗi exit code Windows sau dòng OK)* |
+| `art_source/outline_review.gd` (Vulkan RTX 4050) | **PASS** (`OUTLINE faults=0 rejected=0`, exit `0`) |
+| **Benchmark `1080p Normal` (`release-1797764499-29796`)** | **`265.0 FPS` (`3.77 ms`)**, P95 `9.98 ms`, P99 `11.50 ms`, `>8ms=20.8%`, `draws=449` (max `605`), `prims=480,916`, **`VRAM=502.3 MiB`** (max `502.4 MiB`), **`orphans=0`**, `TITLE_US=8.76 s`, `BENCH_END ok=true` |
+| **Gói Win64 cục bộ (`wave15.zip`)** | `build/windows/EclipseAscension.exe` (`109,268,480 B`, SHA-256 `d34d36f3be1a6c49c56525ae86469b92e4f417ddf0b43cf00dd80c385c4b0562`) + `.pck` (`62,954,256 B`, SHA-256 `8b059ab0d72df15c519c608a3c6c0ef09aad9c120bcda6c034712df1aaf0676c`) + `build/EclipseAscension-win64-wave15.zip` (`256,856,906 B` / `245.0 MiB`, SHA-256 `7c81f87d51d4344c63201c53ef63dbb5e65df4acc5f53490339273dfd6b6d885`, **`ZIP_VERIFY matched=108/108 bad=0`**, đã xóa `wave14.zip`) |
+| **Visual QA (subagent read-only, 2 lượt)** | **PASS `ALL CLEAR`** trên cả 6 ảnh `1920×1080` mới chụp |
