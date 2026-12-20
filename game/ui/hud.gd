@@ -29,7 +29,9 @@ const LOBBY_PANEL_RECT = Rect2(110,92,1060,536)
 const LOBBY_PANEL_CLOSE = Rect2(1072,104,82,28)
 const LOBBY_BOSSES_PLAY = Rect2(465,552,350,42)
 const LOBBY_BOSSES_SCALE = Rect2(160,556,260,34)
-const LOBBY_MENU_RECT = Rect2(230,136,820,448)
+const LOBBY_MENU_RECT = Rect2(210,86,860,566)
+const LOBBY_MIXER_RECT = Rect2(248,434,784,130)
+const LOBBY_MENU_DISPLAY = Rect2(440,578,400,38)
 # Compatibility constants & Loadout modal interior layout
 const LOBBY_TRAIN = Rect2(32,246,145,26)
 const LOBBY_DRILL = Rect2(183,246,145,26)
@@ -147,9 +149,9 @@ const BOSS_PILLS := [
 	["fox","0 Cửu Vĩ Hồ",128.0],
 	["duelist","- Bạch Kiếm Cơ",128.0],
 	["titan","= Thái Cổ Vương",140.0],
-	["sky_wyvern","F8 Thiên Long 14m",146.0],
-	["arachnid","F9 Hắc Nhện 8 Chân",152.0],
-	["eldritch","F10 Đa Nhãn Đế",146.0]
+	["sky_wyvern","F8 Thiên Long",146.0],
+	["arachnid","F9 Hắc Nhện",152.0],
+	["eldritch","F10 Đa Nhãn",146.0]
 ]
 const BOSS_CLASS_BADGES := {
 	"knight":"CHIẾN TƯỚNG 2.7m  ·  CỔ ĐIỂN NHẬT THỰC",
@@ -624,19 +626,34 @@ func boss_panel(d):
 			draw_rect(Rect2(sx_tag,by - 4.0,76.0,18.0),Color(0.04,0.05,0.10,0.58))
 			draw_rect(Rect2(sx_tag,by - 4.0,2.2,18.0),CYAN)
 			label(sx_tag + 39.0,by + 9.0,"GIÁP -25%",9,CYAN,true)
-		# Sleek frameless telegraph ribbon centered right below posture bar
+		# Sleek frameless telegraph ribbon centered right below posture bar (Wave-16E: Gold Parry Window + ⚡ PHẢN NGAY!)
 		var hint_w := boss_hint(d)
 		if hint_w != "":
 			var wave_w:bool = d.move in ["ring","landing","snow"]
-			var col_w := GOLD if wave_w else RED
 			var burning_w:bool = d.furnace != null and d.furnace.burning > 0
+			var can_parry_w:bool = (not burning_w) and d.state == "wind" and d.moves.has(d.move) and d.moves[d.move].kind != "circle"
+			var p_win_w := 13 if d.assist else 9
+			var parry_now_w:bool = can_parry_w and d.left <= p_win_w
+			var col_w := GOLD if (wave_w or parry_now_w) else RED
 			var burn_lbl_w := "Bão tuyết lôi" if d.encounter.map_theme==6 else ("Trường lôi" if d.encounter.map_theme==3 else "Dung nham")
 			var mv_w = d.moves.get(d.move,null)
 			var m_ttl_w:String = burn_lbl_w if burning_w else (String(mv_w.title) if mv_w != null else "CÔNG KÍCH")
-			var prog_w:float = float(d.furnace.burning) / float(d.furnace.BURN_TICKS) if burning_w else 1.0 - float(d.left) / float(d.duration)
-			draw_rect(Rect2(450,by + 19.0,380,22),Color(0.02,0.02,0.05,0.60))
-			draw_rect(Rect2(450,by + 39.0,380 * clampf(prog_w,0.0,1.0),2.0),col_w)
-			label(640,by + 34.0,"%s  ·  %s" % [m_ttl_w.to_upper(),hint_w],11,col_w,true)
+			var prog_w:float = float(d.furnace.burning) / float(d.furnace.BURN_TICKS) if burning_w else 1.0 - float(d.left) / float(maxi(1,d.duration))
+			var rib_r := Rect2(450,by + 19.0,380,27)
+			draw_rect(rib_r,Color(0.14,0.10,0.02,0.82) if parry_now_w else Color(0.02,0.02,0.05,0.66))
+			if parry_now_w:
+				draw_rect(rib_r,Color(GOLD,0.92),false,1.5)
+			# Crisp 6px bottom timing track with unmistakable Gold Perfect-Parry Target Zone
+			var trk_y := by + 40.0
+			draw_rect(Rect2(450,trk_y,380.0,6.0),Color(0.05,0.06,0.10,0.92))
+			if can_parry_w:
+				var p_zone_w := clampf(float(p_win_w) / float(maxi(1,d.duration)),0.14,0.42) * 380.0
+				var pz_x := 830.0 - p_zone_w
+				draw_rect(Rect2(pz_x,trk_y,p_zone_w,6.0),Color(1.0,0.84,0.26,0.95 if parry_now_w else 0.58))
+				draw_rect(Rect2(pz_x - 1.0,trk_y - 1.5,2.0,9.0),Color("fff4cc"))
+			draw_rect(Rect2(450,trk_y + 1.0,380.0 * clampf(prog_w,0.0,1.0),4.0),Color("fff4cc") if parry_now_w else col_w)
+			var msg_w := ("%s  ·  ⚡ PHẢN NGAY! [%s]" % [m_ttl_w.to_upper(),"LB" if pad_hints else "K/RMB"]) if parry_now_w else ("%s  ·  %s" % [m_ttl_w.to_upper(),hint_w])
+			label(640,by + 34.0,msg_w,11,Color("fff4cc") if parry_now_w else col_w,true)
 		elif d.state in ["break","shift"]:
 			var acc_w := CYAN if d.state=="break" else GOLD
 			var st_w := "VỠ GIÁP  ×1.4" if d.state=="break" else "CHUYỂN PHA  ·  MIỄN SÁT THƯƠNG"
@@ -864,12 +881,27 @@ func player_panel(d):
 
 func lock_reticle(d,p:Vector2):
 	var spin:float = 0.0 if host.fx.reduced else float(d.ticks)*0.022
-	var col := RED if d.state=="wind" else CYAN
+	var winding:bool = d.state=="wind" and d.outcome==""
+	var p_win_r := 13 if d.assist else 9
+	var can_p_r:bool = winding and d.moves.has(d.move) and d.moves[d.move].kind != "circle"
+	var parry_now_r:bool = can_p_r and d.left <= p_win_r
+	var col := GOLD if parry_now_r else (RED if winding else CYAN)
 	for i in 4:
 		var a := spin+PI*0.5*float(i)+0.22
-		draw_arc(p,12.5,a,a+PI*0.5-0.44,10,Color(WHITE,0.78),1.4,true)
+		draw_arc(p,12.5,a,a+PI*0.5-0.44,10,Color(GOLD if parry_now_r else WHITE,0.88 if parry_now_r else 0.78),1.6 if parry_now_r else 1.4,true)
 		var dir := Vector2(cos(spin+PI*0.5*float(i)),sin(spin+PI*0.5*float(i)))
-		draw_line(p+dir*8.5,p+dir*15.5,Color(col,0.85),1.3,true)
+		draw_line(p+dir*8.5,p+dir*15.5,Color(col,0.92),1.5 if parry_now_r else 1.3,true)
+	if winding and not host.fx.reduced:
+		var prog_r := clampf(1.0 - float(d.left) / float(maxi(1,d.duration)),0.0,1.0)
+		draw_arc(p,18.5,-PI * 0.5,-PI * 0.5 + TAU * prog_r,24,Color(GOLD if parry_now_r else RED,0.92),2.4 if parry_now_r else 1.8,true)
+		if parry_now_r:
+			# Wave-16E: Iconic Sekiro/WuWa Golden 4-Point Cross-Star Parry Glint right on boss center!
+			draw_arc(p,22.5,0.0,TAU,24,Color(GOLD,0.72),1.6,true)
+			var gl_h := 46.0
+			var gl_v := 28.0
+			draw_colored_polygon(PackedVector2Array([p + Vector2(-gl_h,0.0),p + Vector2(0.0,-4.5),p + Vector2(gl_h,0.0),p + Vector2(0.0,4.5)]),Color(1.0,0.86,0.28,0.92))
+			draw_colored_polygon(PackedVector2Array([p + Vector2(0.0,-gl_v),p + Vector2(3.8,0.0),p + Vector2(0.0,gl_v),p + Vector2(-3.8,0.0)]),Color(1.0,0.90,0.42,0.92))
+			draw_circle(p,6.5,Color(1.0,0.98,0.82,0.96))
 	diamond(p.x,p.y,4.2,INK)
 	diamond(p.x,p.y,2.8,GOLD if d.state!="break" else CYAN)
 
@@ -1324,20 +1356,26 @@ func _draw():
 		label(LOBBY_BOSS_CURRENT.position.x + 128.0,LOBBY_BOSS_CURRENT.position.y + 19.0,"%d/15  ·  %s" % [b_idx_cur + 1,d.encounter.title.to_upper()],11,WHITE,true)
 		sleek_button("b_next",LOBBY_BOSS_NEXT,b_acc,0.62)
 		label(LOBBY_BOSS_NEXT.position.x + 16.0,LOBBY_BOSS_NEXT.position.y + 20.0,"›",18,WHITE,true)
-		# Wave-15E Compact Boss Preview Strip (bottom-right, unobstructed center 3D scene!)
+		# Wave-15E / 16E Compact Boss Preview Strip (bottom-right, right-aligned status badge with rank & best time!)
 		if lobby_panel == "none":
 			var pv:Array = BOSS_PREVIEW_STRIPS.get(d.encounter.id,["ĐỐI KHÁNG","Chuyển động linh hoạt"])
 			var brec_pv:Dictionary = host.tower_meta.boss_record(d.encounter.id) if host.live_wide_default else {}
 			var cleared_b:bool = (int(brec_pv.get("clears",0)) > 0) if host.live_wide_default else (host.profile.best(d.encounter.id,false) > 0 or host.profile.best(d.encounter.id,true) > 0)
 			var no_hit_b:bool = bool(brec_pv.get("no_hit",false))
-			var status_txt := "★ VÔ THƯƠNG" if no_hit_b else ("✓ ĐÃ HẠ" if cleared_b else ("● MỞ KHÓA" if unlocked else "🔒 KHÓA"))
+			var rank_lbl := ""
+			if cleared_b and host.live_wide_default:
+				var r_idx_pv := clampi(int(brec_pv.get("best_rank",0)),0,host.style_rank.RANKS.size() - 1)
+				var bt_pv := float(int(brec_pv.get("best_ticks",0))) / 60.0
+				rank_lbl = "HẠNG %s · %.1fs" % [String(host.style_rank.RANKS[r_idx_pv].code),bt_pv]
+			var status_txt := ("★ VÔ THƯƠNG · " + rank_lbl) if (no_hit_b and rank_lbl != "") else (("✓ " + rank_lbl) if rank_lbl != "" else ("✓ ĐÃ HẠ" if cleared_b else ("● MỞ KHÓA" if unlocked else "🔒 KHÓA")))
 			var status_col := GOLD if no_hit_b else (Color("78eb9a") if cleared_b else (CYAN if unlocked else Color("a8b2c4")))
-			var pvr := Rect2(886,612,356,56)
-			draw_rect(pvr,Color(0.02,0.03,0.07,0.72))
+			var pvr := Rect2(876,612,366,56)
+			draw_rect(pvr,Color(0.02,0.03,0.07,0.74))
 			draw_rect(Rect2(pvr.position.x,pvr.position.y,3.0,pvr.size.y),Color(b_acc,0.92))
 			draw_rect(pvr,Color(b_acc,0.34),false,1.0)
 			label(pvr.position.x + 14.0,pvr.position.y + 20.0,String(pv[0]),10,b_acc)
-			label(pvr.end.x - 12.0,pvr.position.y + 20.0,status_txt,9,status_col,true)
+			var st_w := font.get_string_size(status_txt,HORIZONTAL_ALIGNMENT_LEFT,-1,9).x
+			label(pvr.end.x - 12.0 - st_w,pvr.position.y + 20.0,status_txt,9,status_col,false)
 			label(pvr.position.x + 14.0,pvr.position.y + 41.0,String(pv[1]),11,Color("e8eef8"))
 		label(42,698,"Q: %s   ·   [N] Kho 32 Chiêu   ·   [U] Kho VRM/GLB   ·   [I] Soi 360°   ·   [ESC] Menu Sảnh" % d.HeroSpec.ULT_TITLES[h_idx],10,Color(GOLD,0.86))
 
@@ -1495,7 +1533,35 @@ func Duel_index_of(b_id:String) -> int:
 	return 0
 
 func lobby_menu_item_rect(col_i:int,row_i:int) -> Rect2:
-	return Rect2(268.0 + float(col_i) * 256.0,224.0 + float(row_i) * 62.0,236.0,46.0)
+	return Rect2(248.0 + float(col_i) * 268.0,160.0 + float(row_i) * 52.0,248.0,42.0)
+
+func lobby_mixer_rects(ch_i:int) -> Dictionary:
+	var col_i := ch_i % 2
+	var row_i := ch_i / 2
+	var bx := 264.0 + float(col_i) * 384.0
+	var by := 468.0 + float(row_i) * 44.0
+	return {
+		"cell":Rect2(bx,by,368.0,34.0),
+		"minus":Rect2(bx + 96.0,by + 4.0,28.0,26.0),
+		"bar":Rect2(bx + 130.0,by + 9.0,158.0,16.0),
+		"plus":Rect2(bx + 294.0,by + 4.0,28.0,26.0)
+	}
+
+func click_lobby_audio_mixer(pt:Vector2) -> Dictionary:
+	if not LOBBY_MIXER_RECT.has_point(pt):
+		return {}
+	for ch_i in 4:
+		var mr := lobby_mixer_rects(ch_i)
+		var cur_v := int(host.sound.mix.levels[ch_i]) if (host and host.sound and host.sound.mix) else 100
+		if (mr.minus as Rect2).has_point(pt):
+			return {"group":ch_i,"value":maxi(0,cur_v - 10)}
+		if (mr.plus as Rect2).has_point(pt):
+			return {"group":ch_i,"value":mini(100,cur_v + 10)}
+		var bar_r:Rect2 = mr.bar
+		if bar_r.grow(3.0).has_point(pt):
+			var frac := clampf((pt.x - bar_r.position.x) / maxf(1.0,bar_r.size.x),0.0,1.0)
+			return {"group":ch_i,"value":clampi(roundi(frac * 10.0) * 10,0,100)}
+	return {}
 
 func click_lobby_menu_item(pt:Vector2) -> String:
 	for it in LOBBY_MENU_ITEMS:
@@ -1655,11 +1721,11 @@ func draw_lobby_loadout_modal(d,h_idx:int,w_idx:int,diam_m:int):
 				label(mr.get_center().x,mr.position.y + 22.0,("✦ " if m_on else "") + String(mod_defs[mi][1]),10,Color(WHITE if m_on else Color("9db0cc"),t_al),true)
 
 func draw_lobby_menu_modal():
-	draw_rect(Rect2(0,0,1280,720),Color(0.012,0.018,0.044,0.74))
-	glass_plate(LOBBY_MENU_RECT,GOLD,14.0,0.92)
+	draw_rect(Rect2(0,0,1280,720),Color(0.012,0.018,0.044,0.76))
+	glass_plate(LOBBY_MENU_RECT,GOLD,14.0,0.93)
 	diamond(640,LOBBY_MENU_RECT.position.y,7.0,GOLD)
-	label(640,178,"MENU SẢNH  ·  ECLIPSE ASCENSION",18,GOLD,true)
-	label(640,200,"Chế độ chơi, công cụ 3D & cài đặt hệ thống",11,Color("b8c8e2"),true)
+	label(640,122,"MENU SẢNH  ·  ECLIPSE ASCENSION",18,GOLD,true)
+	label(640,142,"Chế độ chơi, công cụ 3D, trộn âm thanh 4 kênh & cài đặt hiển thị",11,Color("b8c8e2"),true)
 	var o:Dictionary = host.profile.fields
 	var fierce_on:bool = host.profile.fierce_mode
 	var dyn_labels := {
@@ -1686,8 +1752,40 @@ func draw_lobby_menu_modal():
 		var c:Color = dyn_cols.get(k,WHITE)
 		var txt:String = String(dyn_labels.get(k,it[1]))
 		sleek_button("lm_" + k,r,c,0.72,k in ["close"])
-		label(r.get_center().x,r.position.y + 28.0,txt,11,c,true)
-	label(640,564,"Nhấn [ESC] hoặc click ra ngoài để quay về Sảnh Chờ",10,Color("a0b2cc"),true)
+		label(r.get_center().x,r.position.y + 26.0,txt,11,c,true)
+	# Wave-16E: 4-Channel Quick Audio Mixer inside Menu Sảnh
+	draw_rect(LOBBY_MIXER_RECT,Color(0.03,0.045,0.095,0.82))
+	draw_rect(LOBBY_MIXER_RECT,Color(CYAN,0.34),false,1.2)
+	label(LOBBY_MIXER_RECT.position.x + 16.0,LOBBY_MIXER_RECT.position.y + 20.0,"TRỘN ÂM THANH NHANH  ·  4 KÊNH",10,CYAN)
+	var mute_note := "Đang tắt tiếng tổng [F3]" if not o.sound else "Click thanh hoặc − / + để chỉnh 10% (lưu tự động)"
+	var mn_w := font.get_string_size(mute_note,HORIZONTAL_ALIGNMENT_LEFT,-1,9).x
+	label(LOBBY_MIXER_RECT.end.x - 16.0 - mn_w,LOBBY_MIXER_RECT.position.y + 20.0,mute_note,9,RED if not o.sound else Color("9db2d0"),false)
+	const CH_NAMES := ["Nhạc nền","Giao chiến","Môi trường","Giao diện"]
+	const CH_COLS := [GOLD,RED,CYAN,Color("b8d4ff")]
+	for ch_i in 4:
+		var mr := lobby_mixer_rects(ch_i)
+		var lv := int(host.sound.mix.levels[ch_i]) if (host and host.sound and host.sound.mix) else 100
+		var ch_c:Color = CH_COLS[ch_i]
+		var cell_r:Rect2 = mr.cell
+		var min_r:Rect2 = mr.minus
+		var bar_r:Rect2 = mr.bar
+		var pls_r:Rect2 = mr.plus
+		label(cell_r.position.x + 4.0,cell_r.position.y + 22.0,CH_NAMES[ch_i],11,Color("e6eef8"))
+		sleek_button("mx_m_" + str(ch_i),min_r,ch_c,0.68)
+		label(min_r.get_center().x,min_r.position.y + 18.0,"−",13,WHITE,true)
+		draw_rect(bar_r,Color(0.08,0.11,0.19,0.92))
+		draw_rect(Rect2(bar_r.position.x,bar_r.position.y,bar_r.size.x * (float(lv) / 100.0),bar_r.size.y),Color(ch_c,0.88 if o.sound else 0.35))
+		draw_rect(bar_r,Color(ch_c,0.48),false,1.0)
+		sleek_button("mx_p_" + str(ch_i),pls_r,ch_c,0.68)
+		label(pls_r.get_center().x,pls_r.position.y + 18.0,"+",13,WHITE,true)
+		var pct_s := "%d%%" % lv
+		var pw := font.get_string_size(pct_s,HORIZONTAL_ALIGNMENT_LEFT,-1,10).x
+		label(cell_r.end.x - 4.0 - pw,cell_r.position.y + 22.0,pct_s,10,ch_c if lv > 0 else Color("78849a"),false)
+	# Wave-16E: Fullscreen / Windowed Toggle Button
+	var is_fs:bool = host.is_fullscreen() if host.has_method("is_fullscreen") else false
+	sleek_button("lm_display",LOBBY_MENU_DISPLAY,GOLD if is_fs else CYAN,0.74)
+	label(LOBBY_MENU_DISPLAY.get_center().x,LOBBY_MENU_DISPLAY.position.y + 24.0,"Hiển thị: %s  [Alt+Enter]" % ("Toàn màn hình" if is_fs else "Cửa sổ"),11,GOLD if is_fs else CYAN,true)
+	label(640,638,"Nhấn [ESC] hoặc click ra ngoài để quay về Sảnh Chờ",10,Color("a0b2cc"),true)
 
 func boss_pill_rect(i:int) -> Rect2:
 	# Wave-13 Clean 3-Row × 5-Column Grid inside "bosses" Modal (y=210..480, zero overlap!)
@@ -1711,10 +1809,22 @@ func draw_boss_carousel(d):
 		draw_rect(dr,bg)
 		draw_rect(dr,bd,false,2.0 if active else (1.4 if hw > 0.2 else 1.0))
 		draw_rect(Rect2(dr.position.x,dr.position.y,dr.size.x,3.0),acc if unlocked else Color("4a566e"))
-		var has_clear:bool = host.live_wide_default and int(host.tower_meta.boss_record(b_id).get("clears",0)) > 0
-		label(dr.get_center().x,dr.position.y + 30.0,b_lbl + (" ★" if has_clear else ""),12,WHITE if (active or hw > 0.2) else (Color("e8eef8") if unlocked else Color("7c869e")),true)
+		var brec_c:Dictionary = host.tower_meta.boss_record(b_id) if host.live_wide_default else {}
+		var has_clear:bool = host.live_wide_default and int(brec_c.get("clears",0)) > 0
+		var title_y := dr.position.y + (35.0 if has_clear else 30.0)
+		var mark_s := " ★" if bool(brec_c.get("no_hit",false)) else (" ✓" if has_clear else "")
+		label(dr.get_center().x,title_y,b_lbl + mark_s,11 if has_clear else 12,WHITE if (active or hw > 0.2) else (Color("e8eef8") if unlocked else Color("7c869e")),true)
 		var cls_short := String(BOSS_CLASS_BADGES.get(b_id,"ĐỐI KHÁNG")).split("  ·  ")[0]
-		label(dr.get_center().x,dr.position.y + 52.0,cls_short if unlocked else "Chưa mở khóa",9,Color(acc,0.92) if unlocked else Color("78849a"),true)
+		if has_clear:
+			var r_code:String = String(host.style_rank.RANKS[clampi(int(brec_c.get("best_rank",0)),0,host.style_rank.RANKS.size() - 1)].code)
+			var bt_c := float(int(brec_c.get("best_ticks",0))) / 60.0
+			var badge_r := Rect2(dr.end.x - 36.0,dr.position.y + 6.0,30.0,14.0)
+			draw_rect(badge_r,Color(0.14,0.11,0.03,0.90))
+			draw_rect(badge_r,Color(GOLD,0.84),false,1.0)
+			label(badge_r.get_center().x,badge_r.position.y + 11.0,r_code,9,GOLD,true)
+			label(dr.get_center().x,dr.position.y + 56.0,"%s · %.1fs" % [cls_short,bt_c],9,Color("8cf5b2"),true)
+		else:
+			label(dr.get_center().x,dr.position.y + 52.0,cls_short if unlocked else "Chưa mở khóa",9,Color(acc,0.92) if unlocked else Color("78849a"),true)
 
 func click_boss_pill(pt:Vector2) -> int:
 	for i in BOSS_PILLS.size():

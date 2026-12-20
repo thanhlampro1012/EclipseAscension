@@ -113,6 +113,7 @@ var parry_cam_t := 0.0
 var parry_cam_max := 0.36
 var parry_chain_cam_t := 0.0
 var parry_chain_cam_max := 0.68
+var parry_glint_tick := -100
 var ult_cam_t := 0.0
 var ult_cam_max := 1.55
 var clash_timer := 0.0
@@ -207,6 +208,7 @@ func settings():
 	hero.reduced = fx.reduced
 	knight.reduced = fx.reduced
 	if dragon: dragon.reduced = fx.reduced
+	if empress: empress.reduced = fx.reduced
 	if monstrosities: monstrosities.reduced = fx.reduced
 	stage.quality(f.low,f.reduced)
 	stage.grove.visible = not f.low
@@ -271,6 +273,19 @@ func apply_player_loadout():
 	duel.set_weapon(w)
 	hero.equip_twins(w==Duel.WeaponSpec.DUAL)
 
+func is_fullscreen() -> bool:
+	if DisplayServer.get_name() == "headless": return false
+	var m := DisplayServer.window_get_mode()
+	return m == DisplayServer.WINDOW_MODE_FULLSCREEN or m == DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN
+
+func toggle_display_mode():
+	if DisplayServer.get_name() == "headless":
+		return
+	var next_m := DisplayServer.WINDOW_MODE_WINDOWED if is_fullscreen() else DisplayServer.WINDOW_MODE_FULLSCREEN
+	DisplayServer.window_set_mode(next_m)
+	sound.play("ui")
+	if hud: hud.queue_redraw()
+
 func toggle_fierce_mode():
 	profile.fierce_mode = not profile.fierce_mode
 	duel.fierce_ai = profile.fierce_mode or (duel.encounter.id not in ["knight","dragon","empress"])
@@ -285,6 +300,10 @@ func cycle_encounter(step:int):
 func select_hero(idx:int):
 	var next_h := posmod(idx,Duel.HeroSpec.COUNT)
 	profile.hero_id = next_h
+	if live_wide_default:
+		var saved_w := tower_meta.get_hero_weapon(next_h)
+		if saved_w >= 0 and saved_w < Duel.WeaponSpec.COUNT:
+			profile.weapon_choice = saved_w
 	apply_player_loadout()
 	if live_wide_default and squad.squad_ids.size() == 3:
 		var prev_lead := squad.squad_ids[0]
@@ -367,8 +386,11 @@ func cycle_hero(step:int):
 func cycle_weapon(step:int):
 	var cur := active_weapon_id()
 	profile.weapon_choice = posmod(cur+step,Duel.WeaponSpec.COUNT)
+	if live_wide_default:
+		tower_meta.set_hero_weapon(profile.hero_id,profile.weapon_choice)
 	apply_player_loadout()
 	save_error = not profile.store()
+	sound.play("sheathe_click")
 	if mode == "title" and hud != null:
 		hud.show_lobby_toast("VŨ KHÍ  ·  " + Duel.WeaponSpec.NAMES[active_weapon_id()].to_upper(),"Đã trang bị cho " + Duel.HeroSpec.NAMES[profile.hero_id],hud.CYAN,1.65)
 	refresh(0,true)
@@ -958,12 +980,17 @@ func select_encounter(spec:Duel.EncounterSpec):
 		empress.assets = assets
 		empress.use_custom_models = live_wide_default
 		empress.visible = duel.mirrors!=null and not is_monster and not use_humanoid_mirror
+		empress.reduced = fx.reduced
 	knight.visible = not is_monster and (use_humanoid_kirin or use_humanoid_mirror or (duel.furnace==null and duel.mirrors==null))
 	stage.select_arena(duel.furnace!=null,duel.mirrors,spec.map_theme,duel.radius)
 	sound.configure_reverb_for_theme(spec.map_theme,duel.furnace!=null,duel.mirrors!=null)
 	stage.sync_custom_map(assets,spec.map_theme,spec.id)
 	fx.clear_fx()
 	clear_afterimages()
+	if hud != null:
+		hud.voice_timer = 0.0
+		hud.voice_line = ""
+		hud.voice_speaker = ""
 	fx.destruction.setup_pillars(duel.radius,live_wide_default and duel.radius > 13.0,duel.encounter.map_theme)
 	intro_timer = 0.0
 	if mode=="title" and live_wide_default and not fx.reduced:
@@ -1006,6 +1033,10 @@ func launch(training:bool, pattern_seed:int = randi(),drill:String="",lesson:=fa
 	hud.begin_duel(lesson and training and drill=="cleave" and duel.encounter==Duel.KNIGHT)
 	fx.clear_fx()
 	clear_afterimages()
+	if hud != null:
+		hud.voice_timer = 0.0
+		hud.voice_line = ""
+		hud.voice_speaker = ""
 	if live_wide_default:
 		squad.set_custom_squad(tower_meta.custom_squad)
 		if squad.squad_ids[0] != profile.hero_id:
@@ -1255,6 +1286,9 @@ func _input(event):
 	if event is InputEventKey and event.pressed and event.keycode == KEY_F11 and not (menu.visible or gear.visible or practice.visible or studio.open):
 		toggle_battle_photo_mode()
 		return
+	if event is InputEventKey and event.pressed and event.keycode == KEY_ENTER and event.alt_pressed:
+		toggle_display_mode()
+		return
 	if battle_photo_mode:
 		if event is InputEventMouseButton:
 			if event.button_index == MOUSE_BUTTON_LEFT:
@@ -1381,6 +1415,16 @@ func _input(event):
 				hud.queue_redraw()
 			return
 		if hud.lobby_panel == "menu":
+			var mix_hit:Dictionary = hud.click_lobby_audio_mixer(pt_m)
+			if not mix_hit.is_empty():
+				sound.mix.set_level(int(mix_hit.group),int(mix_hit.value))
+				sound.mix_layers()
+				sound.play("ui")
+				hud.queue_redraw()
+				return
+			if hud.LOBBY_MENU_DISPLAY.has_point(pt_m):
+				toggle_display_mode()
+				return
 			var m_act:String = hud.click_lobby_menu_item(pt_m)
 			match m_act:
 				"fierce": toggle_fierce_mode()
@@ -2303,6 +2347,17 @@ func _physics_process(dt):
 			step_sword_clash(dt)
 		else:
 			drive()
+			# Wave-16D: Exact Perfect-Parry Glint Spark on boss chest/weapon as the parry window opens!
+			if live_wide_default and duel.outcome == "" and duel.state == "wind":
+				var p_win := 13 if duel.assist else 9
+				var can_p:bool = duel.moves.has(duel.move) and duel.moves[duel.move].kind != "circle"
+				if can_p and duel.left == p_win and parry_glint_tick != duel.ticks:
+					parry_glint_tick = duel.ticks
+					if not fx.reduced and fx.spectacle:
+						var g_h := 2.45 if duel.encounter.id in ["sky_wyvern","eldritch","dragon","storm"] else 1.55
+						var g_pos := duel.boss + Vector3.UP * g_h + duel.face * 0.45
+						fx.spectacle.spawn_flash(g_pos,Color("ffd84a"),4.2,0.24)
+					sound.play("slash_draw","",0.0,-5.5)
 	if mode=="ending":
 		finish_delay -= dt
 		if finish_delay<=0: change("result")

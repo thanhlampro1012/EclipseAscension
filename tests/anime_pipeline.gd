@@ -1025,6 +1025,81 @@ func run():
 			sc15.free()
 	expect(w15_maps_ok,"Wave-15D Rebuilt map_0, map_2, map_3, map_5 load cleanly via AnimeAssets")
 
+	# 26. Wave-16 Verification (16A..16E): 6 Boss NLA GLBs, 15 CC0 Foley OGGs + round-robin, Ground Contact Shadows, Floor Telegraph Sweep, Per-Hero Weapon Presets, Quick Audio Mixer & Display Toggle
+	var w16_boss_anims_ok := true
+	const W16_CLIPS := ["idle","move","wind_attack","strike","stagger","defeat"]
+	for bid16 in ["sky_wyvern","arachnid","eldritch","dragon","storm","empress"]:
+		var bp16:String = real_reg.resolve_root().path_join("bosses/" + bid16 + ".glb")
+		var sc16 := AnimeAssets.load_gltf_scene(bp16)
+		var ap16:AnimationPlayer = null
+		if sc16:
+			var aps16 := sc16.find_children("*","AnimationPlayer",true,false)
+			if not aps16.is_empty():
+				ap16 = aps16[0] as AnimationPlayer
+		var clips_ok := ap16 != null
+		if clips_ok:
+			for cname16 in W16_CLIPS:
+				if not ap16.has_animation(cname16):
+					clips_ok = false
+		if sc16: sc16.free()
+		if not clips_ok:
+			w16_boss_anims_ok = false
+	expect(w16_boss_anims_ok,"Wave-16A All 6 sculpted boss GLBs contain all 6 baked Blender NLA clips (idle..defeat)")
+
+	var w16_ogg_ok := true
+	const W16_OGGS := ["step_stone","step_stone_2","step_snow","step_snow_2","sheathe_click","sheathe_click_2","wing_flap","wing_flap_2","armor_clang","armor_clang_2","slash_draw","hit_alt","parry_alt","block_alt","hurt_alt"]
+	for ok16 in W16_OGGS:
+		if not arena.sound.bank.has(ok16) or not (arena.sound.bank[ok16] is AudioStreamOggVorbis):
+			w16_ogg_ok = false
+	expect(w16_ogg_ok,"Wave-16B All 15 real CC0 Kenney Foley & combat .ogg variants loaded as AudioStreamOggVorbis")
+	arena.sound.enabled = true
+	arena.sound.variant_seq.clear()
+	arena.sound.play("step_stone")
+	arena.sound.play("step_stone")
+	expect(int(arena.sound.variant_seq.get("step_stone",0)) == 2,"Wave-16B Round-robin variant counter increments on repeated Foley playback")
+
+	var prev_red_16:bool = arena.hero.reduced
+	arena.hero.reduced = false
+	var d_air16 = arena.Duel.new(2088,arena.Duel.KNIGHT)
+	d_air16.hero = Vector3(0.0,2.4,0.0)
+	arena.hero.pose(d_air16,0.25)
+	var cs_world_y:float = arena.hero.position.y + arena.hero.contact_shadow.position.y * arena.hero.scale.y
+	expect(arena.hero.contact_shadow != null and arena.hero.contact_shadow.visible and absf(cs_world_y - 0.024) < 0.05,"Wave-16C Hero ground contact shadow stays glued to arena floor during jumps")
+	arena.hero.reduced = true
+	expect(not arena.hero.contact_shadow.visible,"Wave-16C Contact shadow hides cleanly when reduced=true")
+	arena.hero.reduced = prev_red_16
+
+	var d_warn16 = arena.Duel.new(2088,arena.Duel.KNIGHT)
+	d_warn16.state = "wind"; d_warn16.move = "cleave"; d_warn16.duration = 40; d_warn16.left = 8; d_warn16.assist = false
+	arena.fx.warn(d_warn16)
+	var prog16:float = float(arena.fx.warning_ink.get_shader_parameter("progress"))
+	var pr16:bool = bool(arena.fx.warning_ink.get_shader_parameter("parry_ready"))
+	d_warn16.move = "ring"
+	arena.fx.warn(d_warn16)
+	var pr16_ring:bool = bool(arena.fx.warning_ink.get_shader_parameter("parry_ready"))
+	expect(absf(prog16 - 0.8) < 0.01 and pr16 and not pr16_ring,"Wave-16D Floor telegraph progress=0.80, parry_ready=true on melee cleave, false on ring wave")
+
+	var tmp_meta_p := "user://w16_test_meta.cfg"
+	var tm16 = load("res://game/art/tower_meta.gd").new()
+	tm16.load_meta(tmp_meta_p)
+	tm16.set_hero_weapon(2,5)
+	tm16.set_hero_weapon(4,1)
+	var tm16_reload = load("res://game/art/tower_meta.gd").new()
+	tm16_reload.load_meta(tmp_meta_p)
+	expect(tm16_reload.get_hero_weapon(2) == 5 and tm16_reload.get_hero_weapon(4) == 1 and tm16_reload.get_hero_weapon(0) == -1,"Wave-16D Per-hero weapon presets persist cleanly in tower_meta.cfg")
+	if FileAccess.file_exists(tmp_meta_p):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(tmp_meta_p))
+
+	var mr0:Dictionary = arena.hud.lobby_mixer_rects(0)
+	var prev_lv0:int = int(arena.sound.mix.levels[0])
+	var hit_minus:Dictionary = arena.hud.click_lobby_audio_mixer((mr0.minus as Rect2).get_center())
+	var hit_plus:Dictionary = arena.hud.click_lobby_audio_mixer((mr0.plus as Rect2).get_center())
+	expect(int(hit_minus.get("group",-1)) == 0 and int(hit_minus.get("value",-1)) == maxi(0,prev_lv0 - 10) and int(hit_plus.get("group",-1)) == 0,"Wave-16E Quick Audio Mixer hit-testing responds to minus/plus buttons cleanly")
+	var disp_r:Rect2 = arena.hud.LOBBY_MENU_DISPLAY
+	expect(arena.hud.LOBBY_MENU_RECT.encloses(disp_r) and arena.hud.LOBBY_MENU_RECT.encloses(arena.hud.LOBBY_MIXER_RECT) and not disp_r.intersects(arena.hud.LOBBY_MIXER_RECT),"Wave-16E Menu Sảnh Audio Mixer and Display Mode button fit cleanly inside modal without overlap")
+	arena.toggle_display_mode()
+	expect(not arena.is_fullscreen(),"Wave-16E Display mode helpers run safely under headless mode")
+
 	arena.tower.stop_run()
 	arena.fx.destruction.setup_pillars(12.0,false)
 	arena.stage.set_floor_radius(12.0)

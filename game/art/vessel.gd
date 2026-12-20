@@ -34,10 +34,13 @@ var strips:Array[Node3D] = []
 var glow:OmniLight3D
 var rune:String
 var trail := preload("res://game/art/ribbon.gd").new()
+var contact_shadow:MeshInstance3D
+var contact_shadow_mat:StandardMaterial3D
 var reduced := false:
 	set(value):
 		reduced = value
 		if reduced: clear_trail()
+		if contact_shadow: contact_shadow.visible = not reduced
 var recoil_impulse := Vector3.ZERO
 var recoil_strength := 0.0
 var hit_jitter_t := 0.0
@@ -211,6 +214,10 @@ func _ready():
 	glow.omni_range = 2.5
 	glow.position = Vector3(0,1.26,-0.6)
 	add_child(glow)
+	var cs := create_contact_shadow(1.22 if enemy else 0.92,0.030)
+	contact_shadow = cs.mesh
+	contact_shadow_mat = cs.mat
+	contact_shadow.visible = not reduced
 
 func equip_twins(enabled:bool):
 	if enemy or dual==enabled: return
@@ -492,7 +499,7 @@ func pose(d, time:float, opponent:Node3D=null,victory:=0.0):
 		pair = PairRig.new(self)
 		# The original pieces are only used by the source bake and motion probes.
 		for piece in find_children("*","MeshInstance3D",true,false):
-			if piece!=trail and not trail.is_ancestor_of(piece): piece.layers = 0
+			if piece!=trail and piece!=contact_shadow and not trail.is_ancestor_of(piece): piece.layers = 0
 		star = StarPose.new()
 		add_child(star)
 		star.setup(self)
@@ -668,6 +675,16 @@ func pose(d, time:float, opponent:Node3D=null,victory:=0.0):
 		torso.basis = Basis.from_euler(Vector3(0.24*jolt,-0.20*jolt,0.12*jolt*recoil_impulse.x))*torso.basis
 		arms[0].rotation.x -= 0.22*jolt
 		arms[1].rotation.x += 0.16*jolt
+	if contact_shadow and contact_shadow_mat:
+		contact_shadow.visible = not reduced
+		if contact_shadow.visible:
+			var h_air := maxf(0.0,position.y)
+			var sy := maxf(0.2,scale.y)
+			contact_shadow.position = Vector3(0.0,(0.030 - h_air) / sy,0.0)
+			var air_t := clampf(h_air / 4.2,0.0,1.0)
+			var s_sc := lerpf(1.0,0.62,air_t)
+			contact_shadow.scale = Vector3(s_sc,1.0,s_sc)
+			contact_shadow_mat.albedo_color.a = lerpf(0.76 if enemy else 0.80,0.42,air_t)
 	pair.pose(d,self,opponent)
 	if pair.model.visible: sword = pair.socket
 	star.follow(self,d,time)

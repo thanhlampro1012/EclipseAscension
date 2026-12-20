@@ -45,8 +45,13 @@ var el_light:OmniLight3D
 var el_mats:Array[ShaderMaterial] = []
 
 var outline_mat := ShaderMaterial.new()
+var contact_shadow:MeshInstance3D
+var contact_shadow_mat:StandardMaterial3D
 var active_id := ""
-var reduced := false
+var reduced := false:
+	set(value):
+		reduced = value
+		if contact_shadow: contact_shadow.visible = visible and not reduced
 var focus_height := 2.4
 
 # Smooth critically-damped kinematics state (zero robotic snapping!)
@@ -73,6 +78,9 @@ func _ready():
 	build_wyvern()
 	build_spider()
 	build_eldritch()
+	var cs := create_contact_shadow(1.0,0.026)
+	contact_shadow = cs.mesh
+	contact_shadow_mat = cs.mat
 	set_creature("")
 
 func make_cel_mat(base:Color,shadow:Color,rim:Color,vein:Color,vein_s:float,bucket:Array[ShaderMaterial],special:=0,with_ink:=true) -> ShaderMaterial:
@@ -129,6 +137,18 @@ func _ensure_custom_rig(id:String) -> Dictionary:
 			rest_rot[bi] = skel.get_bone_rest(bi).basis.get_rotation_quaternion().normalized()
 			var p_i := skel.get_bone_parent(bi)
 			parent_gq[bi] = skel.get_bone_global_rest(p_i).basis.get_rotation_quaternion().normalized() if p_i >= 0 else Quaternion.IDENTITY
+	var ap:AnimationPlayer = null
+	for n_ap in loaded.find_children("*","AnimationPlayer",true,false):
+		ap = n_ap as AnimationPlayer
+		break
+	if ap:
+		ap.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+		for cname in ["idle","move"]:
+			if ap.has_animation(cname):
+				ap.get_animation(cname).loop_mode = Animation.LOOP_LINEAR
+		for cname in ["wind_attack","strike","stagger","defeat"]:
+			if ap.has_animation(cname):
+				ap.get_animation(cname).loop_mode = Animation.LOOP_NONE
 	var glow_mats:Array[StandardMaterial3D] = []
 	var base_mats:Array[StandardMaterial3D] = []
 	for node in loaded.find_children("*","MeshInstance3D",true,false):
@@ -142,9 +162,14 @@ func _ensure_custom_rig(id:String) -> Dictionary:
 				if sm.emission_enabled or "glow" in mn or "web" in mn or "iris" in mn or "void" in mn:
 					sm.emission_enabled = true
 					sm.set_meta("base_em",sm.emission)
-					sm.set_meta("base_en",maxf(1.5,sm.emission_energy_multiplier))
+					sm.set_meta("base_en",clampf(sm.emission_energy_multiplier,0.65,1.25))
 					glow_mats.append(sm)
 				else:
+					# Wave-16C Cel-PBR Boss Upgrade: richer chitin/scale/gold rim contrast without washout
+					sm.roughness = clampf(sm.roughness * 0.88,0.18,0.58)
+					sm.rim_enabled = true
+					sm.rim = 0.42
+					sm.rim_tint = 0.55
 					sm.set_meta("base_alb",sm.albedo_color)
 					sm.next_pass = outline_mat
 					base_mats.append(sm)
@@ -152,6 +177,8 @@ func _ensure_custom_rig(id:String) -> Dictionary:
 	var entry := {
 		"root":holder,
 		"skel":skel,
+		"ap":ap,
+		"cur_anim":"",
 		"bones":bones,
 		"rest_rot":rest_rot,
 		"parent_gq":parent_gq,
@@ -160,6 +187,46 @@ func _ensure_custom_rig(id:String) -> Dictionary:
 	}
 	custom_rigs[id] = entry
 	return entry
+
+func _step_custom_anim(rig:Dictionary,d,horiz_speed:float,dt:float,victory:float,snap:bool) -> bool:
+	var ap:AnimationPlayer = rig.get("ap",null)
+	if not ap:
+		return false
+	var want := "idle"
+	var blend_s := 0.18
+	var spd := 1.20 if d.phase >= 2 else 1.0
+	if d.outcome == "won":
+		want = "defeat"
+		blend_s = 0.16
+		spd = 1.0
+	elif d.state == "break":
+		want = "stagger"
+		blend_s = 0.10
+		spd = 1.0
+	elif d.state == "wind":
+		want = "wind_attack"
+		blend_s = 0.14
+	elif d.state in ["recover","link"] and (d.duration - d.left) <= 22:
+		want = "strike"
+		blend_s = 0.08
+	elif horiz_speed > 0.65 or d.state == "approach":
+		want = "move"
+		blend_s = 0.22
+		spd *= clampf(0.85 + horiz_speed * 0.08,0.85,1.45)
+	if not ap.has_animation(want):
+		return false
+	var cur := String(rig.get("cur_anim",""))
+	if cur != want or snap:
+		rig["cur_anim"] = want
+		ap.play(want,0.0 if snap else blend_s,spd)
+	else:
+		ap.speed_scale = spd
+	if want == "defeat" and victory > 0.01:
+		var a_len := ap.get_animation("defeat").length
+		ap.seek(clampf(victory,0.0,1.0) * a_len,true)
+	else:
+		ap.advance(maxf(0.001,dt))
+	return true
 
 func _set_rig_bone(rig:Dictionary,bname:String,euler_rad:Vector3):
 	var skel:Skeleton3D = rig.get("skel",null)
@@ -202,6 +269,8 @@ func set_creature(id:String):
 	_set_procedural_meshes_visible(spider_root,null,not (id == "arachnid" and has_c))
 	_set_procedural_meshes_visible(eldritch_root,el_beam,not (id == "eldritch" and has_c))
 	visible = id in ["sky_wyvern","arachnid","eldritch"]
+	if contact_shadow:
+		contact_shadow.visible = visible and not reduced
 	last_duel_id = 0
 	match id:
 		"sky_wyvern": focus_height = 3.1
@@ -600,17 +669,21 @@ func pose(d, time:float, victory:=0.0):
 			var cr:Dictionary = custom_rigs["sky_wyvern"]
 			_sync_custom_mats(cr,fl_jolt,enrage_w)
 			var rn:Node3D = cr.root
-			rn.position = wyv_body.position
-			rn.rotation = wyv_body.rotation
-			_set_rig_bone(cr,"wing_l_0",Vector3(0.14 * flap - 0.14 * antic_w + 0.18 * strike_pk,-(0.14 + sweep_fwd),-(0.52 * flap - 0.12 if not down else -0.58 - 0.22 * defeat_w)))
-			_set_rig_bone(cr,"wing_l_1",Vector3(0.06 * lag,0.0,-(0.48 * lag - 0.18 if not down else -0.46 - 0.20 * defeat_w)))
-			_set_rig_bone(cr,"wing_r_0",Vector3(0.14 * flap - 0.14 * antic_w + 0.18 * strike_pk,(0.14 + sweep_fwd),(0.52 * flap - 0.12 if not down else -0.58 - 0.22 * defeat_w)))
-			_set_rig_bone(cr,"wing_r_1",Vector3(0.06 * lag,0.0,(0.48 * lag - 0.18 if not down else -0.46 - 0.20 * defeat_w)))
-			for ni in 3:
-				_set_rig_bone(cr,"neck_" + str(ni),Vector3(0.08 * sin(time * 3.0 - float(ni) * 0.55) - (0.16 * antic_w if wind and d.move == "breath" else 0.0) + 0.12 * defeat_w,0.09 * cos(time * 2.0 - float(ni) * 0.5),0.0))
-			_set_rig_bone(cr,"jaw",Vector3(wyv_jaw_cur * 0.72,0.0,0.0))
-			for ti in 4:
-				_set_rig_bone(cr,"tail_" + str(ti),Vector3(0.07 * sin(time * 3.2 - float(ti) * 0.6),0.22 * sin(time * 2.6 - float(ti) * 0.58),0.0))
+			if _step_custom_anim(cr,d,horiz_speed,dt,victory,snap):
+				rn.position = Vector3(stag_side * 0.18 * fl_jolt,wyv_y - 0.24 * fl_jolt,0.34 * fl_jolt)
+				rn.rotation = Vector3(wyv_pitch * 0.42 + 0.16 * fl_jolt,0.12 * fl_jolt * stag_side,wyv_roll)
+			else:
+				rn.position = wyv_body.position
+				rn.rotation = wyv_body.rotation
+				_set_rig_bone(cr,"wing_l_0",Vector3(0.14 * flap - 0.14 * antic_w + 0.18 * strike_pk,-(0.14 + sweep_fwd),-(0.52 * flap - 0.12 if not down else -0.58 - 0.22 * defeat_w)))
+				_set_rig_bone(cr,"wing_l_1",Vector3(0.06 * lag,0.0,-(0.48 * lag - 0.18 if not down else -0.46 - 0.20 * defeat_w)))
+				_set_rig_bone(cr,"wing_r_0",Vector3(0.14 * flap - 0.14 * antic_w + 0.18 * strike_pk,(0.14 + sweep_fwd),(0.52 * flap - 0.12 if not down else -0.58 - 0.22 * defeat_w)))
+				_set_rig_bone(cr,"wing_r_1",Vector3(0.06 * lag,0.0,(0.48 * lag - 0.18 if not down else -0.46 - 0.20 * defeat_w)))
+				for ni in 3:
+					_set_rig_bone(cr,"neck_" + str(ni),Vector3(0.08 * sin(time * 3.0 - float(ni) * 0.55) - (0.16 * antic_w if wind and d.move == "breath" else 0.0) + 0.12 * defeat_w,0.09 * cos(time * 2.0 - float(ni) * 0.5),0.0))
+				_set_rig_bone(cr,"jaw",Vector3(wyv_jaw_cur * 0.72,0.0,0.0))
+				for ti in 4:
+					_set_rig_bone(cr,"tail_" + str(ti),Vector3(0.07 * sin(time * 3.2 - float(ti) * 0.6),0.22 * sin(time * 2.6 - float(ti) * 0.58),0.0))
 
 	elif active_id=="arachnid":
 		sync_cel_mats(sp_mats,fl_jolt,enrage_w)
@@ -649,24 +722,28 @@ func pose(d, time:float, victory:=0.0):
 			var cr:Dictionary = custom_rigs["arachnid"]
 			_sync_custom_mats(cr,fl_jolt,enrage_w)
 			var rn:Node3D = cr.root
-			rn.position = Vector3(stag_side * 0.14 * fl_jolt,0.62 * sp_rear_cur - 0.38 * sp_crouch_cur + 0.04 * sin(time * 4.2) - 0.12 * fl_jolt,0.22 * fl_jolt + lunge_z * 0.72)
-			rn.rotation = Vector3(0.52 * sp_rear_cur - 0.16 * sp_crouch_cur - 0.20 * strike_pk + 0.12 * fl_jolt,0.10 * fl_jolt * stag_side,0.035 * sin(sp_gait) * clampf(move_w,0.25,1.0) + stag_side * 0.14 * fl_jolt + 0.14 * defeat_w)
-			_set_rig_bone(cr,"abdomen",Vector3(-0.26 * sp_rear_cur + 0.12 * strike_pk + 0.07 * sin(time * 3.6),0.0,0.0))
-			var snap_m0 := 0.28 * sin(time * 8.5) + (0.34 * antic_w + 0.20 * strike_pk if wind else 0.0)
-			_set_rig_bone(cr,"mand_l",Vector3(0.0,-snap_m0,0.0))
-			_set_rig_bone(cr,"mand_r",Vector3(0.0,snap_m0,0.0))
-			for s_i in 2:
-				var s_nm := "l" if s_i == 0 else "r"
-				var sf := -1.0 if s_i == 0 else 1.0
-				for idx in 4:
-					var ph := sp_gait + float(idx) * 1.65 + (PI if sf > 0.0 else 0.0)
-					var step_h := maxf(0.0,sin(ph)) * lift_amp * 0.72
-					var step_f := cos(ph) * fwd_amp * 0.85
-					var front_r := (0.76 if idx == 0 else 0.48) * sp_rear_cur if idx <= 1 else 0.0
-					var curl_c := -0.34 * defeat_w
-					_set_rig_bone(cr,"leg_%s_%d_hip" % [s_nm,idx],Vector3(0.0,sf * step_f,0.0))
-					_set_rig_bone(cr,"leg_%s_%d_fem" % [s_nm,idx],Vector3(0.0,0.0,sf * (step_h + front_r - 0.28 * sp_crouch_cur + curl_c)))
-					_set_rig_bone(cr,"leg_%s_%d_tib" % [s_nm,idx],Vector3(0.0,0.0,-sf * (0.25 * step_h - 0.30 * front_r - curl_c * 0.8)))
+			if _step_custom_anim(cr,d,horiz_speed,dt,victory,snap):
+				rn.position = Vector3(stag_side * 0.14 * fl_jolt,-0.08 * fl_jolt,0.22 * fl_jolt)
+				rn.rotation = Vector3(0.10 * fl_jolt,0.09 * fl_jolt * stag_side,stag_side * 0.14 * fl_jolt)
+			else:
+				rn.position = Vector3(stag_side * 0.14 * fl_jolt,0.62 * sp_rear_cur - 0.38 * sp_crouch_cur + 0.04 * sin(time * 4.2) - 0.12 * fl_jolt,0.22 * fl_jolt + lunge_z * 0.72)
+				rn.rotation = Vector3(0.52 * sp_rear_cur - 0.16 * sp_crouch_cur - 0.20 * strike_pk + 0.12 * fl_jolt,0.10 * fl_jolt * stag_side,0.035 * sin(sp_gait) * clampf(move_w,0.25,1.0) + stag_side * 0.14 * fl_jolt + 0.14 * defeat_w)
+				_set_rig_bone(cr,"abdomen",Vector3(-0.26 * sp_rear_cur + 0.12 * strike_pk + 0.07 * sin(time * 3.6),0.0,0.0))
+				var snap_m0 := 0.28 * sin(time * 8.5) + (0.34 * antic_w + 0.20 * strike_pk if wind else 0.0)
+				_set_rig_bone(cr,"mand_l",Vector3(0.0,-snap_m0,0.0))
+				_set_rig_bone(cr,"mand_r",Vector3(0.0,snap_m0,0.0))
+				for s_i in 2:
+					var s_nm := "l" if s_i == 0 else "r"
+					var sf := -1.0 if s_i == 0 else 1.0
+					for idx in 4:
+						var ph := sp_gait + float(idx) * 1.65 + (PI if sf > 0.0 else 0.0)
+						var step_h := maxf(0.0,sin(ph)) * lift_amp * 0.72
+						var step_f := cos(ph) * fwd_amp * 0.85
+						var front_r := (0.76 if idx == 0 else 0.48) * sp_rear_cur if idx <= 1 else 0.0
+						var curl_c := -0.34 * defeat_w
+						_set_rig_bone(cr,"leg_%s_%d_hip" % [s_nm,idx],Vector3(0.0,sf * step_f,0.0))
+						_set_rig_bone(cr,"leg_%s_%d_fem" % [s_nm,idx],Vector3(0.0,0.0,sf * (step_h + front_r - 0.28 * sp_crouch_cur + curl_c)))
+						_set_rig_bone(cr,"leg_%s_%d_tib" % [s_nm,idx],Vector3(0.0,0.0,-sf * (0.25 * step_h - 0.30 * front_r - curl_c * 0.8)))
 
 	elif active_id=="eldritch":
 		sync_cel_mats(el_mats,fl_jolt,enrage_w)
@@ -706,13 +783,36 @@ func pose(d, time:float, victory:=0.0):
 			var cr:Dictionary = custom_rigs["eldritch"]
 			_sync_custom_mats(cr,fl_jolt,enrage_w)
 			var rn:Node3D = cr.root
-			rn.position = el_core.position
-			rn.rotation = el_core.rotation
-			_set_rig_bone(cr,"eye",el_eye_rot)
-			_set_rig_bone(cr,"ring_0",Vector3(time * 0.85 * ring_spd,time * 1.25 * ring_spd,0.4 + 0.35 * defeat_w))
-			_set_rig_bone(cr,"ring_1",Vector3(-time * 1.05 * ring_spd,0.6 - 0.32 * defeat_w,time * 1.45 * ring_spd))
-			_set_rig_bone(cr,"ring_2",Vector3(0.8 + 0.25 * defeat_w,-time * 0.75 * ring_spd,-time * 1.15 * ring_spd))
-			for ti in 8:
-				for si in 3:
-					var w_v := sin(time * 3.4 * p2 - float(si) * 0.82 + float(ti) * 1.15)
-					_set_rig_bone(cr,"tent_%d_%d" % [ti,si],Vector3(whip_amp * 0.55 * w_v,0.12 * sin(time * 2.0 + float(ti)),whip_amp * 0.55 * cos(time * 3.1 * p2 - float(si) * 0.78 + float(ti))))
+			if _step_custom_anim(cr,d,horiz_speed,dt,victory,snap):
+				rn.position = Vector3(stag_side * 0.16 * fl_jolt,el_hover_cur - 0.22 * fl_jolt,0.30 * fl_jolt)
+				rn.rotation = Vector3(0.16 * fl_jolt,0.0,stag_side * 0.18 * fl_jolt)
+				# Keep living eye tracking aimed at Hero on top of baked Ophanim animations!
+				_set_rig_bone(cr,"eye",el_eye_rot)
+			else:
+				rn.position = el_core.position
+				rn.rotation = el_core.rotation
+				_set_rig_bone(cr,"eye",el_eye_rot)
+				_set_rig_bone(cr,"ring_0",Vector3(time * 0.85 * ring_spd,time * 1.25 * ring_spd,0.4 + 0.35 * defeat_w))
+				_set_rig_bone(cr,"ring_1",Vector3(-time * 1.05 * ring_spd,0.6 - 0.32 * defeat_w,time * 1.45 * ring_spd))
+				_set_rig_bone(cr,"ring_2",Vector3(0.8 + 0.25 * defeat_w,-time * 0.75 * ring_spd,-time * 1.15 * ring_spd))
+				for ti in 8:
+					for si in 3:
+						var w_v := sin(time * 3.4 * p2 - float(si) * 0.82 + float(ti) * 1.15)
+						_set_rig_bone(cr,"tent_%d_%d" % [ti,si],Vector3(whip_amp * 0.55 * w_v,0.12 * sin(time * 2.0 + float(ti)),whip_amp * 0.55 * cos(time * 3.1 * p2 - float(si) * 0.78 + float(ti))))
+	if contact_shadow and contact_shadow_mat:
+		contact_shadow.visible = visible and not reduced
+		if contact_shadow.visible:
+			if active_id == "sky_wyvern":
+				var alt_t := clampf((wyv_y - 1.0) / 4.2,0.0,1.0)
+				var r_w := lerpf(5.4,3.8,alt_t)
+				contact_shadow.scale = Vector3(r_w,1.0,r_w * 0.85)
+				contact_shadow_mat.albedo_color.a = lerpf(0.84,0.56,alt_t)
+			elif active_id == "arachnid":
+				var r_s := lerpf(3.45,2.90,sp_rear_cur)
+				contact_shadow.scale = Vector3(r_s,1.0,r_s)
+				contact_shadow_mat.albedo_color.a = lerpf(0.84,0.62,sp_rear_cur)
+			else:
+				var h_e := clampf((el_hover_cur - 0.8) / 3.0,0.0,1.0)
+				var r_e := lerpf(3.15,2.45,h_e)
+				contact_shadow.scale = Vector3(r_e,1.0,r_e)
+				contact_shadow_mat.albedo_color.a = lerpf(0.78,0.52,h_e)

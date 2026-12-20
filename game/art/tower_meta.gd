@@ -88,6 +88,8 @@ var eclipse_shards := 0
 var last_reward_note := ""
 # Phase 6D-1: Persistent Per-Boss Trophy Records & Medals (Best Time, Peak Style Rank, No-Hit, Parry Master)
 var boss_records := {} # boss_id -> {clears, best_ticks, best_rank, no_hit, parry_master}
+# Wave-16D: Persistent Per-Hero Weapon Presets (hero_id string -> weapon_id)
+var hero_weapons := {}
 
 static func sanitize_squad(raw:Array,fallback_lead:=0) -> Array[int]:
 	var out:Array[int] = []
@@ -125,6 +127,7 @@ func load_meta(custom_path:="") -> bool:
 		eclipse_shards = 0
 		last_reward_note = ""
 		boss_records.clear()
+		hero_weapons.clear()
 		return false
 	var s0 := int(cfg.get_value("squad","slot0",0))
 	var s1 := int(cfg.get_value("squad","slot1",5))
@@ -159,6 +162,10 @@ func load_meta(custom_path:="") -> bool:
 				"no_hit":bool(cfg.get_value(sec,"no_hit",false)),
 				"parry_master":bool(cfg.get_value(sec,"parry_master",false))
 			}
+	hero_weapons.clear()
+	if cfg.has_section("hero_weapons"):
+		for hk in cfg.get_section_keys("hero_weapons"):
+			hero_weapons[String(hk)] = int(cfg.get_value("hero_weapons",hk,-1))
 	return true
 
 func save_meta() -> bool:
@@ -190,7 +197,20 @@ func save_meta() -> bool:
 		cfg.set_value(sec,"best_rank",int(rec.get("best_rank",0)))
 		cfg.set_value(sec,"no_hit",bool(rec.get("no_hit",false)))
 		cfg.set_value(sec,"parry_master",bool(rec.get("parry_master",false)))
+	for hk in hero_weapons:
+		cfg.set_value("hero_weapons",String(hk),int(hero_weapons[hk]))
 	return cfg.save(path) == OK
+
+func get_hero_weapon(hid:int) -> int:
+	var k := str(clampi(hid,0,HeroSpec.COUNT - 1))
+	if hero_weapons.has(k):
+		return int(hero_weapons[k])
+	return -1
+
+func set_hero_weapon(hid:int,wid:int):
+	var k := str(clampi(hid,0,HeroSpec.COUNT - 1))
+	hero_weapons[k] = wid
+	save_meta()
 
 func is_relic_unlocked(rid:int) -> bool:
 	if rid <= 0: return true

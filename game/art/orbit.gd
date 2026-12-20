@@ -431,16 +431,18 @@ func follow(d, dt:float, title:bool, snap:=false):
 		aim += dir*minf(2.1,gap*0.35)
 		length += 0.47+minf(2.1,gap*0.15)
 		goal = 62+minf(gap*0.48,8)
-		# Wave-11E: Tight cinematic over-the-shoulder melee framing on wide arenas (classic 12m untouched!)
+		# Wave-11E / 16D: Tight cinematic over-the-shoulder melee framing & flying-boss comfort on wide arenas (classic 12m untouched!)
 		if d.radius > 13.5:
 			var melee_t := 1.0 - smoothstep(3.2,10.5,gap)
-			var is_giant := String(d.encounter.id) in ["sky_wyvern","dragon","titan","behemoth","arachnid","eldritch","storm"]
+			var b_id := String(d.encounter.id)
+			var is_giant := b_id in ["sky_wyvern","dragon","titan","behemoth","arachnid","eldritch","storm"]
+			var is_flying_boss := b_id in ["sky_wyvern","eldritch"]
 			var giant_pad := lerpf(0.55,1.85,smoothstep(4.5,13.0,gap)) if is_giant else 0.0
 			var air_pad := clampf((d.hero.y - 1.2) * 0.45,0.0,1.65)
 			length = maxf(3.45,length - lerpf(0.88,1.62,melee_t) + giant_pad + air_pad)
 			tilt = maxf(0.115,tilt - lerpf(0.055,0.095,melee_t))
-			aim.y += lerpf(0.18,0.06,melee_t) + (0.35 if is_giant else 0.0)
-			goal = lerpf(56.0,51.5,melee_t) + (3.0 if is_giant else 0.0)
+			aim.y += lerpf(0.18,0.06,melee_t) + (0.58 if is_flying_boss else (0.35 if is_giant else 0.0))
+			goal = lerpf(56.0,51.5,melee_t) + (3.5 if is_flying_boss else (3.0 if is_giant else 0.0))
 	# A local lens move leaves control yaw and aim untouched. Ease back even
 	# when the player cancels or an enemy interrupts the windup.
 	var shot := Vector3.ZERO
@@ -544,17 +546,16 @@ func follow(d, dt:float, title:bool, snap:=false):
 	var advance := maxf(0.0,shoulder_shift-1.95)
 	position += Vector3(1.27+shoulder_shift,0,-advance).rotated(Vector3.UP,angle)
 
-	# Smart Perimeter Rim-Guard (Pha 48): When standing with back to the arena rim in wide arenas,
-	# gently keep the camera inside the clear sightline zone & elevate pitch slightly so rocks/trees/gate NEVER occlude the Boss!
+	# Smart Perimeter Rim-Guard (Pha 48 / Wave-16D): Keep camera cleanly inside perimeter rocks/pillars/trees on wide arenas!
 	if d.radius>13.0:
 		var cam_xz := Vector2(position.x,position.z)
-		var limit_r:float = d.radius+1.85
+		var limit_r:float = d.radius+1.35
 		if cam_xz.length()>limit_r:
 			var excess := cam_xz.length()-limit_r
 			var clamped_xz := cam_xz.normalized()*limit_r
 			position.x = clamped_xz.x
 			position.z = clamped_xz.y
-			position.y += minf(2.6,excess*0.42)
+			position.y += minf(2.9,excess*0.48)
 
 	if not calm and not reduced and shake>0:
 		position += Vector3(sin(d.ticks*4.0),cos(d.ticks*2.72),0)*shake

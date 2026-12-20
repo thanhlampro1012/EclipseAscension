@@ -9,6 +9,44 @@ var impact_duel := 0
 var impact_tick := -100
 var impact_weight := 0.0
 
+func _make_contact_shadow_tex() -> GradientTexture2D:
+	var g := Gradient.new()
+	g.offsets = PackedFloat32Array([0.0,0.48,0.82,1.0])
+	g.colors = PackedColorArray([
+		Color(0.010,0.010,0.026,0.96),
+		Color(0.014,0.014,0.036,0.62),
+		Color(0.018,0.018,0.044,0.18),
+		Color(0.020,0.018,0.046,0.0)
+	])
+	var gt := GradientTexture2D.new()
+	gt.gradient = g
+	gt.width = 64
+	gt.height = 64
+	gt.fill = GradientTexture2D.FILL_RADIAL
+	gt.fill_from = Vector2(0.5,0.5)
+	gt.fill_to = Vector2(1.0,0.5)
+	return gt
+
+func create_contact_shadow(radius:float,y_offset:=0.030) -> Dictionary:
+	var pm := PlaneMesh.new()
+	pm.size = Vector2(radius * 2.0,radius * 2.0)
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	mat.cull_mode = BaseMaterial3D.CULL_BACK
+	mat.albedo_texture = _make_contact_shadow_tex()
+	mat.albedo_color = Color(1.0,1.0,1.0,0.78)
+	mat.render_priority = -2
+	var mi := MeshInstance3D.new()
+	mi.name = "ContactShadow"
+	mi.mesh = pm
+	mi.material_override = mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.position = Vector3(0.0,y_offset,0.0)
+	add_child(mi)
+	return {"mesh":mi,"mat":mat,"base_y":y_offset,"base_r":radius}
+
 # Guard the silhouette of a tell or a chained attack. A whiff has a slash
 # event too, so only the confirmed hit can move a boss's upper body.
 func art_reaction(d) -> float:

@@ -883,6 +883,12 @@ func warn(d):
 	warning_ink.set_shader_parameter("radius",radius)
 	warning_ink.set_shader_parameter("arena_radius",d.radius)
 	warning_ink.set_shader_parameter("wave",d.move in ["ring","landing","snow"])
+	var prog := clampf(1.0 - float(d.left) / float(maxi(1,d.duration)),0.0,1.0)
+	var parry_win := 13 if d.assist else 9
+	var can_parry:bool = d.moves.has(d.move) and d.moves[d.move].kind != "circle"
+	warning_ink.set_shader_parameter("progress",prog)
+	warning_ink.set_shader_parameter("parry_ready",can_parry and d.left <= parry_win)
+	warning_ink.set_shader_parameter("reduced",reduced)
 
 func mark(slot:Dictionary,motif:Mark,span:Vector2,tilt:=0.0):
 	var ring:MeshInstance3D = slot.ring

@@ -25,6 +25,13 @@ var archon_rings:Node3D
 var behemoth_shields:Node3D
 var applied_variant := ""
 var last_flash := false
+var last_anim_t := -1.0
+var contact_shadow:MeshInstance3D
+var contact_shadow_mat:StandardMaterial3D
+var reduced := false:
+	set(value):
+		reduced = value
+		if contact_shadow: contact_shadow.visible = not value
 
 func _ready():
 	skin = StarSkin.new(self,"Empress")
@@ -43,6 +50,10 @@ func _ready():
 	for i in 12:
 		rays.append(joints["ray"+str(i)])
 		train.append(joints["train"+str(i)])
+	var cs := create_contact_shadow(1.35,0.024)
+	contact_shadow = cs.mesh
+	contact_shadow_mat = cs.mat
+	contact_shadow.visible = not reduced
 	archon_rings = joint(body,Vector3(0,1.45,0.22))
 	for r_i in 3:
 		var rg := hoop(archon_rings,Vector3.ZERO,0.92+r_i*0.32,0.022,"+ffd978" if r_i%2==0 else "+70f5ff")
@@ -93,6 +104,18 @@ func _ensure_custom_empress(b_id:String) -> bool:
 			rest_rot[bi] = skel.get_bone_rest(bi).basis.get_rotation_quaternion().normalized()
 			var pi := skel.get_bone_parent(bi)
 			parent_gq[bi] = skel.get_bone_global_rest(pi).basis.get_rotation_quaternion().normalized() if pi >= 0 else Quaternion.IDENTITY
+	var ap:AnimationPlayer = null
+	for n_ap in loaded.find_children("*","AnimationPlayer",true,false):
+		ap = n_ap as AnimationPlayer
+		break
+	if ap:
+		ap.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+		for cname in ["idle","move"]:
+			if ap.has_animation(cname):
+				ap.get_animation(cname).loop_mode = Animation.LOOP_LINEAR
+		for cname in ["wind_attack","strike","stagger","defeat"]:
+			if ap.has_animation(cname):
+				ap.get_animation(cname).loop_mode = Animation.LOOP_NONE
 	var glow_mats:Array[StandardMaterial3D] = []
 	for node in loaded.find_children("*","MeshInstance3D",true,false):
 		var mi := node as MeshInstance3D
@@ -121,7 +144,44 @@ func _ensure_custom_empress(b_id:String) -> bool:
 						sm.emission_energy_multiplier = minf(sm.emission_energy_multiplier,0.22)
 					sm.next_pass = custom_outline
 				mi.set_surface_override_material(si,sm)
-	custom_rig = {"root":holder,"skel":skel,"bones":bones,"rest_rot":rest_rot,"parent_gq":parent_gq,"glow_mats":glow_mats}
+	custom_rig = {"root":holder,"skel":skel,"ap":ap,"cur_anim":"","bones":bones,"rest_rot":rest_rot,"parent_gq":parent_gq,"glow_mats":glow_mats}
+	return true
+
+func _step_empress_anim(rig:Dictionary,d,dt:float,victory:float) -> bool:
+	var ap:AnimationPlayer = rig.get("ap",null)
+	if not ap:
+		return false
+	var want := "idle"
+	var blend_s := 0.18
+	var spd := 1.18 if d.phase >= 2 else 1.0
+	if d.outcome == "won":
+		want = "defeat"
+		blend_s = 0.16
+		spd = 1.0
+	elif d.state == "break":
+		want = "stagger"
+		blend_s = 0.10
+		spd = 1.0
+	elif d.state == "wind":
+		want = "wind_attack"
+		blend_s = 0.14
+	elif d.state in ["recover","link"] and (d.duration - d.left) <= 22:
+		want = "strike"
+		blend_s = 0.08
+	elif d.state == "approach":
+		want = "move"
+		blend_s = 0.22
+	if not ap.has_animation(want):
+		return false
+	if String(rig.get("cur_anim","")) != want:
+		rig["cur_anim"] = want
+		ap.play(want,blend_s,spd)
+	else:
+		ap.speed_scale = spd
+	if want == "defeat" and victory > 0.01:
+		ap.seek(clampf(victory,0.0,1.0) * ap.get_animation("defeat").length,true)
+	else:
+		ap.advance(maxf(0.001,dt))
 	return true
 
 func _set_cr_bone(bname:String,euler_rad:Vector3):
@@ -228,22 +288,35 @@ func pose(d,time:float,victory:=0.0):
 	var using_c := _ensure_custom_empress(d.encounter.id)
 	if body: body.visible = not using_c
 	for ch in get_children():
-		if ch is MeshInstance3D:
+		if ch is MeshInstance3D and ch != contact_shadow:
 			ch.visible = not using_c
+	if contact_shadow and contact_shadow_mat:
+		contact_shadow.visible = not reduced
+		if contact_shadow.visible:
+			var hover_t := clampf((body.position.y - 0.15) / 1.4,0.0,1.0)
+			var sc_e := lerpf(1.0,0.76,hover_t)
+			contact_shadow.scale = Vector3(sc_e,1.0,sc_e)
+			contact_shadow_mat.albedo_color.a = lerpf(0.56,0.32,hover_t)
 	if using_c:
+		var dt_e := clampf((time - last_anim_t) if last_anim_t >= 0.0 else (1.0 / 60.0),0.004,0.05)
+		last_anim_t = time
 		var rn:Node3D = custom_rig.root
 		var enrage_w := 1.0 if d.phase == 2 else 0.0
 		var fl_w := (float(d.boss_flash) / 5.0) if (d.boss_flash > 0 and d.outcome == "") else 0.0
-		rn.position = Vector3(side_b * 0.10 * fl_w,body.position.y * 0.85,0.0)
-		rn.rotation = Vector3(body.rotation.x * 0.75,0.0,body.rotation.z * 0.85)
 		for gm in custom_rig.glow_mats:
 			var m := gm as StandardMaterial3D
 			m.emission_energy_multiplier = clampf(float(m.get_meta("base_en",0.50)) * (1.0 + 0.30 * enrage_w + 0.42 * fl_w),0.38,0.88)
-		_set_cr_bone("halo",Vector3(0.0,0.0,time * (1.35 if d.phase == 2 else 0.75)))
-		var arm_lift := -0.75 if d.state == "wind" else (-0.18 + 0.12 * sin(time * 2.2))
-		_set_cr_bone("arm_l",Vector3(arm_lift,0.0,0.18))
-		_set_cr_bone("arm_r",Vector3(arm_lift,0.0,-0.18))
-		for wi in 3:
-			var sp := 0.24 * sin(time * 2.8 + float(wi) * 0.7) + (0.35 if d.phase == 2 else 0.0)
-			_set_cr_bone("wing_l_" + str(wi),Vector3(0.0,-sp,-0.12 * sin(time * 2.2 + float(wi))))
-			_set_cr_bone("wing_r_" + str(wi),Vector3(0.0,sp,0.12 * sin(time * 2.2 + float(wi))))
+		if _step_empress_anim(custom_rig,d,dt_e,victory):
+			rn.position = Vector3(side_b * 0.10 * fl_w,0.0,0.0)
+			rn.rotation = Vector3(0.08 * fl_w,0.0,side_b * 0.11 * fl_w)
+		else:
+			rn.position = Vector3(side_b * 0.10 * fl_w,body.position.y * 0.85,0.0)
+			rn.rotation = Vector3(body.rotation.x * 0.75,0.0,body.rotation.z * 0.85)
+			_set_cr_bone("halo",Vector3(0.0,0.0,time * (1.35 if d.phase == 2 else 0.75)))
+			var arm_lift := -0.75 if d.state == "wind" else (-0.18 + 0.12 * sin(time * 2.2))
+			_set_cr_bone("arm_l",Vector3(arm_lift,0.0,0.18))
+			_set_cr_bone("arm_r",Vector3(arm_lift,0.0,-0.18))
+			for wi in 3:
+				var sp := 0.24 * sin(time * 2.8 + float(wi) * 0.7) + (0.35 if d.phase == 2 else 0.0)
+				_set_cr_bone("wing_l_" + str(wi),Vector3(0.0,-sp,-0.12 * sin(time * 2.2 + float(wi))))
+				_set_cr_bone("wing_r_" + str(wi),Vector3(0.0,sp,0.12 * sin(time * 2.2 + float(wi))))

@@ -780,3 +780,49 @@
 | **Benchmark `1080p Normal` (`release-1797764499-29796`)** | **`265.0 FPS` (`3.77 ms`)**, P95 `9.98 ms`, P99 `11.50 ms`, `>8ms=20.8%`, `draws=449` (max `605`), `prims=480,916`, **`VRAM=502.3 MiB`** (max `502.4 MiB`), **`orphans=0`**, `TITLE_US=8.76 s`, `BENCH_END ok=true` |
 | **Gói Win64 cục bộ (`wave15.zip`)** | `build/windows/EclipseAscension.exe` (`109,268,480 B`, SHA-256 `d34d36f3be1a6c49c56525ae86469b92e4f417ddf0b43cf00dd80c385c4b0562`) + `.pck` (`62,954,256 B`, SHA-256 `8b059ab0d72df15c519c608a3c6c0ef09aad9c120bcda6c034712df1aaf0676c`) + `build/EclipseAscension-win64-wave15.zip` (`256,856,906 B` / `245.0 MiB`, SHA-256 `7c81f87d51d4344c63201c53ef63dbb5e65df4acc5f53490339273dfd6b6d885`, **`ZIP_VERIFY matched=108/108 bad=0`**, đã xóa `wave14.zip`) |
 | **Visual QA (subagent read-only, 2 lượt)** | **PASS `ALL CLEAR`** trên cả 6 ảnh `1920×1080` mới chụp |
+
+---
+
+## Bước 18 — Wave 16 (Hướng 1 Toàn Diện): Hoạt Ảnh Blender 3D Cho 6 Boss, Foley CC0 Thu Thật, Bóng Tiếp Đất, Floor Telegraph Sweep & Quick Audio Mixer
+
+- **Người thực hiện (mô hình hỗ trợ):** Gemini (*tự kiểm bởi Gemini*, không sửa `game/core/`, `planning/`, `docs/`, chưa commit/push).
+- **Ảnh kiểm chứng Vulkan (`1920×1080`, 2 bảng 2×2 mới):**
+  - ![Bước 18A: 6 Boss NLA Blender + Ground Contact Shadows + Cel-PBR Rim](report_shots/step_30_w16_boss_anims_shadows.png)
+  - ![Bước 18B: Floor Telegraph Sweep, Gold Perfect Parry Glint, 4-Ch Audio Mixer & Boss Rank Cards](report_shots/step_31_w16_telegraph_mixer_ui.png)
+
+### Các nâng cấp chính đã triển khai (`16A → 16E`)
+
+1. **Pha 16A — Bake Hoạt Ảnh BEZIER NLA Thực Thụ Trong Blender 4.3.2 Cho Toàn Bộ 6 Boss GLB (`art_source/bake_wave16_boss_anims.py`, `game/art/monstrosities.gd`, `game/art/drake.gd`, `game/art/empress.gd`):**
+   - Nhập từng mô hình sculpted GLB (`sky_wyvern.glb`, `arachnid.glb`, `eldritch.glb`, `dragon.glb`, `storm.glb`, `empress.glb`) vào Blender 4.3.2, bake 6 clip hoạt ảnh BEZIER-eased NLA (`idle`, `move`, `wind_attack`, `strike`, `stagger`, `defeat`), bảo toàn 100% khung xương, vertex groups và texture PBR 512px, cập nhật 6 dòng bytes & SHA-256 trong `custom_assets/LICENSES.md`.
+   - Điều khiển bằng `AnimationPlayer` chế độ thủ công (`ANIMATION_CALLBACK_MODE_PROCESS_MANUAL`) với crossfade mượt giữa các trạng thái, giữ cộng thêm phản ứng giật lùi theo hướng đòn, theo dõi mắt sống (`eldritch`), và giữ nguyên khóa chống chói bloom Wave 14C của `empress.gd`.
+2. **Pha 16B — 15 Tệp Âm Thanh Foley & Va Chạm Thu Thật Chuẩn CC0 1.0 (`art_source/build_wave16_audio.py`, `custom_assets/audio/*.ogg`, `game/sound/chime.gd`, `custom_assets/LICENSES.md`):**
+   - Tích hợp 15 tệp `.ogg` thu thật từ **Kenney Impact Sounds v1.0** và **Kenney RPG Audio v1.0** (CC0 1.0 Universal): `step_stone(_2)`, `step_snow(_2)`, `sheathe_click(_2)`, `wing_flap(_2)`, `armor_clang(_2)`, `slash_draw`, `hit_alt`, `parry_alt`, `block_alt`, `hurt_alt`, ghi đầy đủ nguồn, bản quyền, kích thước và SHA-256 trong `custom_assets/LICENSES.md`.
+   - Thêm xoay vòng đa biến thể (`VARIANTS` + `variant_seq`) trong `chime.gd` và bỏ qua tổng hợp DSP lúc khởi động khi đã có tệp `.ogg` thật.
+3. **Pha 16C — Đồ Họa Từ Trong Ra Ngoài (`game/art/anime_cel.gdshader`, `game/art/regalia.gd`, `game/art/vessel.gd`, `game/art/monstrosities.gd`, `game/art/drake.gd`, `game/art/empress.gd`, `game/art/sanctum.gd`):**
+   - Thêm catchlight mắt 2 tầng & tinh chỉnh viền ngược sáng ấm trong `anime_cel.gdshader`.
+   - Bổ sung **Ground Contact Shadows** (bóng tiếp đất radial mềm không viền vuông, tự co giãn & làm dịu theo độ cao khi Hero nhảy hay Boss bay, tự ẩn khi `reduced=true`) cho Hero và toàn bộ 15 Boss qua helper dùng chung trong `regalia.gd`.
+   - Sắc nét hóa bóng đổ gần (`directional_shadow_split_1 = 0.24`, `shadow_blur = 0.78`) và nâng cao tọa độ `boss_rim_omni` theo boss bay trong `sanctum.gd`.
+4. **Pha 16D — Cảm Giác Chiến Đấu, Sàn Telegraph Sweep, Parry Glint, Camera & Lưu Vũ Khí Theo Hero (`game/art/rail.gdshader`, `game/art/omens.gd`, `game/art/orbit.gd`, `game/art/tower_meta.gd`, `game/arena.gd`):**
+   - Nâng cấp `rail.gdshader` + `omens.gd::warn()` thêm sóng nạp đòn trong suốt (`progress`) lan dần ra viền và viền vàng-trắng rực sáng (`parry_ready`) đúng khung Perfect Parry (`left <= 9` / `13` ở Trợ Lực, chỉ kích hoạt với đòn có thể phản `kind != "circle"`).
+   - Kích hoạt tia sáng vàng Parry Glint + âm rút kiếm `slash_draw` đúng tick mở cửa sổ phản đòn; bổ sung nâng khung nhìn theo boss bay (`sky_wyvern`/`eldritch`) và thắt Rim-Guard chống kẹt cột rào trên sân rộng trong `orbit.gd` (giữ nguyên 100% sân cổ điển 12m).
+   - Lưu vũ khí mặc định riêng cho từng nhân vật (`hero_weapons`) trong `tower_meta.cfg` (không đụng `game/core/profile.gd`), phát âm `sheathe_click` thật khi đổi vũ khí.
+5. **Pha 16E — UI/UX, Group `#26`, QA 2 Lượt & Đóng Gói Win64 (`game/ui/hud.gd`, `game/arena.gd`, `tests/anime_pipeline.gd`):**
+   - Nâng cấp dải cảnh báo đầu màn hình với thanh tiến độ 6px có **vùng vàng Perfect Parry + vạch mốc trắng-vàng** và dòng nháy `⚡ PHẢN NGAY!`; bổ sung cung tiến độ + **sao chéo vàng 4 cánh Parry Glint** trên `lock_reticle`.
+   - Mở rộng `MENU SẢNH` tích hợp **Bộ Trộn Âm Thanh Nhanh 4 Kênh** (`Nhạc nền / Giao chiến / Môi trường / Giao diện`, nối trực tiếp `sound.mix.set_level()` lưu tự động) và nút chuyển **`Toàn màn hình / Cửa sổ [Alt+Enter]`**.
+   - Hiển thị huy hiệu hạng (`SSS..B`) + kỷ lục thời gian trên 15 thẻ Boss và góc phải-dưới Boss Preview Strip (căn phải không tràn khung); vá lỗi quote cũ còn sót khi đổi Boss (`hud.voice_timer = 0.0` trong `select_encounter`/`launch`).
+   - Thêm nhóm kiểm thử `#26` trong `tests/anime_pipeline.gd` (`450/450`) và qua kiểm duyệt hình ảnh 2 lượt bởi subagent read-only.
+
+### Kết quả tự kiểm & Benchmark Wave 16 (*tự kiểm bởi Gemini*)
+
+| Cổng / Phép đo | Kết quả thực đo |
+| :--- | :--- |
+| `tests/anime_pipeline.gd` (kèm Group `#26`) | **PASS** (`ANIME_PIPELINE checks=450 failures=0`, exit `0`) |
+| `tests/suite.gd` | **PASS** (`RESULT 846/846 failed=0`, exit `0`) |
+| `tests/knight_motion.gd` | **PASS** (`KNIGHT_SKIN cases=67 frames=7744 min_y=0.00214591622353 faults=0`) |
+| `tests/hero_motion.gd` / `weapon_arts.gd` / `impact.gd` | **PASS** (`26/26`, `24/24`, `45/45`, `faults=0`) |
+| `tests/techniques.gd` / `expansion.gd` / `skill_matrix.gd` | **PASS** (`16/16`, `94/94`, `M03 12/12`, `0 failures`) |
+| `tests/bench.gd -- --smoke` & `tools/playtest.py --smoke` | **PASS** (`exit 0`, `Tự kiểm P01 hoàn tất.`) |
+| `art_source/outline_review.gd` (Vulkan RTX 4050) | **PASS** (`OUTLINE faults=0 rejected=0`, exit `0`) |
+| **Benchmark `1080p Normal` (`release-1797777493-22636`, `n=17,375`)** | **`229.5 FPS` (`4.358 ms`)** *(combat `pass 1–3`: **`224.4 FPS` / `4.456 ms`**)*, P95 `12.708 ms`, P99 `14.641 ms`, `draws=448`, **`VRAM=526.3 MiB`**, **`orphans=0`**, `BENCH_END ok=true` (exit `0`) |
+| **Gói Win64 cục bộ (`wave16.zip`)** | `build/EclipseAscension-win64-wave16.zip` (`257,389,204 B` / `245.47 MiB`, SHA-256 `e0d5d9a6ea60c5f156e31191c9007a3afd74f082825cf9dad084d7b10b7583f5`, **`123/123` tệp khớp `bad=0`**, đã xóa `wave15.zip`) |
+| **Visual QA (subagent read-only, 2 lượt)** | **PASS** toàn bộ UI, thanh parry 6px, sao chéo vàng Parry Glint, Quick Audio Mixer 4 kênh, nút Hiển thị, thẻ Boss hạng `SSS/SS/S`, 6 Boss NLA & chống chói Empress |

@@ -141,11 +141,11 @@ func _ready():
 	sun.light_energy = 1.84
 	sun.shadow_enabled = true
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-	sun.directional_shadow_split_1 = 0.28
-	sun.directional_shadow_fade_start = 0.85
+	sun.directional_shadow_split_1 = 0.24
+	sun.directional_shadow_fade_start = 0.86
 	sun.directional_shadow_max_distance = 34
-	sun.shadow_blur = 0.92
-	sun.shadow_normal_bias = 0.72
+	sun.shadow_blur = 0.78
+	sun.shadow_normal_bias = 0.68
 	add_child(sun)
 	fill.rotation_degrees = Vector3(-33,43,0)
 	add_child(fill)
@@ -155,15 +155,15 @@ func _ready():
 	rim_accent.shadow_enabled = false
 	add_child(rim_accent)
 	# Wave-11D: Lightweight non-shadowing 3-point tracking rim lights (wide arenas only)
-	hero_rim_omni.omni_range = 6.5
-	hero_rim_omni.omni_attenuation = 1.25
-	hero_rim_omni.light_energy = 1.35
+	hero_rim_omni.omni_range = 6.8
+	hero_rim_omni.omni_attenuation = 1.22
+	hero_rim_omni.light_energy = 1.45
 	hero_rim_omni.shadow_enabled = false
 	hero_rim_omni.visible = false
 	add_child(hero_rim_omni)
-	boss_rim_omni.omni_range = 9.5
-	boss_rim_omni.omni_attenuation = 1.15
-	boss_rim_omni.light_energy = 1.65
+	boss_rim_omni.omni_range = 10.2
+	boss_rim_omni.omni_attenuation = 1.12
+	boss_rim_omni.light_energy = 1.78
 	boss_rim_omni.shadow_enabled = false
 	boss_rim_omni.visible = false
 	add_child(boss_rim_omni)
@@ -1046,7 +1046,8 @@ func animate(time:float, d,dawn:=0.0,gate_boost:=0.0):
 	var want_con := base_con+0.085*q_focus
 	if wide_c and not is_low and not is_reduced and hero_rim_omni and boss_rim_omni:
 		var h_rim_p:Vector3 = d.hero + Vector3(-1.6,2.35,-1.8)
-		var b_rim_p:Vector3 = d.boss + Vector3(2.2,3.1,-2.2)
+		var b_y_off := 4.2 if d.encounter.id in ["sky_wyvern","eldritch"] else 3.1
+		var b_rim_p:Vector3 = d.boss + Vector3(2.2,b_y_off,-2.2)
 		if h_rim_p.distance_squared_to(_last_hero_rim) > 0.0025:
 			_last_hero_rim = h_rim_p
 			hero_rim_omni.position = h_rim_p

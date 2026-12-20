@@ -20,11 +20,14 @@ var membrane:ShaderMaterial
 var plume:MeshInstance3D
 var flame := ShaderMaterial.new()
 var wake := Node3D.new()
+var contact_shadow:MeshInstance3D
+var contact_shadow_mat:StandardMaterial3D
 var reduced := false:
 	set(value):
 		reduced = value
 		flame.set_shader_parameter("reduced",value)
 		if value: wake.hide()
+		if contact_shadow: contact_shadow.visible = not value
 var wings:Array[Node3D] = []
 var feet:Array[Node3D] = []
 var thighs:Array[Node3D] = []
@@ -36,12 +39,17 @@ var kirin_antlers:Node3D
 var kirin_mane:Node3D
 var applied_variant := ""
 var last_flash := false
+var last_anim_t := -1.0
 
 func _ready():
 	skin = StarSkin.new(self,"Drake")
 	for node in find_children("*","MeshInstance3D",true,false):
 		if node is MeshInstance3D:
 			star_meshes.append(node as MeshInstance3D)
+	var cs := create_contact_shadow(2.65,0.025)
+	contact_shadow = cs.mesh
+	contact_shadow_mat = cs.mat
+	contact_shadow.visible = not reduced
 	var joints := skin.joints
 	chest = joints.spine
 	ribs = joints.ribs
@@ -128,6 +136,18 @@ func _ensure_custom_dragon(b_id:String) -> bool:
 			rest_rot[bi] = skel.get_bone_rest(bi).basis.get_rotation_quaternion().normalized()
 			var pi := skel.get_bone_parent(bi)
 			parent_gq[bi] = skel.get_bone_global_rest(pi).basis.get_rotation_quaternion().normalized() if pi >= 0 else Quaternion.IDENTITY
+	var ap:AnimationPlayer = null
+	for n_ap in loaded.find_children("*","AnimationPlayer",true,false):
+		ap = n_ap as AnimationPlayer
+		break
+	if ap:
+		ap.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+		for cname in ["idle","move"]:
+			if ap.has_animation(cname):
+				ap.get_animation(cname).loop_mode = Animation.LOOP_LINEAR
+		for cname in ["wind_attack","strike","stagger","defeat"]:
+			if ap.has_animation(cname):
+				ap.get_animation(cname).loop_mode = Animation.LOOP_NONE
 	var glow_mats:Array[StandardMaterial3D] = []
 	for node in loaded.find_children("*","MeshInstance3D",true,false):
 		var mi := node as MeshInstance3D
@@ -145,10 +165,51 @@ func _ensure_custom_dragon(b_id:String) -> bool:
 					sm.set_meta("base_en",base_e)
 					glow_mats.append(sm)
 				else:
+					sm.roughness = clampf(sm.roughness * 0.90,0.20,0.56)
+					sm.rim_enabled = true
+					sm.rim = 0.40
+					sm.rim_tint = 0.50
 					sm.next_pass = custom_outline
 				mi.set_surface_override_material(si,sm)
-	custom_rig = {"root":holder,"skel":skel,"bones":bones,"rest_rot":rest_rot,"parent_gq":parent_gq,"glow_mats":glow_mats}
+	custom_rig = {"root":holder,"skel":skel,"ap":ap,"cur_anim":"","bones":bones,"rest_rot":rest_rot,"parent_gq":parent_gq,"glow_mats":glow_mats}
 	custom_rigs[b_id] = custom_rig
+	return true
+
+func _step_drake_anim(rig:Dictionary,d,dt:float,victory:float) -> bool:
+	var ap:AnimationPlayer = rig.get("ap",null)
+	if not ap:
+		return false
+	var want := "idle"
+	var blend_s := 0.18
+	var spd := 1.20 if d.phase >= 2 else 1.0
+	if d.outcome == "won":
+		want = "defeat"
+		blend_s = 0.16
+		spd = 1.0
+	elif d.state in ["break","stun"]:
+		want = "stagger"
+		blend_s = 0.10
+		spd = 1.0
+	elif d.state == "wind":
+		want = "wind_attack"
+		blend_s = 0.14
+	elif d.state in ["recover","link"] and (d.duration - d.left) <= 22:
+		want = "strike"
+		blend_s = 0.08
+	elif d.state == "approach":
+		want = "move"
+		blend_s = 0.22
+	if not ap.has_animation(want):
+		return false
+	if String(rig.get("cur_anim","")) != want:
+		rig["cur_anim"] = want
+		ap.play(want,blend_s,spd)
+	else:
+		ap.speed_scale = spd
+	if want == "defeat" and victory > 0.01:
+		ap.seek(clampf(victory,0.0,1.0) * ap.get_animation("defeat").length,true)
+	else:
+		ap.advance(maxf(0.001,dt))
 	return true
 
 func _set_cr_bone(bname:String,euler_rad:Vector3):
@@ -316,8 +377,14 @@ func pose(d,time:float,victory:=0.0):
 	for sm in star_meshes:
 		sm.visible = not using_c
 	for ch in get_children():
-		if ch is MeshInstance3D and ch != plume:
+		if ch is MeshInstance3D and ch != plume and ch != contact_shadow:
 			ch.visible = not using_c
+	if contact_shadow and contact_shadow_mat:
+		contact_shadow.visible = not reduced
+		if contact_shadow.visible:
+			var sc_d := lerpf(1.0,0.72,clampf(lift,0.0,1.0))
+			contact_shadow.scale = Vector3(sc_d,1.0,sc_d * 1.15)
+			contact_shadow_mat.albedo_color.a = lerpf(0.64,0.34,clampf(lift,0.0,1.0))
 	if using_c:
 		if storm_horns: storm_horns.visible = false
 		if kirin_antlers: kirin_antlers.visible = false
@@ -327,6 +394,8 @@ func pose(d,time:float,victory:=0.0):
 		if kirin_antlers: kirin_antlers.visible = (b_id == "kirin")
 		if kirin_mane: kirin_mane.visible = (b_id == "kirin")
 	if using_c:
+		var dt_c := clampf((time - last_anim_t) if last_anim_t >= 0.0 else (1.0 / 60.0),0.004,0.05)
+		last_anim_t = time
 		var enrage_w := 1.0 if d.phase == 2 else 0.0
 		var fl_w := (float(d.boss_flash) / 5.0) if (d.boss_flash > 0 and d.outcome == "") else 0.0
 		var is_down:bool = (d.state in ["break","stun"]) or d.outcome == "won"
@@ -336,18 +405,22 @@ func pose(d,time:float,victory:=0.0):
 		var antic_d := smoothstep(0.08,0.80,load) if wind else 0.0
 		var defeat_d := smoothstep(0.05,0.95,victory) if d.outcome == "won" else 0.0
 		var rn:Node3D = custom_rig.root
-		rn.position = Vector3(stag_s * 0.14 * fl_w,0.08 * sin(time * 2.4) + (0.65 * antic_d if d.state == "wind" and d.move == "landing" else (-0.28 - 0.18 * defeat_d if is_down else 0.0)) - 0.14 * fl_w,0.28 * fl_w)
-		rn.rotation = Vector3(-0.22 * fl_w + 0.16 * antic_d + (-0.26 - 0.16 * defeat_d if is_down else 0.0),0.0,0.08 * fl_w + stag_s * 0.16 * fl_w)
 		for gm in custom_rig.glow_mats:
 			var m := gm as StandardMaterial3D
 			m.emission_energy_multiplier = clampf(float(m.get_meta("base_en",1.0)) * (1.0 + 0.35 * enrage_w + 0.85 * fl_w),0.55,1.85)
-		var flap := sin(time * (4.6 if d.phase == 2 else (1.4 if is_down else 3.2)))
-		_set_cr_bone("wing_l_0",Vector3(0.14 * flap,-0.16,-(0.45 * flap + (0.48 if is_down else 0.12))))
-		_set_cr_bone("wing_l_1",Vector3(0.08 * flap,0.0,-0.32 * flap))
-		_set_cr_bone("wing_r_0",Vector3(0.14 * flap,0.16,(0.45 * flap + (0.48 if is_down else 0.12))))
-		_set_cr_bone("wing_r_1",Vector3(0.08 * flap,0.0,0.32 * flap))
-		_set_cr_bone("neck_0",Vector3(0.10 * sin(time * 2.6) - 0.24 * fl_w + (0.28 if is_down else 0.0),0.08 * cos(time * 1.9),0.0))
-		_set_cr_bone("neck_1",Vector3(-0.08 * sin(time * 2.6) - 0.20 * fl_w,0.08 * sin(time * 1.9),0.0))
-		_set_cr_bone("jaw",Vector3(-0.52 if (d.state == "wind" or plume.visible or fl_w > 0.2) else -0.10,0.0,0.0))
-		for ti in 3:
-			_set_cr_bone("tail_" + str(ti),Vector3(0.06 * sin(time * 3.0 - float(ti) * 0.6),0.22 * sin(time * 2.4 - float(ti) * 0.6),0.0))
+		if _step_drake_anim(custom_rig,d,dt_c,victory):
+			rn.position = Vector3(stag_s * 0.14 * fl_w,(0.52 * antic_d if d.state == "wind" and d.move == "landing" else 0.0) - 0.12 * fl_w,0.24 * fl_w)
+			rn.rotation = Vector3(-0.18 * fl_w,0.0,0.08 * fl_w + stag_s * 0.16 * fl_w)
+		else:
+			rn.position = Vector3(stag_s * 0.14 * fl_w,0.08 * sin(time * 2.4) + (0.65 * antic_d if d.state == "wind" and d.move == "landing" else (-0.28 - 0.18 * defeat_d if is_down else 0.0)) - 0.14 * fl_w,0.28 * fl_w)
+			rn.rotation = Vector3(-0.22 * fl_w + 0.16 * antic_d + (-0.26 - 0.16 * defeat_d if is_down else 0.0),0.0,0.08 * fl_w + stag_s * 0.16 * fl_w)
+			var flap := sin(time * (4.6 if d.phase == 2 else (1.4 if is_down else 3.2)))
+			_set_cr_bone("wing_l_0",Vector3(0.14 * flap,-0.16,-(0.45 * flap + (0.48 if is_down else 0.12))))
+			_set_cr_bone("wing_l_1",Vector3(0.08 * flap,0.0,-0.32 * flap))
+			_set_cr_bone("wing_r_0",Vector3(0.14 * flap,0.16,(0.45 * flap + (0.48 if is_down else 0.12))))
+			_set_cr_bone("wing_r_1",Vector3(0.08 * flap,0.0,0.32 * flap))
+			_set_cr_bone("neck_0",Vector3(0.10 * sin(time * 2.6) - 0.24 * fl_w + (0.28 if is_down else 0.0),0.08 * cos(time * 1.9),0.0))
+			_set_cr_bone("neck_1",Vector3(-0.08 * sin(time * 2.6) - 0.20 * fl_w,0.08 * sin(time * 1.9),0.0))
+			_set_cr_bone("jaw",Vector3(-0.52 if (d.state == "wind" or plume.visible or fl_w > 0.2) else -0.10,0.0,0.0))
+			for ti in 3:
+				_set_cr_bone("tail_" + str(ti),Vector3(0.06 * sin(time * 3.0 - float(ti) * 0.6),0.22 * sin(time * 2.4 - float(ti) * 0.6),0.0))

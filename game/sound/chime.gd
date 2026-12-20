@@ -39,6 +39,17 @@ const AnimeAssets = preload("res://game/art/anime_assets.gd")
 const DUCK_SECONDS := 0.18
 const IMPACTS := ["parry","break","hurt","totality","finish","block"]
 const FADE_SECONDS := 2.0/3.0 # One dotted quarter at 90 BPM.
+const VARIANTS := {
+	"step_stone": ["step_stone","step_stone_2"],
+	"step_snow": ["step_snow","step_snow_2"],
+	"wing_flap": ["wing_flap","wing_flap_2"],
+	"sheathe_click": ["sheathe_click","sheathe_click_2"],
+	"armor_clang": ["armor_clang","armor_clang_2"],
+	"hit": ["hit","hit_alt"],
+	"parry": ["parry","parry_alt"],
+	"block": ["block","block_alt"],
+	"hurt": ["hurt","hurt_alt"],
+}
 
 var enabled := true:
 	set(value):
@@ -76,6 +87,7 @@ var default_ambient:AudioStream
 var default_wings:AudioStream
 var assets = null
 var index := 0
+var variant_seq := {}
 var rng := RandomNumberGenerator.new()
 
 func _ready():
@@ -143,13 +155,14 @@ func _ready():
 	bank["rank_up"] = cadence([294,440,587])
 	bank["card_pick"] = cadence([220,330,440])
 	bank["shutter"] = bank["ui"]
-	# Wave-15A Foley & tactile steel acoustics
-	bank["step_stone"] = synth_foley("step_stone")
-	bank["step_water"] = synth_foley("step_water")
-	bank["step_snow"] = synth_foley("step_snow")
-	bank["wing_flap"] = synth_foley("wing_flap")
-	bank["sheathe_click"] = synth_foley("sheathe_click")
-	bank["armor_clang"] = synth_foley("armor_clang")
+	# Wave-15A / 16B Foley & tactile steel acoustics (skip synth when real CC0 .ogg exists!)
+	bank["step_stone"] = bank["ui"] if ext_audio.has("step_stone") else synth_foley("step_stone")
+	bank["step_water"] = bank["ui"] if ext_audio.has("step_water") else synth_foley("step_water")
+	bank["step_snow"] = bank["ui"] if ext_audio.has("step_snow") else synth_foley("step_snow")
+	bank["wing_flap"] = bank["dash"] if ext_audio.has("wing_flap") else synth_foley("wing_flap")
+	bank["sheathe_click"] = bank["ui"] if ext_audio.has("sheathe_click") else synth_foley("sheathe_click")
+	bank["armor_clang"] = bank["block"] if ext_audio.has("armor_clang") else synth_foley("armor_clang")
+	bank["slash_draw"] = bank["sheathe_click"]
 	# Upgrade default "slash" itself when no external slash WAV is provided
 	if not ext_audio.has("slash"):
 		bank["slash"] = synth_weapon("sword_light")
@@ -381,6 +394,7 @@ func silence():
 	bgm_surge = 0.0
 	fade = 0
 	breath = 0
+	variant_seq.clear()
 	music.pitch_scale = 1.0
 
 func _bgm_theme_key(encounter:String) -> String:
@@ -980,6 +994,18 @@ func play(id:String,move:="",pan:=0.0,dist_atten_db:=0.0):
 	if id=="shift":
 		key = "shift_"+String(SHIFT_MAP.get(boss,boss))
 		breath = BREATH[boss]
+	if typeof(key) == TYPE_STRING and VARIANTS.has(key):
+		var base_k := String(key)
+		var cands:Array = VARIANTS[base_k]
+		var avail:Array[String] = []
+		for ck_raw in cands:
+			var ck := String(ck_raw)
+			if bank.has(ck):
+				avail.append(ck)
+		if avail.size() > 1:
+			var seq := int(variant_seq.get(base_k,0))
+			key = avail[seq % avail.size()]
+			variant_seq[base_k] = seq + 1
 	if bank.has(key):
 		if id=="warn":
 			duck = DUCK_SECONDS
@@ -1005,7 +1031,7 @@ func play(id:String,move:="",pan:=0.0,dist_atten_db:=0.0):
 		var is_foley:bool = id.begins_with("step_") or id == "wing_flap"
 		var is_elem:bool = id.begins_with("elem_") or id=="haki_clash"
 		var is_blade:bool = id=="slash" or id.begins_with("sword_") or id.begins_with("weapon_")
-		var base_db := 1.8 if id == "finisher_impact" else (1.2 if id in ["parry","break","core_break"] else (0.4 if id in ["sword_heavy","weapon_greatsword","ult_slash"] else (0.0 if is_elem else (-1.2 if is_blade else (-5.2 if id in ["sheathe_click","armor_clang"] else (-11.5 if is_foley else (-7.5 if pickup or id in ["jump","dash","shift"] else -2.5)))))))
+		var base_db := 1.8 if id == "finisher_impact" else (1.2 if id in ["parry","break","core_break"] else (0.4 if id in ["sword_heavy","weapon_greatsword","ult_slash"] else (0.0 if is_elem else (-1.2 if is_blade else (-5.2 if id in ["sheathe_click","armor_clang","slash_draw"] else (-11.5 if is_foley else (-7.5 if pickup or id in ["jump","dash","shift"] else -2.5)))))))
 		v.volume_db = base_db + clampf(dist_atten_db,-10.0,0.0) + mix.gain(Mix.COMBAT)
 		v.play()
 		index = (index+1)%voices.size()

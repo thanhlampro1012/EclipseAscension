@@ -110,8 +110,8 @@ void fragment() {
 		em += emission_color * emission_energy;
 	}
 	if (surface_kind == 3) {
-		// Keep luminous anime eyes crisp & vivid even under heavy eclipse backlight
-		em += col * 0.22;
+		// Keep luminous anime eyes crisp & vivid with gentle lower-iris bounce even under heavy eclipse backlight
+		em += col * 0.24;
 	}
 	if (aura_glow > 0.001) {
 		float fres = pow(clamp(1.0 - abs(dot(NORMAL, VIEW)), 0.0, 1.0), 2.8);
@@ -176,19 +176,22 @@ void light() {
 		float step_spec = smoothstep(0.80, 0.92, nh) * 0.75 + pow(nh, 28.0) * 0.45;
 		spec += mix(vec3(0.85, 0.92, 1.0), ALBEDO * 1.25, 0.35) * step_spec * cel;
 	} else if (surface_kind == 3) {
-		spec += vec3(1.0) * smoothstep(0.92, 0.98, nh) * 0.65;
+		// Wave-16C: Dual-catchlight anime eye sparkle (tight primary glint + subtle secondary gleam)
+		float eye_glint = smoothstep(0.92, 0.985, nh) * 0.78 + smoothstep(0.76, 0.88, nh) * 0.16;
+		spec += vec3(1.0, 0.99, 1.0) * eye_glint;
 	} else if (surface_kind == 0) {
 		spec += mix(vec3(0.76, 0.84, 1.0), ALBEDO * 1.45, 0.42) * pow(nh, 16.0) * 0.28 * cel;
 	}
 
 	// Crisp Anime Backlit Rim Light (separates silhouette from dark arenas cleanly)
 	if (LIGHT_IS_DIRECTIONAL && rim_strength > 0.01) {
-		float rim_pow = (surface_kind == 1) ? 0.66 : ((surface_kind == 4) ? 0.42 : 0.45);
-		float rim_mask = smoothstep(rim_pow, 0.88, 1.0 - nv) * smoothstep(-0.32, 0.42, nl);
-		float back_bias = mix(0.42, 1.24, 1.0 - smoothstep(-0.8, 0.25, dot(VIEW, LIGHT)));
-		vec3 rim_col = (surface_kind == 1) ? vec3(1.0, 0.84, 0.78) : mix(vec3(0.88, 0.95, 1.0), ALBEDO * 1.45, 0.32);
-		float kind_boost = (surface_kind == 4) ? 1.28 : ((surface_kind == 0) ? 1.15 : 1.0);
-		spec += rim_col * rim_mask * back_bias * rim_strength * kind_boost * ((style_preset == 2) ? 1.22 : 0.86);
+		float rim_pow = (surface_kind == 1) ? 0.65 : ((surface_kind == 4) ? 0.40 : 0.43);
+		float rim_mask = smoothstep(rim_pow, 0.86, 1.0 - nv) * smoothstep(-0.34, 0.40, nl);
+		float back_bias = mix(0.45, 1.28, 1.0 - smoothstep(-0.8, 0.25, dot(VIEW, LIGHT)));
+		vec3 warm_rim = (style_preset == 2) ? vec3(1.0, 0.92, 0.84) : vec3(0.88, 0.95, 1.0);
+		vec3 rim_col = (surface_kind == 1) ? vec3(1.0, 0.86, 0.79) : mix(warm_rim, ALBEDO * 1.45, 0.30);
+		float kind_boost = (surface_kind == 4) ? 1.32 : ((surface_kind == 0) ? 1.18 : 1.04);
+		spec += rim_col * rim_mask * back_bias * rim_strength * kind_boost * ((style_preset == 2) ? 1.24 : 0.88);
 	}
 
 	vec3 hi = flux * spec;
