@@ -1,7 +1,8 @@
 shader_type spatial;
-render_mode cull_back;
+render_mode cull_back, blend_mix, depth_draw_opaque;
 #include "res://game/art/mineral.gdshaderinc"
 
+// Wave-12 Translucent Deep-Cobalt Glacial Ice Crystal Shader (eliminates opaque white paper-cone look!)
 uniform bool cold_ash = false;
 uniform float fade = 1.0;
 varying vec3 local_pt;
@@ -11,23 +12,27 @@ void vertex() {
 }
 
 void fragment() {
-	float fresnel = pow(1.0 - clamp(abs(dot(NORMAL, VIEW)), 0.0, 1.0), 2.1);
-	float ridge = smoothstep(0.35, 0.92, abs(NORMAL.x) * abs(NORMAL.z) * 4.0 + fresnel);
-	float grain = glaze_noise(local_pt.xy * 9.5 + local_pt.z * 5.0);
-	float fracture = 1.0 - smoothstep(0.01, 0.09, abs(glaze_noise(local_pt.xy * 6.2 - local_pt.z * 3.8 + grain * 0.35) - 0.5));
-	float tip = smoothstep(-0.08, 0.42, local_pt.y);
-	// Wave-11B: Opaque hoarfrost snow collar at the base + crystalline internal fracture veins!
-	float base_frost = (1.0 - smoothstep(-0.08, 0.24, local_pt.y + (grain - 0.5) * 0.14));
+	float ndotv = clamp(abs(dot(normalize(NORMAL), normalize(VIEW))), 0.0, 1.0);
+	float fresnel = pow(1.0 - ndotv, 2.25);
+	float ridge = smoothstep(0.32, 0.88, abs(NORMAL.x) * abs(NORMAL.z) * 4.5 + fresnel * 0.85);
+	float grain = glaze_noise(local_pt.xy * 11.0 + local_pt.z * 6.0);
+	float crack_a = 1.0 - smoothstep(0.012, 0.068, abs(glaze_noise(local_pt.xy * 7.4 - local_pt.z * 4.2 + grain * 0.38) - 0.5));
+	float crack_b = 1.0 - smoothstep(0.008, 0.046, abs(glaze_noise(local_pt.xz * 9.8 + local_pt.y * 3.5) - 0.5));
+	float fracture = clamp(crack_a * 0.85 + crack_b * 0.65, 0.0, 1.0);
+	float tip = smoothstep(-0.05, 0.72, local_pt.y);
+	float base_frost = (1.0 - smoothstep(-0.08, 0.22, local_pt.y + (grain - 0.5) * 0.14));
 
-	vec3 deep = cold_ash ? vec3(0.015, 0.085, 0.125) : vec3(0.012, 0.052, 0.175);
-	vec3 mid = cold_ash ? vec3(0.09, 0.46, 0.54) : vec3(0.10, 0.48, 0.92);
-	vec3 rim = cold_ash ? vec3(0.95, 0.66, 0.34) : vec3(0.78, 0.95, 1.18);
+	// Deep translucent sapphire interior -> crisp glacial cyan mid -> subtle luminous ice bevel
+	vec3 deep = cold_ash ? vec3(0.012, 0.065, 0.115) : vec3(0.010, 0.045, 0.195);
+	vec3 mid = cold_ash ? vec3(0.08, 0.48, 0.60) : vec3(0.06, 0.52, 0.96);
+	vec3 rim = cold_ash ? vec3(0.92, 0.72, 0.42) : vec3(0.68, 0.94, 1.28);
 
-	vec3 body = mix(deep, mid, 0.36 * grain + 0.64 * tip);
-	body = mix(body, vec3(0.84, 0.95, 1.0), fracture * 0.48 + base_frost * 0.62);
-	ALBEDO = mix(body, vec3(0.90, 0.97, 1.0), fresnel * 0.58);
-	EMISSION = (mid * (0.28 + 0.34 * tip) + vec3(0.62, 0.88, 1.0) * (fracture * 0.42 + base_frost * 0.22) + rim * (fresnel * 0.68 + ridge * 0.26)) * fade;
-	ROUGHNESS = clamp(0.11 + 0.14 * (1.0 - tip) + 0.48 * base_frost, 0.08, 0.78);
-	METALLIC = 0.28 * (1.0 - base_frost * 0.8);
-	SPECULAR = 0.76;
+	vec3 body = mix(deep, mid, 0.28 * grain + 0.72 * tip);
+	body = mix(body, vec3(0.76, 0.95, 1.0), fracture * 0.58 + base_frost * 0.42);
+	ALBEDO = mix(body, vec3(0.82, 0.96, 1.0), fresnel * 0.46 + ridge * 0.22);
+	EMISSION = (mid * (0.20 + 0.36 * tip) + vec3(0.45, 0.88, 1.15) * (fracture * 0.52 + base_frost * 0.16) + rim * (fresnel * 0.72 + ridge * 0.24)) * fade;
+	ROUGHNESS = clamp(0.06 + 0.12 * (1.0 - tip) + 0.42 * base_frost, 0.05, 0.68);
+	METALLIC = 0.22 * (1.0 - base_frost * 0.85);
+	SPECULAR = 0.88;
+	ALPHA = clamp((0.50 + fresnel * 0.38 + fracture * 0.28 + base_frost * 0.34) * fade, 0.0, 0.96);
 }

@@ -688,7 +688,10 @@ func sync_pose(d,hero,knight):
 			blade_n.look_at_from_position(blade_n.position,end_p-Vector3.UP*0.5+dir_r*0.05,Vector3.UP)
 			blade_n.rotate_object_local(Vector3.RIGHT,-PI*0.5)
 			blade_n.scale = Vector3.ONE*(1.0-smoothstep(0.75,1.0,rt))
-	meteor_rig.visible = d.tech.meteor_ticks>0 and d.outcome==""
+	# Wave-12A: On wide arenas (>13.5m, non-reduced), hide duplicate legacy Wave 1-6 procedural shell rigs
+	# so ONLY the crisp Wave-12 UV-scrolling stylized anime focal VFX read on screen!
+	var use_w12_clean:bool = (d.radius > 13.5) and not reduced
+	meteor_rig.visible = (not use_w12_clean) and d.tech.meteor_ticks>0 and d.outcome==""
 	if meteor_rig.visible:
 		var mt:float = 1.0-float(d.tech.meteor_ticks)/float(maxi(1,d.tech.meteor_max))
 		var fall_u := clampf(mt/0.46,0.0,1.0)
@@ -706,19 +709,19 @@ func sync_pose(d,hero,knight):
 			chrono_dome.get_child(c_i).rotation.y = float(d.ticks)*(0.05 if c_i%2==0 else -0.04)+c_i
 		chrono_dome.scale = Vector3.ONE*(1.0-0.25*smoothstep(0.82,1.0,ct))
 		star_ring_ink.set_shader_parameter("age",clampf(ct,0.05,0.95))
-	frost_nova_rig.visible = d.tech.frost_ticks>0 and d.outcome==""
+	frost_nova_rig.visible = (not use_w12_clean) and d.tech.frost_ticks>0 and d.outcome==""
 	if frost_nova_rig.visible:
 		var ft:float = 1.0-float(d.tech.frost_ticks)/float(maxi(1,d.tech.frost_max))
 		frost_nova_rig.position = d.tech.frost_pos
 		var burst_s := smoothstep(0.14,0.34,ft)*(1.0-smoothstep(0.74,1.0,ft))
 		frost_nova_rig.scale = Vector3(0.55+0.65*burst_s,maxf(0.05,1.25*burst_s),0.55+0.65*burst_s)
-	thunder_cage_rig.visible = d.tech.thunder_ticks>0 and d.outcome==""
+	thunder_cage_rig.visible = (not use_w12_clean) and d.tech.thunder_ticks>0 and d.outcome==""
 	if thunder_cage_rig.visible:
 		var tt:float = 1.0-float(d.tech.thunder_ticks)/float(maxi(1,d.tech.thunder_max))
 		thunder_cage_rig.position = d.tech.thunder_pos
 		thunder_cage_rig.rotation.y = float(d.ticks)*0.22
 		thunder_cage_rig.scale = Vector3.ONE*(1.0-0.35*smoothstep(0.78,1.0,tt))
-	fire_vortex_rig.visible = d.tech.inferno_ticks>0 and d.outcome==""
+	fire_vortex_rig.visible = (not use_w12_clean) and d.tech.inferno_ticks>0 and d.outcome==""
 	if fire_vortex_rig.visible:
 		var it:float = 1.0-float(d.tech.inferno_ticks)/float(maxi(1,d.tech.inferno_max))
 		fire_vortex_rig.position = d.tech.inferno_pos
@@ -736,13 +739,13 @@ func sync_pose(d,hero,knight):
 		phantom_clone.position = d.tech.ghost_from
 		phantom_clone.rotation.y = atan2(-d.facing.x,-d.facing.z)
 		phantom_clone.scale = Vector3.ONE*clampf(float(d.tech.ghost_ticks)/18.0,0.1,1.0)
-	dim_rift_rig.visible = d.tech.dim_ticks>0 and d.outcome=="" and not reduced
+	dim_rift_rig.visible = (not use_w12_clean) and d.tech.dim_ticks>0 and d.outcome=="" and not reduced
 	if dim_rift_rig.visible:
 		var dt_u:float = 1.0-float(d.tech.dim_ticks)/float(maxi(1,d.tech.dim_max))
 		dim_rift_rig.position = d.tech.dim_pos
 		dim_rift_rig.rotation.y = float(d.ticks)*0.08
 		dim_rift_rig.scale = Vector3.ONE*(0.75+0.65*smoothstep(0.0,0.4,dt_u))*(1.0-smoothstep(0.75,1.0,dt_u))
-	blackhole_rig.visible = d.tech.blackhole_ticks>0 and d.outcome==""
+	blackhole_rig.visible = (not use_w12_clean) and d.tech.blackhole_ticks>0 and d.outcome==""
 	if blackhole_rig.visible:
 		var bh_u:float = 1.0-float(d.tech.blackhole_ticks)/float(maxi(1,d.tech.blackhole_max))
 		blackhole_rig.position = d.tech.blackhole_pos+Vector3.UP*1.95
@@ -770,6 +773,13 @@ func sync_pose(d,hero,knight):
 		var fb_u:float = 1.0-float(d.tech.flight_bolt_ticks)/11.0
 		flight_bolt_rig.position = d.tech.flight_bolt_from.lerp(d.tech.flight_bolt_to,fb_u)
 		flight_bolt_rig.look_at_from_position(flight_bolt_rig.position,d.tech.flight_bolt_to+Vector3.FORWARD*0.05,Vector3.UP)
+	# Wave-12C: Live 3-Beat Weapon Connection (charge aura along Hero blade during skill windup/ult)
+	var s_base:Vector3 = d.hero + Vector3.UP * 1.05
+	var s_tip:Vector3 = d.hero + Vector3.UP * 1.35 + d.facing * 1.35
+	if hero and hero.sword and hero.sword.is_inside_tree():
+		s_base = hero.sword.to_global(Vector3.UP * 0.22)
+		s_tip = hero.sword.to_global(Vector3.UP * 1.62)
+	spectacle.sync_weapon_charge(d, s_base, s_tip)
 	# Hero-Exclusive 3D Cinematic Ultimate Domain (active on Q totality when hero_id > 0!)
 	spectacle.sync_pose(d)
 	var show_ult_dom:bool = d.action=="totality" and d.hero_id>0 and d.outcome=="" and not reduced
@@ -806,7 +816,7 @@ func sync_pose(d,hero,knight):
 		parry_halo_rig.visible = false
 		parry_halo_rig.get_child(0).scale = Vector3.ONE
 		parry_halo_rig.get_child(1).scale = Vector3.ONE
-	star_pillar.visible = d.tech.star_ticks>0 and d.outcome==""
+	star_pillar.visible = (not use_w12_clean) and d.tech.star_ticks>0 and d.outcome==""
 	if star_pillar.visible:
 		var st:float = 1.0-float(d.tech.star_ticks)/float(maxi(1,d.tech.star_max))
 		star_pillar.position = d.tech.star_pos

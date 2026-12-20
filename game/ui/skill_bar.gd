@@ -13,6 +13,12 @@ const SLOT_X := [474.0,520.0,566.0,612.0]
 const ECHO_RECT := Rect2(660,650,38,38)
 const ULT_RECT := Rect2(706,646,46,46)
 const PICK_BTN := Rect2(760,650,94,38)
+const PICK_BTN_WUKONG := Rect2(1224,664,26,26)
+const WUKONG_SLOT_X := [944.0,988.0,1032.0,1076.0]
+const WUKONG_SLOT_Y := 652.0
+const WUKONG_SLOT_SZ := 38.0
+const WUKONG_ECHO_RECT := Rect2(1124,652,38,38)
+const WUKONG_ULT_RECT := Rect2(1170,646,46,46)
 const PICKER_PANEL := Rect2(44,214,1192,412)
 const PRESETS := [
 	["Bá Vương Shonen (29–32)",[29,30,31,32]],
@@ -562,6 +568,78 @@ func draw_dock(hud,d):
 	var gold_c:Color = hud.GOLD
 	var cyan_c:Color = hud.CYAN
 	var white_c:Color = hud.WHITE
+	if hud.host and hud.host.live_wide_default:
+		# Wave-13 Black Myth: Wukong Minimalist Bottom-Right Spell Cluster (zero bulky box!)
+		if d.guard and d.state!="shift" and d.action not in d.WeaponSpec.ARTS and d.action!="totality":
+			hud.label(640,636,hud.art_hint(d),12,Color(gold_c,0.92),true)
+		# Soft tapered dark ink gradient only behind bottom-right spell icons
+		for gi in 12:
+			var t_g := float(gi) / 11.0
+			hud.draw_rect(Rect2(920.0 + t_g * 360.0,640.0,32.0,80.0),Color(0.012,0.018,0.04,0.42 * smoothstep(0.0,0.4,t_g)))
+		# 4 Compact Square Skill Tiles [1] [2] [3] [4] — clean icons, NO text clutter below!
+		for i in 4:
+			var r_base := Rect2(WUKONG_SLOT_X[i],WUKONG_SLOT_Y,WUKONG_SLOT_SZ,WUKONG_SLOT_SZ)
+			var pop_w:float = ready_pop[i]
+			var hw_s:float = hud.ui_hover("sk_slot_" + str(i),r_base)
+			var r := r_base.grow(sin(pop_w * PI) * 3.0 + hw_s * 1.4)
+			var id:int = d.tech.slots[i]
+			var cd_ticks:int = d.tech.cd[i]
+			var casting:bool = d.tech.active_slot==i
+			var ready:bool = cd_ticks<=0 and d.state!="shift"
+			draw_skill_art(hud,r,id)
+			if cd_ticks>0:
+				draw_cd_pie(hud,r,d.tech.cooldown_ratio(i))
+				var secs:float = float(cd_ticks)/60.0
+				var txt := "%.1f"%secs if secs<10.0 else "%d"%int(ceil(secs))
+				hud.label(r.position.x + r.size.x * 0.5,r.position.y + r.size.y * 0.5 + 5.0,txt,12,white_c,true)
+			if pop_w > 0.02:
+				hud.draw_rect(r.grow(pop_w * 4.5),Color(cyan_c,0.72 * pop_w),false,1.8)
+			var bd_col:Color = white_c if casting else (cyan_c if ((open and slot_cursor==i) or hw_s > 0.25) else (Color(gold_c,0.82) if ready else Color("3c455c")))
+			hud.draw_rect(r,bd_col,false,1.8 if casting else 1.2)
+			if ready and not casting:
+				hud.draw_line(Vector2(r.position.x + 5.0,r.position.y - 2.0),Vector2(r.end.x - 5.0,r.position.y - 2.0),Color(cyan_c,0.58 + 0.32 * hw_s),1.5)
+			var k_lbl := str(i+1) if not hud.pad_hints else ("D↓" if i==0 else str(i+1))
+			keycap(hud,r.position.x + 1.0,r.position.y + 1.0,k_lbl,ready,12.0)
+		# Borrowed Seal [E] Tile
+		var has_seal_w:bool = not d.echoes.is_empty()
+		var e_key_w:String = hud.echo_key(d)
+		square_fill(hud,WUKONG_ECHO_RECT,Color("103044") if has_seal_w else Color("0a0f1c"),Color("050912"))
+		var ec_w := WUKONG_ECHO_RECT.position + WUKONG_ECHO_RECT.size * 0.5
+		if has_seal_w:
+			var kind_w:String = hud.seal_type(d,d.next_echo())
+			hud.draw_circle(ec_w,11.5,Color(cyan_c,0.18))
+			hud.seal_glyph(ec_w,kind_w,8.8,cyan_c if e_key_w!="" else gold_c)
+		else:
+			hud.draw_arc(ec_w,8.2,0,TAU,16,Color("3c4862"),1.1,true)
+			hud.diamond(ec_w.x,ec_w.y,3.2,Color("3c4862"))
+		hud.draw_rect(WUKONG_ECHO_RECT,cyan_c if e_key_w!="" else (gold_c if has_seal_w else Color("3c455c")),false,1.3)
+		keycap(hud,WUKONG_ECHO_RECT.position.x + 1.0,WUKONG_ECHO_RECT.position.y + 1.0,hud.button("echo"),e_key_w!="",12.0)
+		for p_idx in d.echo_cap():
+			var px_w:float = WUKONG_ECHO_RECT.position.x + 9.0 + float(p_idx) * 10.0
+			hud.diamond(px_w,696.0,2.5,cyan_c if p_idx < d.echoes.size() else Color("3d4860"))
+		# Ultimate [Q] Eclipse Emblem
+		var ult_rdy_w:bool = d.energy>=100 and d.state!="shift"
+		var uc_w := WUKONG_ULT_RECT.position + WUKONG_ULT_RECT.size * 0.5
+		hud.draw_circle(uc_w,22.5,Color(0.03,0.04,0.09,0.88))
+		draw_ult_art(hud,WUKONG_ULT_RECT.grow(-3.0),ult_rdy_w)
+		if d.energy < 100:
+			draw_cd_pie(hud,WUKONG_ULT_RECT.grow(-3.0),1.0 - float(d.energy) / 100.0)
+			hud.label(uc_w.x,uc_w.y + 4.0,str(d.energy) + "%",11,gold_c,true)
+		hud.draw_arc(uc_w,23.5,0.0,TAU,28,Color(gold_c,0.92 if ult_rdy_w else 0.38),2.0 if ult_rdy_w else 1.2,true)
+		if ult_rdy_w:
+			var u_pls_w := 0.55 + 0.45 * sin(hud.host.time * 7.5)
+			hud.draw_arc(uc_w,26.0,0.0,TAU,28,Color(gold_c,0.62 * u_pls_w),1.4,true)
+			for ca in [0.0,PI * 0.5,PI,PI * 1.5]:
+				hud.diamond(uc_w.x + cos(ca) * 24.0,uc_w.y + sin(ca) * 24.0,3.0,cyan_c)
+		keycap(hud,WUKONG_ULT_RECT.position.x,WUKONG_ULT_RECT.position.y,hud.button("totality"),ult_rdy_w,12.0)
+		# Minimal [N] 32-Skill Picker Grid Button
+		var hw_n:float = hud.ui_hover("pick_n_w",PICK_BTN_WUKONG)
+		hud.draw_rect(PICK_BTN_WUKONG,Color(0.05,0.08,0.16,0.72 + 0.22 * hw_n))
+		hud.draw_rect(PICK_BTN_WUKONG,cyan_c if (open or hw_n > 0.25) else Color(gold_c,0.52),false,1.1)
+		for gx in 2:
+			for gy in 2:
+				hud.draw_rect(Rect2(PICK_BTN_WUKONG.position.x + 6.0 + gx * 8.0,PICK_BTN_WUKONG.position.y + 6.0 + gy * 8.0,6.0,6.0),cyan_c if open else gold_c,false,1.1)
+		return
 	if d.guard and d.state!="shift" and d.action not in d.WeaponSpec.ARTS and d.action!="totality":
 		hud.glass_plate(Rect2(422,606,436,28),gold_c,6.0,0.74)
 		hud.label(640,625,hud.art_hint(d),13,gold_c,true)
@@ -728,15 +806,16 @@ func assign(arena,slot_idx:int,skill_id:int):
 func handle_input(arena,event) -> bool:
 	if event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT:
 		var pt:Vector2 = event.position
-		if PICK_BTN.has_point(pt):
+		var is_wukong_dock:bool = arena.live_wide_default
+		if (PICK_BTN_WUKONG.has_point(pt) if is_wukong_dock else PICK_BTN.has_point(pt)):
 			toggle(arena.profile)
 			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if (open or arena.mode!="play") else Input.MOUSE_MODE_CAPTURED
 			arena.hud.queue_redraw()
 			return true
-		if WEAPON_CAP.has_point(pt):
+		if not is_wukong_dock and WEAPON_CAP.has_point(pt):
 			arena.cycle_weapon(1)
 			return true
-		if PORTRAIT.has_point(pt):
+		if not is_wukong_dock and PORTRAIT.has_point(pt):
 			arena.cycle_hero(1)
 			return true
 		if open:
@@ -762,7 +841,7 @@ func handle_input(arena,event) -> bool:
 					arena.hud.queue_redraw()
 					return true
 			for i in 4:
-				var sr := Rect2(SLOT_X[i],SLOT_Y,SLOT_SIZE,SLOT_SIZE)
+				var sr := Rect2(WUKONG_SLOT_X[i],WUKONG_SLOT_Y,WUKONG_SLOT_SZ,WUKONG_SLOT_SZ) if is_wukong_dock else Rect2(SLOT_X[i],SLOT_Y,SLOT_SIZE,SLOT_SIZE)
 				if sr.has_point(pt):
 					slot_cursor = i
 					skill_cursor = arena.profile.deck[i]
@@ -776,7 +855,8 @@ func handle_input(arena,event) -> bool:
 					assign(arena,slot_cursor,idx+1)
 					arena.hud.queue_redraw()
 					return true
-			if not PICKER_PANEL.has_point(pt) and not DOCK.has_point(pt):
+			var active_dock := Rect2(936,642,324,62) if is_wukong_dock else DOCK
+			if not PICKER_PANEL.has_point(pt) and not active_dock.has_point(pt):
 				open = false
 				Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if arena.mode=="play" else Input.MOUSE_MODE_VISIBLE
 				arena.hud.queue_redraw()

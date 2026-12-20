@@ -3,19 +3,20 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b3ajmnf5c0msk"
-path="res://.godot/imported/StarKnight.png-3475348f114dae576d110f21a0a1da75.ctex"
+path.s3tc="res://.godot/imported/StarKnight.png-3475348f114dae576d110f21a0a1da75.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://game/assets/knight/StarKnight.png"
-dest_files=["res://.godot/imported/StarKnight.png-3475348f114dae576d110f21a0a1da75.ctex"]
+dest_files=["res://.godot/imported/StarKnight.png-3475348f114dae576d110f21a0a1da75.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

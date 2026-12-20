@@ -836,6 +836,69 @@ func run():
 	var dist_24:float = arena.cam.position.distance_to(d_c24.hero)
 	expect(dist_24 < dist_12 - 0.5,"Wave-11E wide-arena melee camera frames closer than classic 12m (%.2fm < %.2fm)" % [dist_24,dist_12])
 
+	# 22. Wave-12 ECLIPSE: STYLIZED ANIME VFX & COMBAT CINEMA Verification (12A..12D)
+	var w12_tex_paths := [
+		"res://game/assets/vfx/vfx_flame_scroll.png",
+		"res://game/assets/vfx/vfx_water_caustic.png",
+		"res://game/assets/vfx/vfx_lightning_ribbon.png",
+		"res://game/assets/vfx/vfx_slash_brush.png",
+		"res://game/assets/vfx/vfx_erosion_noise.png"
+	]
+	var w12_loaded := true
+	for wp in w12_tex_paths:
+		if not ResourceLoader.exists(wp) or not (load(wp) is Texture2D):
+			w12_loaded = false
+	expect(w12_loaded,"Wave-12B all 5 seamless stylized anime VFX textures load cleanly as Texture2D")
+	var w12_sh = arena.fx.spectacle.ANIME_VFX_SHADER
+	expect(arena.fx.spectacle.fire_plumes[0].mat.shader == w12_sh and arena.fx.spectacle.bolt_curtains[0].mat.shader == w12_sh and arena.fx.spectacle.slash_arcs[0].mat.shader == w12_sh and arena.fx.spectacle.w12_hydro_dome_mat.shader == w12_sh,"Wave-12B master vfx_anime_master.gdshader bound across Fire, Lightning, Slash & Hydro pools")
+	# 12C: Weapon-tip charge aura & travel streak
+	d_c24.action = "tech_burst"; d_c24.age = 4; d_c24.tech.active_id = 1
+	arena.fx.spectacle.clear()
+	arena.fx.spectacle.sync_weapon_charge(d_c24,Vector3(0,1.0,1.0),Vector3(0,1.8,0.2))
+	expect(arena.fx.spectacle.w12_weapon_charge_rig.visible,"Wave-12C weapon-tip charge aura activates during skill windup")
+	arena.fx.spectacle.spawn_travel_streak(Vector3(0,1.4,1.2),Vector3(0,1.2,-3.0),Color.CYAN,Color.WHITE,0.22)
+	var tr_active := false
+	for tr_s in arena.fx.spectacle.w12_travel_pool:
+		if (tr_s.node as Node3D).visible and float(tr_s.age) >= 0.0:
+			tr_active = true
+	expect(tr_active,"Wave-12C weapon-to-boss travel streak activates cleanly")
+	arena.fx.spectacle.clear()
+	var tr_any_left := false
+	for tr_s in arena.fx.spectacle.w12_travel_pool:
+		if (tr_s.node as Node3D).visible:
+			tr_any_left = true
+	expect(not arena.fx.spectacle.w12_weapon_charge_rig.visible and not tr_any_left,"Wave-12C clear() resets weapon charge & travel streaks cleanly")
+	# 12A: Legacy Wave 4-5 duplicate rigs stay hidden on wide 24m arena
+	d_c24.tech.water_ticks = 20; d_c24.tech.water_max = 30
+	d_c24.tech.nova_ticks = 20; d_c24.tech.nova_max = 30
+	arena.fx.spectacle.reduced = false
+	arena.fx.spectacle.sync_pose(d_c24)
+	expect(not arena.fx.spectacle.water_vortex_rig.visible and not arena.fx.spectacle.solar_nova_rig.visible,"Wave-12A legacy Wave 4-5 duplicate rigs suppressed on wide 24m arena")
+	# 12D: Subtle Anime Impact Frame pulse & auto-hide decay
+	arena.post_fx.reset_fx()
+	arena.post_fx.enabled = true
+	arena.post_fx.pulse_impact_frame(0.9,Color("fff2d6"))
+	arena.post_fx.advance(0.016,true)
+	expect(arena.post_fx.visible and arena.post_fx.impact_frame > 0.5,"Wave-12D subtle anime impact frame activates cleanly on peak beat")
+	arena.post_fx.advance(0.20,true)
+	expect(not arena.post_fx.visible and arena.post_fx.impact_frame <= 0.005,"Wave-12D subtle anime impact frame decays cleanly to auto-hidden idle (0.00 ms GPU)")
+
+	# 23. Wave-13 Black Myth: Wukong Minimalist Combat HUD & 2-Layer Lobby Menu Verification
+	arena.mode = "title"
+	arena.hud.lobby_panel = "none"
+	arena.handle(KEY_ESCAPE)
+	expect(arena.hud.lobby_panel == "menu","Wave-13 pressing ESC in lobby opens Menu Sảnh cleanly")
+	arena.handle(KEY_ESCAPE)
+	expect(arena.hud.lobby_panel == "none","Wave-13 pressing ESC again closes Menu Sảnh back to Sảnh Chờ")
+	expect(arena.hud.click_lobby_menu_item(arena.hud.lobby_menu_item_rect(0,0).get_center()) == "fierce" and arena.hud.click_lobby_menu_item(arena.hud.lobby_menu_item_rect(1,1).get_center()) == "studio" and arena.hud.click_lobby_menu_item(arena.hud.lobby_menu_item_rect(1,4).get_center()) == "close","Wave-13 click_lobby_menu_item routes Menu Sảnh buttons accurately")
+	arena.hud.lobby_panel = "bosses"
+	expect(arena.hud.lobby_panel == "bosses" and arena.hud.click_boss_pill(arena.hud.boss_pill_rect(14).get_center()) == 14,"Wave-13 boss grid modal covers all 15 bosses cleanly")
+	arena.hud.lobby_panel = "loadout"
+	expect(arena.hud.click_hero_portrait(arena.hud.hero_portrait_rect(7).get_center()) == 7 and arena.hud.click_lobby_tab(arena.hud.lobby_tab_rect(2).get_center()) == 2,"Wave-13 loadout modal portraits & 3 tabs map cleanly")
+	arena.launch(false,2088)
+	expect(arena.hud.lobby_panel == "none","Wave-13 launch() resets lobby_panel cleanly to none")
+	expect(arena.hud.skill_bar.PICK_BTN_WUKONG.position.x > 1100.0 and arena.hud.skill_bar.PICK_BTN_WUKONG.position.y > 630.0,"Wave-13 Wukong bottom-right skill picker button positioned cleanly")
+
 	arena.tower.stop_run()
 	arena.fx.destruction.setup_pillars(12.0,false)
 	arena.stage.set_floor_radius(12.0)

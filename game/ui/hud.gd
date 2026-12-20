@@ -14,30 +14,65 @@ const BOSS_CUE = Rect2(18,52,412,32)
 const BOSS_TRACK = Rect2(194,75,224,5)
 const BOSS_RAIL = Color("343d55")
 const CUE_SIZE = 14
-# Interactive Compact Lobby Dock Rects (1280x720)
-const LOBBY_PLAY = Rect2(32,202,296,38)
+# Interactive Lobby & Modal Dock Rects (1280x720) — Wave-13 Black Myth: Wukong Sảnh Chờ + Menu Sảnh
+const LOBBY_PLAY = Rect2(42,218,270,44)
+const LOBBY_NAV_BOSSES = Rect2(42,272,270,34)
+const LOBBY_NAV_LOADOUT = Rect2(42,312,270,34)
+const LOBBY_NAV_TOWER = Rect2(42,352,270,34)
+const LOBBY_NAV_TRAIN = Rect2(42,392,270,34)
+const LOBBY_NAV_MENU = Rect2(42,432,270,34)
+const LOBBY_BOSS_PREV = Rect2(42,648,32,30)
+const LOBBY_BOSS_CURRENT = Rect2(80,648,256,30)
+const LOBBY_BOSS_NEXT = Rect2(342,648,32,30)
+const LOBBY_MENU_PILL = Rect2(1078,16,142,26)
+const LOBBY_PANEL_RECT = Rect2(110,92,1060,536)
+const LOBBY_PANEL_CLOSE = Rect2(1072,104,82,28)
+const LOBBY_BOSSES_PLAY = Rect2(465,552,350,42)
+const LOBBY_BOSSES_SCALE = Rect2(160,556,260,34)
+const LOBBY_MENU_RECT = Rect2(230,136,820,448)
+# Compatibility constants & Loadout modal interior layout
 const LOBBY_TRAIN = Rect2(32,246,145,26)
 const LOBBY_DRILL = Rect2(183,246,145,26)
 const LOBBY_ASSIST = Rect2(32,278,145,26)
 const LOBBY_FIERCE = Rect2(183,278,145,26)
 const LOBBY_LESSON = Rect2(32,310,296,24)
-const LOBBY_HERO = Rect2(40,348,280,24)
-const LOBBY_WEAPON = Rect2(40,414,280,24)
-const LOBBY_SKILLS = Rect2(40,442,280,24)
-const LOBBY_SCALE = Rect2(40,470,280,24)
-const LOBBY_STUDIO = Rect2(32,560,198,36)
-const LOBBY_INSPECT = Rect2(236,560,92,36)
-const LOBBY_TOWER = Rect2(946,82,318,62)
-const LOBBY_SUMMARY_BOX = Rect2(946,152,318,86)
-const LOBBY_SQUAD_BOX = Rect2(946,82,318,98)
-const LOBBY_AURA = Rect2(946,188,318,62)
-const LOBBY_RELICS_BOX = Rect2(946,82,318,136)
-const LOBBY_MODS_BOX = Rect2(946,226,318,74)
+const LOBBY_HERO = Rect2(154,194,352,30)
+const LOBBY_WEAPON = Rect2(154,284,352,30)
+const LOBBY_SKILLS = Rect2(154,322,352,30)
+const LOBBY_SCALE = Rect2(154,360,352,30)
+const LOBBY_STUDIO = Rect2(154,462,216,36)
+const LOBBY_INSPECT = Rect2(380,462,126,36)
+const LOBBY_TOWER = Rect2(600,224,520,76)
+const LOBBY_SUMMARY_BOX = Rect2(600,316,520,126)
+const LOBBY_SQUAD_BOX = Rect2(600,224,520,126)
+const LOBBY_AURA = Rect2(600,366,520,76)
+const LOBBY_RELICS_BOX = Rect2(600,224,520,138)
+const LOBBY_MODS_BOX = Rect2(600,378,520,84)
 const TOWER_ENDLESS_BTN = Rect2(410,444,460,44)
-const LOBBY_HELP = Rect2(1228,14,34,26)
+const LOBBY_HELP = Rect2(1228,16,34,26)
 const ONBOARDING_CLOSE = Rect2(470,506,340,42)
+const LOBBY_MENU_ITEMS := [
+	["fierce","Chế độ AI",0,0],
+	["assist","Trợ Lực",0,1],
+	["drill","Chọn chiêu tập [V]",0,2],
+	["lesson","Học đoạt ấn [H]",0,3],
+	["skills","Kho 32 Chiêu [N]",1,0],
+	["studio","Kho VRM/GLB [U]",1,1],
+	["inspect","Soi 360° [I]",1,2],
+	["help","Nhập môn nhanh [?]",1,3],
+	["fx","Hiệu ứng FX [F1]",2,0],
+	["calm","Rung camera [F2]",2,1],
+	["sound","Âm thanh [F3]",2,2],
+	["low","Chất lượng [F4]",2,3],
+	["controls","Phím & Tay cầm [C]",0,4],
+	["close","Đóng Menu [ESC]",1,4],
+	["quit","Thoát Game",2,4]
+]
 var host
 var lobby_tab := 0
+var lobby_panel := "none"
+var prev_lobby_panel := "none"
+var lobby_panel_t := 1.0
 var show_onboarding := false
 var boss_hp_trail := 1.0
 var hero_hp_trail := 1.0
@@ -450,6 +485,24 @@ func echo_panel(d):
 	var key := echo_key(d)
 	var active:bool = not d.echoes.is_empty()
 	var counter_on:bool = d.counter>1 and d.action in ["idle","parry"] and d.state!="shift" and d.outcome==""
+	if host.live_wide_default:
+		# Wave-13 Black Myth: Wukong — hide completely when empty!
+		if not active and not counter_on and not (d.training and d.ticks < empty_echo_until):
+			return
+		var bar_e := Rect2(944,610,308,24)
+		draw_rect(bar_e,Color(0.02,0.03,0.07,0.72))
+		var e_acc := CYAN if (key!="" or counter_on) else GOLD
+		draw_rect(Rect2(bar_e.position.x,bar_e.position.y + 3.0,2.5,bar_e.size.y - 6.0),e_acc)
+		if counter_on and active:
+			label(bar_e.position.x + 12.0,bar_e.position.y + 16.0,"%s Phản kích · Giữ ấn  |  %s Trả ấn"%[button("light"),key if key!="" else "Chờ"],10,CYAN if key!="" else GOLD)
+		elif not active:
+			label(bar_e.position.x + 12.0,bar_e.position.y + 16.0,empty_echo_label(d),10,Color("e5decf"))
+		else:
+			var nid:String = d.next_echo()
+			seal_glyph(Vector2(bar_e.position.x + 16.0,bar_e.position.y + 12.0),seal_type(d,nid),5.0,CYAN)
+			var tail_e := ("  [%s] Trả ấn" % key) if key != "" else ""
+			label(bar_e.position.x + 28.0,bar_e.position.y + 16.0,d.echo_spec(nid).title + tail_e,10,CYAN if key!="" else WHITE)
+		return
 	if not active and not counter_on and not (d.training and d.ticks<empty_echo_until):
 		# Ultra-compact minimal status pill when empty (frees bottom-right 3D viewport!)
 		glass_plate(Rect2(1078,668,184,36),BOSS_RAIL,6.0,0.56)
@@ -493,6 +546,78 @@ func boss_panel(d):
 	var phase2:bool = d.phase>1
 	var crest_col := RED if phase2 else GOLD
 	var sh_o := Vector2(sin(host.time * 58.0) * boss_bar_shake * 3.8,cos(host.time * 47.0) * boss_bar_shake * 2.2) if boss_bar_shake > 0.01 else Vector2.ZERO
+	if host.live_wide_default:
+		# Wave-13 Black Myth: Wukong Frameless Top-Center Ink Boss Vitality Bar
+		var bw := 500.0
+		var bx := 640.0 - bw * 0.5 + sh_o.x
+		var by := 38.0 + sh_o.y
+		var hp_r:float = clampf(float(d.bhp) / float(maxi(1,d.max_bhp)),0.0,1.0)
+		var st_r:float = clampf(float(d.stagger) / 100.0,0.0,1.0)
+		# Crisp drop-shadow title & phase Roman emblem directly above bar (no box!)
+		var ph_s := "II" if phase2 else "I"
+		var ttl := "%s  ·  %s" % [ph_s,d.encounter.title.to_upper()]
+		draw_rect(Rect2(bx - 2.0,by - 22.0,bw + 4.0,20.0),Color(0.015,0.02,0.05,0.34))
+		label(bx + 1.0,by - 7.0,ttl,13,Color(0.0,0.0,0.0,0.88))
+		label(bx,by - 8.0,ttl,13,Color("ffe7be") if not phase2 else Color("ffb0a6"))
+		var hp_num := "%d / %d" % [d.bhp,d.max_bhp]
+		label(bx + bw - 36.0 + 1.0,by - 7.0,hp_num,9,Color(0.0,0.0,0.0,0.88),true)
+		label(bx + bw - 36.0,by - 8.0,hp_num,9,Color("f0f4fc"),true)
+		# Tapered ink track + subtle gold rim + delayed white-gold damage trail
+		draw_rect(Rect2(bx - 1.0,by - 1.0,bw + 2.0,9.5),Color(0.03,0.03,0.06,0.78))
+		if boss_hp_trail > hp_r + 0.002:
+			draw_rect(Rect2(bx,by,bw * boss_hp_trail,7.5),Color(0.98,0.88,0.68,0.78))
+		draw_rect(Rect2(bx,by,bw * hp_r,7.5),Color("c4282e") if not phase2 else Color("e62242"))
+		draw_rect(Rect2(bx,by,bw * hp_r,2.0),Color(1.0,0.72,0.58,0.38))
+		draw_rect(Rect2(bx - 1.0,by - 1.0,bw + 2.0,9.5),Color(GOLD,0.36 if not phase2 else 0.56),false,1.0)
+		diamond(bx - 4.0,by + 3.75,3.2,crest_col)
+		diamond(bx + bw + 4.0,by + 3.75,3.2,crest_col)
+		if not phase2:
+			diamond(bx + bw * 0.5,by + 3.75,2.6,GOLD)
+		# Ultra-thin golden Posture/Stagger bar directly beneath
+		draw_rect(Rect2(bx,by + 10.5,bw,3.0),Color(0.05,0.05,0.09,0.72))
+		draw_rect(Rect2(bx,by + 10.5,bw * st_r,3.0),Color(GOLD,0.92))
+		# Compact frameless status tags tucked cleanly to the right of the Boss bar
+		var sx_tag := bx + bw + 16.0
+		if host.tower.active:
+			var fi_w:Dictionary = host.tower.current_floor_info()
+			var t_col_w := Color("d67cff") if host.tower.endless else GOLD
+			var t_lbl := "T%d/VT" % int(fi_w.floor) if host.tower.endless else "THÁP %d/%d" % [int(fi_w.floor),host.tower.FLOORS.size()]
+			draw_rect(Rect2(sx_tag,by - 4.0,78.0,18.0),Color(0.04,0.05,0.10,0.58))
+			draw_rect(Rect2(sx_tag,by - 4.0,2.2,18.0),t_col_w)
+			label(sx_tag + 41.0,by + 9.0,t_lbl,9,t_col_w,true)
+			sx_tag += 84.0
+		if host.squad.boss_aura != "" and host.squad.ELEM_META.has(host.squad.boss_aura):
+			var em_w:Dictionary = host.squad.ELEM_META[host.squad.boss_aura]
+			var ec_w := Color(em_w.color)
+			draw_rect(Rect2(sx_tag,by - 4.0,74.0,18.0),Color(0.04,0.05,0.10,0.58))
+			draw_rect(Rect2(sx_tag,by - 4.0,2.2,18.0),ec_w)
+			label(sx_tag + 38.0,by + 9.0,"ẤN " + String(em_w.name),9,ec_w,true)
+			sx_tag += 80.0
+		if host.squad.is_shredded():
+			draw_rect(Rect2(sx_tag,by - 4.0,76.0,18.0),Color(0.04,0.05,0.10,0.58))
+			draw_rect(Rect2(sx_tag,by - 4.0,2.2,18.0),CYAN)
+			label(sx_tag + 39.0,by + 9.0,"GIÁP -25%",9,CYAN,true)
+		# Sleek frameless telegraph ribbon centered right below posture bar
+		var hint_w := boss_hint(d)
+		if hint_w != "":
+			var wave_w:bool = d.move in ["ring","landing","snow"]
+			var col_w := GOLD if wave_w else RED
+			var burning_w:bool = d.furnace != null and d.furnace.burning > 0
+			var burn_lbl_w := "Bão tuyết lôi" if d.encounter.map_theme==6 else ("Trường lôi" if d.encounter.map_theme==3 else "Dung nham")
+			var mv_w = d.moves.get(d.move,null)
+			var m_ttl_w:String = burn_lbl_w if burning_w else (String(mv_w.title) if mv_w != null else "CÔNG KÍCH")
+			var prog_w:float = float(d.furnace.burning) / float(d.furnace.BURN_TICKS) if burning_w else 1.0 - float(d.left) / float(d.duration)
+			draw_rect(Rect2(450,by + 19.0,380,22),Color(0.02,0.02,0.05,0.60))
+			draw_rect(Rect2(450,by + 39.0,380 * clampf(prog_w,0.0,1.0),2.0),col_w)
+			label(640,by + 34.0,"%s  ·  %s" % [m_ttl_w.to_upper(),hint_w],11,col_w,true)
+		elif d.state in ["break","shift"]:
+			var acc_w := CYAN if d.state=="break" else GOLD
+			var st_w := "VỠ GIÁP  ×1.4" if d.state=="break" else "CHUYỂN PHA  ·  MIỄN SÁT THƯƠNG"
+			if d.furnace and d.state=="shift": st_w = "GIÓ ĐẢO CHIỀU  ·  MIỄN SÁT THƯƠNG"
+			if d.mirrors and d.state=="shift": st_w = "GƯƠNG XOAY  ·  MIỄN SÁT THƯƠNG"
+			draw_rect(Rect2(470,by + 19.0,340,21),Color(0.02,0.03,0.06,0.56))
+			label(640,by + 34.0,st_w,11,acc_w,true)
+		return
 	var hdr_r := Rect2(BOSS_HEADER.position + sh_o,BOSS_HEADER.size)
 	glass_plate(hdr_r,RED if boss_bar_shake > 0.25 else crest_col,7.0,0.72)
 	var cp := Vector2(36,31) + sh_o
@@ -606,6 +731,65 @@ func art_hint(d) -> String:
 	return "%s   %s        •        %s   %s  %d"%[button("light"),light,button("heavy"),d.art_name("tide"),d.WeaponSpec.COST.tide]
 
 func player_panel(d):
+	if host.live_wide_default:
+		# Wave-13 Black Myth: Wukong Bottom-Left Eclipse Gourd + Triple Frameless Ink Bars!
+		var h_sh_w := Vector2(sin(host.time * 62.0) * hero_bar_shake * 3.2,cos(host.time * 48.0) * hero_bar_shake * 1.8) if hero_bar_shake > 0.01 else Vector2.ZERO
+		if d.ticks < damage_until and damage_source != "":
+			var rem_w:int = damage_until - d.ticks
+			var fade_w:float = 1.0 if host.fx.reduced else clampf(float(rem_w) / 18.0,0.0,1.0)
+			draw_rect(Rect2(24,620,248,22),Color(0.06,0.01,0.02,0.58 * fade_w))
+			draw_rect(Rect2(24,620,2.5,22),Color(RED,fade_w))
+			label(34,635,"%s · %s" % [source_title(d,damage_source),damage_text],10,Color(RED,fade_w))
+		# Soft tapered dark ink vignette behind bottom-left vitality cluster
+		for gi in 10:
+			var t_l := 1.0 - float(gi) / 9.0
+			draw_rect(Rect2(float(gi) * 32.0,634.0,32.0,86.0),Color(0.012,0.018,0.04,0.58 * t_l))
+		# Refined Eclipse Gourd / Crest Medallion
+		var gc := Vector2(42.0,670.0) + h_sh_w
+		var ult_rdy_p:bool = d.energy >= 100
+		var hp_rat:float = clampf(float(d.hp) / 100.0,0.0,1.0)
+		draw_circle(gc,18.0,Color(0.03,0.04,0.09,0.88))
+		draw_arc(gc,18.5,0.0,TAU,24,Color(GOLD,0.85 if ult_rdy_p else 0.42),1.5,true)
+		draw_arc(gc,15.0,-PI * 0.5,-PI * 0.5 + TAU * hp_rat,22,Color("e6eef8") if d.hp > 30 else RED,2.4,true)
+		label(gc.x,gc.y + 4.0,str(d.hp),11,WHITE if d.hp > 30 else RED,true)
+		# Stacked Frameless Triple Bars (HP, Q Energy, Dash Stamina)
+		var bx_p := 70.0 + h_sh_w.x
+		var hp_w := 210.0
+		var hp_y := 656.0 + h_sh_w.y
+		draw_rect(Rect2(bx_p - 1.0,hp_y - 1.0,hp_w + 2.0,9.0),Color(0.03,0.04,0.08,0.78))
+		if hero_hp_trail > hp_rat + 0.002:
+			draw_rect(Rect2(bx_p,hp_y,hp_w * hero_hp_trail,7.0),Color(0.95,0.36,0.32,0.78))
+		draw_rect(Rect2(bx_p,hp_y,hp_w * hp_rat,7.0),Color("ece8de") if d.hp > 30 else Color("ff3b4a"))
+		draw_rect(Rect2(bx_p - 1.0,hp_y - 1.0,hp_w + 2.0,9.0),Color(GOLD,0.28),false,0.9)
+		var h_lbl := String(d.HeroSpec.NAMES[clampi(d.hero_id,0,d.HeroSpec.COUNT - 1)]).to_upper()
+		if d.training: h_lbl = "LUYỆN TẬP"
+		label(bx_p,hp_y - 5.0,h_lbl,9,Color(GOLD,0.88))
+		label(bx_p + hp_w - 22.0,hp_y - 5.0,"%.1fs" % (float(d.ticks) / 60.0),8,Color("b8c4da"),true)
+		# Q Energy / Mana Bar (168x4.5px)
+		var en_w := 168.0
+		var en_y := 669.0 + h_sh_w.y
+		var en_r := clampf(float(d.energy) / 100.0,0.0,1.0)
+		draw_rect(Rect2(bx_p - 1.0,en_y - 1.0,en_w + 2.0,6.5),Color(0.03,0.04,0.08,0.76))
+		draw_rect(Rect2(bx_p,en_y,en_w * en_r,4.5),Color("fff0a0") if ult_rdy_p else Color("49d6e8"))
+		for cost_w in d.WeaponSpec.COST.values():
+			var tx_w := bx_p + en_w * (float(cost_w) / 100.0)
+			draw_line(Vector2(tx_w,en_y - 1.0),Vector2(tx_w,en_y + 5.5),Color(WHITE,0.55 if cost_w <= d.energy else 0.18),1.0)
+		# Dash / Stamina 2-Segment Gold Bar (128x3.5px)
+		var st_y := 679.0 + h_sh_w.y
+		var max_chg:int = 2 if d.agile_combat else 1
+		var d_chg_w:int = d.dash_charges if d.agile_combat else (1 if d.dash_cd <= 0 else 0)
+		var seg_w := (128.0 - float(max_chg - 1) * 4.0) / float(max_chg)
+		for sc_i in max_chg:
+			var sx_i := bx_p + float(sc_i) * (seg_w + 4.0)
+			draw_rect(Rect2(sx_i,st_y,seg_w,3.5),Color(0.05,0.06,0.10,0.72))
+			if sc_i < d_chg_w:
+				draw_rect(Rect2(sx_i,st_y,seg_w,3.5),Color(GOLD,0.92))
+		diamond(bx_p + 140.0,st_y + 1.8,2.6,CYAN if d.locked else Color("56627c"))
+		label(bx_p + 162.0,st_y + 5.0,"Khóa" if d.locked else "Tự do",8,CYAN if d.locked else Color("98a8c0"),true)
+		if d.drill != "" and not lesson and not d.guard and d.state != "wind":
+			draw_rect(Rect2(470,612,340,22),Color(0.02,0.03,0.06,0.58))
+			label(640,627,"Tập %s  ·  %s Đổi chiêu" % [d.moves[d.drill].title,"Start" if pad_hints else "Esc"],10,GOLD,true)
+		return
 	if d.ticks<damage_until and damage_source!="":
 		var rem:int = damage_until-d.ticks
 		var fade:float = 1.0 if host.fx.reduced else clampf(float(rem)/18.0,0.0,1.0)
@@ -974,15 +1158,10 @@ func _draw():
 			label(796,45,host.photo_notice,13,GOLD,true)
 		return
 	if host.mode=="title":
-		# Wave-7F Sleek Wuthering-Waves Inspired Minimalist Vignette -> >75% Crystal-Clear 3D Scenic Showcase!
+		# Wave-13 Black Myth: Wukong Cinematic 3D Sảnh Chờ (>85% Open 3D Viewport!) + Clean Menu Sảnh
 		var b_slide_x := (1.0 - smoothstep(0.0,1.0,boss_slide_t)) * -18.0
 		var b_slide_a := smoothstep(0.0,1.0,boss_slide_t)
 		var b_acc:Color = BOSS_ACCENTS.get(d.encounter.id,CYAN)
-		for i in 36:
-			draw_rect(Rect2(i*12,0,12,720),Color(0.010,0.018,0.044,0.78*(1.0-float(i)/36.0)))
-		shade(720,606,0.84)
-		draw_line(Vector2(28,607),Vector2(1252,607),Color(b_acc,0.28),1.0)
-		unlock_panel()
 		var roman_map := {
 			"knight":"I","dragon":"II","empress":"III",
 			"shogun":"IV","archon":"V","storm":"VI",
@@ -993,254 +1172,91 @@ func _draw():
 		var number:String = roman_map.get(d.encounter.id,"I")
 		var diam_m := int(round(d.radius*2.0))
 		var cls_tag:String = BOSS_CLASS_BADGES.get(d.encounter.id,"ĐỐI KHÁNG")
-		# Clean Floating Typography Emblem (zero boxy header clutter!)
-		label(32,64,"E C L I P S E",42,WHITE)
-		label(34,88,"A  S  C  E  N  S  I  O  N",13,GOLD)
-		draw_line(Vector2(32,102),Vector2(316,102),Color(GOLD,0.85),1.2)
-		diamond(316,102,3.8,b_acc)
-		label(32 + b_slide_x,126,"%s  ·  %s  (Ø%dm)"%[number,d.encounter.arena.to_upper(),diam_m],12,Color(GOLD,b_slide_a))
-		label(32 + b_slide_x,145,cls_tag,11,Color(b_acc,b_slide_a))
-		var blurb := ["Cướp lấy một đòn của thần linh.","Giữ lại đến khi ngài sơ hở."]
-		match d.encounter.id:
-			"shogun": blurb = ["Đại thái đao huyết nguyệt xé không gian 40m.","Đoạt ấn kiếm dưới mưa anh đào đỏ."]
-			"archon": blurb = ["Thánh Giả sáu cánh hội tụ tinh quang 42m.","Trả ấn đóng trụ gương, phá trận sao."]
-			"storm": blurb = ["Cửu Thiên Lôi Long giáng lôi cổ thành cổ 46m.","Trả ấn lôi mở lối tản điện xuyên bão."]
-			"construct": blurb = ["Kim Giáp Thần Cơ giáng lâm quỹ đạo 44m.","Phản liên trảo vàng bật sóng phản kích."]
-			"behemoth": blurb = ["Cổ Thần 4m dưới hành tinh xanh nứt đôi 48m.","Đóng trụ gương hóa giải phân liệt quang."]
-			"kirin": blurb = ["Tuyết Vương 3.6m giáng cuồng lôi đỉnh tuyết 50m.","Trả ấn lôi mở lối băng an toàn."]
-			"fox": blurb = ["Cửu Vĩ Yêu Cơ 1.9m siêu tốc chín đuôi linh hỏa.","Bắt nhịp song trảo và lách tàn ảnh."]
-			"duelist": blurb = ["Bạch Kiếm Cơ 1.9m linh hoạt ngũ ảnh song kiếm.","Đoạt ấn lưu tinh trước khi tách cự ly."]
-			"titan": blurb = ["Thái Cổ Thần Vương 4.7m vung đại kích 50m.","Nhảy bay vượt chấn động, phá giáp thần."]
-			"sky_wyvern": blurb = ["Thiên Long sải cánh 14m bay lượn bão hỏa.","Nhảy kép Space×2 không chiến & tránh bổ nhào."]
-			"arachnid": blurb = ["Hắc Nhện khổng lồ 8 chân đột kích tử võng.","Né kép thoát mạng tơ và phản song liêm."]
-			"eldritch": blurb = ["Đa Nhãn Đế 6.5m 8 xúc tu chiếu tia hư không.","Đóng trụ gương rồi dồn tuyệt kỹ phá lõi."]
-			_:
-				if d.mirrors: blurb = ["Tia đổi hướng ở trụ gương thiên văn.","Trả ấn đóng gương, đánh mạnh phá trụ."]
-				elif d.furnace: blurb = ["Rời múi sáng trước khi lửa tràn.","Trả ấn lửa để mở lối nguội."]
-		label(32 + b_slide_x,168,blurb[0],12,Color(WHITE,0.94 * b_slide_a))
-		label(32 + b_slide_x,186,blurb[1],11,Color("b8c8e2",0.86 * b_slide_a))
-
-		# Animated Primary CTA & Sleek Interactive Mode Buttons (Live Hover Springs!)
-		var unlocked:bool = host.profile.unlocked(d.encounter.id)
-		var cta_pulse := 0.62 + 0.38 * sin(host.time * 4.2)
-		var hw_play := sleek_button("play",LOBBY_PLAY,CYAN if unlocked else GOLD,0.88,unlocked)
-		if unlocked:
-			var sweep_x := LOBBY_PLAY.position.x + fmod(host.time * 135.0,LOBBY_PLAY.size.x + 90.0) - 45.0
-			if sweep_x > LOBBY_PLAY.position.x + 8.0 and sweep_x < LOBBY_PLAY.end.x - 18.0:
-				draw_line(Vector2(sweep_x,LOBBY_PLAY.position.y + 3.0),Vector2(sweep_x - 14.0,LOBBY_PLAY.end.y - 3.0),Color(1.0,1.0,1.0,0.22 + 0.18 * hw_play),4.0,true)
-			draw_rect(LOBBY_PLAY.grow(1.5 + hw_play * 1.6),Color(CYAN,0.34 * cta_pulse + 0.35 * hw_play),false,1.5)
-			diamond(52,221,6.4 + hw_play * 1.4,CYAN)
-			label(184,227,("START" if pad_hints else "ENTER")+"   ·   KHIÊU CHIẾN",16,WHITE,true)
-		else:
-			diamond(52,221,6.0,GOLD)
-			label(184,227,"Thắng "+("Rồng Lửa" if d.mirrors else "Kỵ Sĩ")+" để mở",13,GOLD,true)
-
-		var t_key := "Y" if pad_hints else "T"
-		var v_key := "LB" if pad_hints else "V"
-		var g_key := "X→LB" if pad_hints else "G"
-		sleek_button("train",LOBBY_TRAIN,GOLD,0.56)
-		label(LOBBY_TRAIN.position.x+72.5,264,"[%s] Tập cả trận"%t_key,11,WHITE,true)
-		sleek_button("drill",LOBBY_DRILL,GOLD,0.56)
-		label(LOBBY_DRILL.position.x+72.5,264,"[%s] Chọn chiêu"%v_key,11,WHITE,true)
-		var assist_on:bool = host.profile.fields.assist
-		sleek_button("assist",LOBBY_ASSIST,CYAN if assist_on else BOSS_RAIL,0.56,assist_on)
-		label(LOBBY_ASSIST.position.x+72.5,296,"[%s] %s"%[g_key,"Trợ lực" if assist_on else "Tiêu chuẩn"],11,CYAN if assist_on else WHITE,true)
-		var fierce_on:bool = host.profile.fierce_mode or d.fierce_ai
-		sleek_button("fierce",LOBBY_FIERCE,RED if fierce_on else BOSS_RAIL,0.56,fierce_on)
-		label(LOBBY_FIERCE.position.x+72.5,296,"[Y] "+("AI Khốc liệt" if fierce_on else "AI Cổ điển"),11,RED if fierce_on else WHITE,true)
-		if unlocked and d.encounter.id=="knight":
-			sleek_button("lesson",LOBBY_LESSON,GOLD,0.62)
-			label(180,326,"[%s] Học đoạt ấn cơ bản"%("RB" if pad_hints else "H"),11,GOLD,true)
-
-		# Unified Borderless-Row Loadout Card (eliminates heavy boxes-inside-boxes visual noise!)
-		var card_top := 340.0
-		glass_plate(Rect2(32,card_top,296,214),Color(CYAN,0.72),8.0,0.74)
-		var w_idx:int = host.active_weapon_id()
-		var w_name:String = d.WeaponSpec.NAMES[w_idx]
+		var b_idx_cur := maxi(0,Duel_index_of(d.encounter.id))
 		var h_idx:int = clampi(host.profile.hero_id,0,d.HeroSpec.COUNT-1)
 		var h_name:String = d.HeroSpec.NAMES[h_idx]
-		var f_badge := " ✦BAY" if d.HeroSpec.can_fly(h_idx) else ""
-		var scale_txt:String = SkillBar.SCALE_LABELS[host.effective_scale_idx()]
-		for r_idx in 4:
-			var rows_d := [
-				["l_hero",LOBBY_HERO,"[P] Nhân vật (%d/8): %s%s"%[h_idx+1,h_name,f_badge],CYAN],
-				["l_weap",LOBBY_WEAPON,"[O] Vũ khí (%d/7): %s"%[w_idx+1,w_name],WHITE],
-				["l_skil",LOBBY_SKILLS,"[N] Kho Tuyệt Kỹ: 4 ô · 32 Chiêu",GOLD],
-				["l_scal",LOBBY_SCALE,"[F7] Sân đấu: %s (Ø%dm)"%[scale_txt,diam_m],Color("c8d8f0")]
-			]
-			var row_data:Array = rows_d[r_idx]
-			var rr:Rect2 = row_data[1]
-			var hrw := ui_hover(String(row_data[0]),rr)
-			if hrw > 0.02:
-				draw_rect(rr,Color(row_data[3].r,row_data[3].g,row_data[3].b,0.16 * hrw))
-				draw_rect(Rect2(rr.position.x,rr.position.y + 3.0,3.0,rr.size.y - 6.0),Color(row_data[3],0.92 * hrw))
-			draw_line(Vector2(rr.position.x + 2.0,rr.end.y),Vector2(rr.end.x - 2.0,rr.end.y),Color(1.0,1.0,1.0,0.08 + 0.14 * hrw),1.0)
-			label(rr.position.x + 8.0 + hrw * 4.0,rr.position.y + 16.0,String(row_data[2]),11,row_data[3])
-			label(rr.end.x - 12.0 + hrw * 3.0,rr.position.y + 16.0,"›",13,GOLD,true)
-		# Clickable 8-Hero Sculpted 3D Character Portrait Strip (Hover Lift + Active Glow!)
-		for hi in d.HeroSpec.COUNT:
-			var pr := hero_portrait_rect(hi)
-			var hp_w := ui_hover("hp_" + str(hi),pr)
-			var h_sel:bool = hi==h_idx
-			var pr_draw := Rect2(pr.position + Vector2(0.0,-hp_w * 2.5),pr.size).grow(hp_w * 1.2)
-			SkillBar.draw_portrait(self,pr_draw,hi,w_idx,false)
-			draw_rect(pr_draw,CYAN if h_sel else Color(GOLD,0.34 + 0.52 * hp_w),false,2.0 if h_sel else (1.4 if hp_w > 0.2 else 1.0))
-			if h_sel:
-				diamond(pr_draw.position.x+pr_draw.size.x*0.5,pr_draw.end.y+2.5,3.2,CYAN)
-		label(42,516,"Q: "+d.HeroSpec.ULT_TITLES[h_idx],10,GOLD)
-		var best:int = host.profile.best(d.encounter.id,host.profile.fields.assist)
-		var brec:Dictionary = host.tower_meta.boss_record(d.encounter.id) if host.live_wide_default else {}
-		var b_cl:int = int(brec.get("clears",0))
-		if b_cl > 0:
-			var bt_s := float(int(brec.get("best_ticks",0))) / 60.0
-			var br_code:String = String(host.style_rank.RANKS[clampi(int(brec.get("best_rank",0)),0,host.style_rank.RANKS.size() - 1)].code)
-			var m_tags := (" ★VôThương" if bool(brec.get("no_hit",false)) else "") + (" ⚔Phản" if bool(brec.get("parry_master",false)) else "")
-			label(42,538,"Kỷ lục: %.1fs · Hạng %s%s" % [bt_s,br_code,m_tags],10,GOLD if m_tags != "" else CYAN)
-		elif best>0:
-			var group := "Kỷ lục"
-			if d.encounter.id=="knight": group = "Kỷ lục gốc" if host.profile.classic() else "Kỷ lục tùy chọn"
-			label(42,538,"%s: %.2f s"%[group,float(best)/60.0],11,CYAN)
-		else:
-			label(42,538,"Click chân dung đổi nhân vật 3D  ·  [ / ] Đổi Boss",10,Color("9aa8c4"))
+		var w_idx:int = host.active_weapon_id()
+		var w_name:String = d.WeaponSpec.NAMES[w_idx]
+		var unlocked:bool = host.profile.unlocked(d.encounter.id)
+		var tm = host.tower_meta
+		var m_tot:Dictionary = tm.total_boss_medals() if host.live_wide_default else {"cleared_bosses":0,"no_hit_count":0,"parry_master_count":0}
 
-		# Direction-1 External 3D Anime VRM/GLB Studio & 360 Photo Mode Buttons
-		var st_counts:Dictionary = host.assets.summary_counts()
-		var total_c:int = int(st_counts.heroes) + int(st_counts.bosses) + int(st_counts.get("maps",0)) + int(st_counts.get("weapons",0)) + int(st_counts.animations) + int(st_counts.audio)
-		var has_custom:bool = total_c > 0
-		sleek_button("studio",LOBBY_STUDIO,CYAN if has_custom else GOLD,0.74)
-		var st_lbl := "[U] Kho VRM/GLB (%d)" % total_c if has_custom else "[U] Nhập VRM / Mixamo"
-		label(LOBBY_STUDIO.position.x + 99.0,LOBBY_STUDIO.position.y + 22.0,st_lbl,11,CYAN if has_custom else GOLD,true)
-		sleek_button("inspect",LOBBY_INSPECT,CYAN,0.74)
-		label(LOBBY_INSPECT.position.x + 46.0,LOBBY_INSPECT.position.y + 22.0,"[I] Soi 360°",11,CYAN,true)
+		# Soft left-side atmospheric ink fade & minimal bottom vignette (leaves >85% scene unobstructed!)
+		for i in 32:
+			draw_rect(Rect2(i*12,0,12,720),Color(0.010,0.016,0.038,0.84*(1.0-float(i)/32.0)))
+		shade(720,624,0.78)
 
-		# Wave-7F Animated 3-Tab Right Dock (Smooth Horizontal Slide-In on Tab Switch!)
+		# Top-Left Floating Title Emblem
+		label(42,76,"E C L I P S E",44,WHITE)
+		label(44,100,"A  S  C  E  N  S  I  O  N",13,GOLD)
+		draw_line(Vector2(42,114),Vector2(308,114),Color(GOLD,0.82),1.2)
+		diamond(308,114,3.8,b_acc)
+		label(42 + b_slide_x,138,"%s  ·  %s  (Ø%dm)"%[number,d.encounter.arena.to_upper(),diam_m],12,Color(GOLD,b_slide_a))
+		label(42 + b_slide_x,158,cls_tag,10,Color(b_acc,b_slide_a))
 		if host.live_wide_default:
-			var tm = host.tower_meta
-			var sq_l = host.squad
-			var cur_a:Dictionary = tm.aura_info()
-			var ac:Color = Color(cur_a.color)
-			var unl_cnt:int = tm.unlocked_aura_ids().size()
-			var rel_unl:int = tm.unlocked_relic_ids().size() - 1
-			var m_mult:float = tm.modifier_style_mult()
-			var t_off := (1.0 - smoothstep(0.0,1.0,tab_slide_t)) * 22.0
-			var t_al := smoothstep(0.0,1.0,tab_slide_t)
+			label(42 + b_slide_x,178,"Đội trưởng: %s  ·  %s" % [h_name,w_name],10,Color("c8d6ee",0.88 * b_slide_a))
 
-			# Segmented 3-Tab Switcher Bar ([Tab] or Click)
-			var tab_titles := ["✦ TỔNG QUAN","⚔ ĐỘI HÌNH","◈ DI VẬT"]
-			for ti in 3:
-				var tr_r := lobby_tab_rect(ti)
-				var t_act:bool = (ti == lobby_tab)
-				var tc := CYAN if t_act else Color("7888a6")
-				sleek_button("tab_" + str(ti),tr_r,tc,0.82 if t_act else 0.48,t_act)
-				label(tr_r.position.x + tr_r.size.x * 0.5,tr_r.position.y + 18.0,tab_titles[ti],10,WHITE if t_act else Color("a8b8d4"),true)
-
-			if lobby_tab == 0:
-				var r_tw := Rect2(LOBBY_TOWER.position + Vector2(t_off,0.0),LOBBY_TOWER.size)
-				sleek_button("tower",r_tw,GOLD,0.80 * t_al,true)
-				diamond(r_tw.position.x + 20.0,r_tw.position.y + 28.0,6.2,Color(GOLD,t_al))
-				label(r_tw.position.x + 36.0,r_tw.position.y + 22.0,"[L]  THÁP NHẬT THỰC  ·  5T + VÔ TẬN",12,Color(GOLD,t_al))
-				if tm.best_floor > 0:
-					var pk_r:String = String(host.style_rank.RANKS[clampi(tm.best_style_idx,0,host.style_rank.RANKS.size() - 1)].code)
-					var t5_s := ("%.1fs" % (float(tm.best_5f_ticks) / 60.0)) if tm.best_5f_ticks > 0 else "--"
-					label(r_tw.position.x + 36.0,r_tw.position.y + 44.0,"Kỷ lục: Tầng %d · 5T: %s · Hạng %s" % [tm.best_floor,t5_s,pk_r],10,Color(CYAN,t_al))
-				else:
-					label(r_tw.position.x + 36.0,r_tw.position.y + 44.0,"Boss Rush Roguelite + Mở khóa Aura Huyền Thoại",10,Color(CYAN,t_al))
-
-				var r_sm := Rect2(LOBBY_SUMMARY_BOX.position + Vector2(t_off,0.0),LOBBY_SUMMARY_BOX.size)
-				sleek_button("summary",r_sm,CYAN,0.72 * t_al)
-				label(r_sm.position.x + 12.0,r_sm.position.y + 18.0,"TÓM TẮT ĐỘI HÌNH & BUILD",9,Color(GOLD,t_al))
-				label(r_sm.end.x - 46.0,r_sm.position.y + 18.0,"[TAB] Đổi thẻ ›",9,Color(CYAN,t_al),true)
-				for si in 3:
-					var shid:int = sq_l.squad_ids[si] if si < sq_l.squad_ids.size() else 0
-					var p_mini := Rect2(r_sm.position.x + 12.0 + float(si) * 32.0,r_sm.position.y + 26.0,26.0,26.0)
-					SkillBar.draw_portrait(self,p_mini,shid,w_idx,false)
-					draw_rect(p_mini,CYAN if si == 0 else Color(GOLD,0.45),false,1.4 if si == 0 else 1.0)
-				var eq_r := 0
-				for rid_s in tm.equipped_relics:
-					if int(rid_s) > 0: eq_r += 1
-				label(r_sm.position.x + 114.0,r_sm.position.y + 39.0,"Aura: %s" % String(cur_a.name),10,Color(ac,t_al))
-				label(r_sm.position.x + 114.0,r_sm.position.y + 55.0,"Nhật Ấn: %d/3  ·  Thử thách ×%.2f" % [eq_r,m_mult],9,Color(RED if m_mult > 1.01 else Color("c8d8f0"),t_al))
-				var m_tot:Dictionary = tm.total_boss_medals()
-				label(r_sm.position.x + 12.0,r_sm.position.y + 74.0,"Boss: %d/15  ·  %d★  ·  %d⚔  ·  %d ✦ Mảnh" % [int(m_tot.cleared_bosses),int(m_tot.no_hit_count),int(m_tot.parry_master_count),tm.eclipse_shards],9,Color(GOLD,t_al))
-			elif lobby_tab == 1:
-				var r_sq := Rect2(LOBBY_SQUAD_BOX.position + Vector2(t_off,0.0),LOBBY_SQUAD_BOX.size)
-				glass_plate(r_sq,CYAN,8.0,0.82 * t_al)
-				label(r_sq.position.x + 12.0,r_sq.position.y + 18.0,"TỔ ĐỘI 3 VRM  ·  CLICK Ô ĐỂ ĐỔI",10,Color(GOLD,t_al))
-				for si in 3:
-					var sr_raw := lobby_squad_slot_rect(si)
-					var sr := Rect2(sr_raw.position + Vector2(t_off,0.0),sr_raw.size)
-					var shw := ui_hover("sq_" + str(si),sr_raw)
-					var shid:int = sq_l.squad_ids[si] if si < sq_l.squad_ids.size() else 0
-					var el_k:String = sq_l.element_for_hero(shid)
-					var em:Dictionary = sq_l.ELEM_META.get(el_k,{"short":"Tinh","color":CYAN})
-					var ec:Color = Color(em.color)
-					draw_rect(sr,Color(0.06 + 0.06 * shw,0.11 + 0.06 * shw,0.22 + 0.08 * shw,0.86 * t_al))
-					draw_rect(sr,ec,false,1.8 if (si == 0 or shw > 0.25) else 1.1)
-					SkillBar.draw_portrait(self,Rect2(sr.position.x + 4.0,sr.position.y + 7.0,25.0,25.0),shid,w_idx,false)
-					label(sr.position.x + 33.0,sr.position.y + 18.0,d.HeroSpec.NAMES[shid],9,Color(WHITE,t_al))
-					label(sr.position.x + 33.0,sr.position.y + 31.0,String(em.short),8,Color(ec,t_al))
-					label(sr.position.x + sr.size.x * 0.5,sr.end.y - 7.0,"ĐỘI TRƯỞNG" if si == 0 else ("ĐỔI [C]" if si == 1 else "ĐỔI [V]"),8,Color(GOLD if si == 0 else Color("a8bdd8"),t_al),true)
-
-				var r_au := Rect2(LOBBY_AURA.position + Vector2(t_off,0.0),LOBBY_AURA.size)
-				sleek_button("aura",r_au,ac,0.82 * t_al,true)
-				label(r_au.position.x + 14.0,r_au.position.y + 20.0,"[K] AURA VŨ KHÍ: %s" % String(cur_a.name).to_upper(),11,Color(ac,t_al))
-				label(r_au.position.x + 14.0,r_au.position.y + 38.0,"Đã mở %d / %d  ·  %s" % [unl_cnt,tm.AURAS.size(),"Click đổi hiệu ứng lưỡi kiếm" if unl_cnt > 1 else "Vượt Tầng 3 Tháp để mở"],9,Color("d8e6ff",t_al))
-				label(r_au.position.x + 14.0,r_au.position.y + 53.0,"Viền Fresnel & vệt chém đồng bộ nguyên tố",9,Color("9ab2d4",t_al))
-			else:
-				var r_rl := Rect2(LOBBY_RELICS_BOX.position + Vector2(t_off,0.0),LOBBY_RELICS_BOX.size)
-				glass_plate(r_rl,GOLD,8.0,0.82 * t_al)
-				label(r_rl.position.x + 12.0,r_rl.position.y + 18.0,"NHẬT ẤN BUILD (%d/12)  ·  CLICK Ô ĐỔI" % rel_unl,10,Color(GOLD,t_al))
-				for ri in 3:
-					var rr_raw := lobby_relic_slot_rect(ri)
-					var rr_r := Rect2(rr_raw.position + Vector2(t_off,0.0),rr_raw.size)
-					var rhw := ui_hover("rel_" + str(ri),rr_raw)
-					var rid:int = tm.equipped_relics[ri] if ri < tm.equipped_relics.size() else 0
-					var r_inf:Dictionary = tm.relic_info(rid)
-					var rc:Color = Color(r_inf.color)
-					draw_rect(rr_r,Color(0.06 + 0.05 * rhw,0.10 + 0.05 * rhw,0.20 + 0.06 * rhw,0.88 * t_al))
-					draw_rect(rr_r,rc,false,1.7 if (rid > 0 or rhw > 0.25) else 0.9)
-					diamond(rr_r.position.x + 13.0,rr_r.position.y + 15.0,5.0 + rhw,Color(rc,t_al))
-					label(rr_r.position.x + 24.0,rr_r.position.y + 18.0,String(r_inf.short),9,Color(WHITE if rid > 0 else Color("8a9ab5"),t_al))
-					label(rr_r.position.x + rr_r.size.x * 0.5,rr_r.position.y + 37.0,String(r_inf.group),8,Color(rc,t_al),true)
-					label(rr_r.position.x + rr_r.size.x * 0.5,rr_r.end.y - 7.0,"Ô %d" % (ri + 1),8,Color("9fb4d2",t_al),true)
-				var desc_parts:PackedStringArray = []
-				for rid_d in tm.equipped_relics:
-					if int(rid_d) > 0: desc_parts.append(String(tm.relic_info(int(rid_d)).short))
-				var sum_txt := "Đang kích hoạt: " + (", ".join(desc_parts) if not desc_parts.is_empty() else "Chưa gắn Nhật Ấn")
-				label(r_rl.position.x + 12.0,r_rl.end.y - 10.0,sum_txt,9,Color(CYAN,t_al))
-
-				var r_md := Rect2(LOBBY_MODS_BOX.position + Vector2(t_off,0.0),LOBBY_MODS_BOX.size)
-				glass_plate(r_md,RED if m_mult > 1.01 else BOSS_RAIL,8.0,0.82 * t_al)
-				label(r_md.position.x + 12.0,r_md.position.y + 18.0,"BIẾN THỂ THỬ THÁCH  ·  PHONG CÁCH ×%.2f" % m_mult,9,Color(RED if m_mult > 1.01 else Color("c8d6ec"),t_al))
-				var mod_defs := [
-					["hyper","Siêu Tốc",tm.mod_hyper],
-					["phase2","Pha II Sớm",tm.mod_phase2],
-					["no_heal","0 Hồi Máu",tm.mod_no_heal]
-				]
-				for mi in 3:
-					var mr_raw := lobby_modifier_rect(mi)
-					var mr := Rect2(mr_raw.position + Vector2(t_off,0.0),mr_raw.size)
-					var mhw := ui_hover("mod_" + str(mi),mr_raw)
-					var m_on:bool = bool(mod_defs[mi][2])
-					var mc := RED if m_on else Color("6c7c98")
-					draw_rect(mr,Color(0.32 + 0.08 * mhw,0.06,0.12,0.88 * t_al) if m_on else Color(0.07 + 0.05 * mhw,0.10 + 0.05 * mhw,0.18 + 0.06 * mhw,0.78 * t_al))
-					draw_rect(mr,mc,false,1.6 if (m_on or mhw > 0.25) else 1.0)
-					label(mr.position.x + mr.size.x * 0.5,mr.position.y + 20.0,("✦ " if m_on else "") + String(mod_defs[mi][1]),9,Color(WHITE if m_on else Color("9db0cc"),t_al),true)
-
-		# Top-Right Ultra-Compact Settings Pill + Quick Help Button [?]
-		var o:Dictionary = host.profile.fields
-		glass_plate(Rect2(786,14,436,26),GOLD,6.0,0.64)
-		var menu_k := "X" if pad_hints else "C"
-		var set_txt := "F1 FX:%s · F2 Rung:%s · F3 Âm:%s · F4 %s · %s Cài đặt"%[
-			onoff(not o.reduced),onoff(not o.calm and not o.reduced),onoff(o.sound),"Thấp" if o.low else "Chuẩn",menu_k]
-		label(1004,31,set_txt,10,WHITE,true)
+		# Top-Right Ultra-Minimal Status Strip + [ESC] Menu Sảnh + [?]
+		var st_bar_x := 864.0
+		draw_rect(Rect2(st_bar_x,16,206,26),Color(0.03,0.05,0.10,0.60))
+		draw_rect(Rect2(st_bar_x,16,2.2,26),GOLD)
+		label(st_bar_x + 104.0,33,"Boss %d/15  ·  %d ✦ Mảnh" % [int(m_tot.cleared_bosses),tm.eclipse_shards if host.live_wide_default else 0],10,GOLD,true)
+		sleek_button("menu_pill",LOBBY_MENU_PILL,GOLD if lobby_panel == "menu" else Color("8a98b2"),0.74,lobby_panel == "menu")
+		label(LOBBY_MENU_PILL.position.x + 71.0,LOBBY_MENU_PILL.position.y + 17.0,"[ESC] MENU SẢNH",10,WHITE,true)
 		sleek_button("help",LOBBY_HELP,CYAN,0.72)
 		label(LOBBY_HELP.position.x + 17.0,LOBBY_HELP.position.y + 17.0,"?",12,CYAN,true)
 
-		# Ultra-Slim Centered 2-Row 15-Boss Strip at Bottom Margin
-		draw_boss_carousel(d)
-		var keys := "%s Chạy  ·  J/K Đánh  ·  F Phản  ·  E Kết liễu  ·  C/V Đổi Tổ Đội  ·  1–4 Chiêu  ·  Q Tận Nhật  ·  L Tháp Boss"%[movement()]
-		label(640,695,keys,11,Color(GOLD,0.88),true)
+		# Sleek Black Myth: Wukong Left Vertical Typographic Menu (no heavy boxes!)
+		var nav_items := [
+			["nav_play",LOBBY_PLAY,"KHIÊU CHIẾN" if unlocked else "ĐÃ KHÓA (THẮNG BOSS TRƯỚC)","ENTER",CYAN if unlocked else GOLD,true],
+			["nav_boss",LOBBY_NAV_BOSSES,"CHỌN BOSS & ĐẤU TRƯỜNG","%d/15"%(b_idx_cur+1),b_acc,lobby_panel=="bosses"],
+			["nav_load",LOBBY_NAV_LOADOUT,"NHÂN VẬT & TRANG BỊ","TAB",GOLD,lobby_panel=="loadout"],
+			["nav_tower",LOBBY_NAV_TOWER,"THÁP NHẬT THỰC","L",Color("d67cff"),false],
+			["nav_train",LOBBY_NAV_TRAIN,"LUYỆN TẬP","T",WHITE,false],
+			["nav_menu",LOBBY_NAV_MENU,"MENU SẢNH","ESC",GOLD,lobby_panel=="menu"]
+		]
+		var cta_pls := 0.58 + 0.42 * sin(host.time * 4.0)
+		for ni in nav_items.size():
+			var item_n:Array = nav_items[ni]
+			var nr:Rect2 = item_n[1]
+			var hw_n := ui_hover(String(item_n[0]),nr)
+			var act_n:bool = bool(item_n[5])
+			var acc_n:Color = item_n[4]
+			var is_play := ni == 0
+			if is_play:
+				draw_rect(nr,Color(acc_n.r * 0.14,acc_n.g * 0.16,acc_n.b * 0.22,(0.62 + 0.26 * hw_n)))
+				draw_line(Vector2(nr.position.x,nr.end.y),Vector2(nr.end.x,nr.end.y),Color(acc_n,0.68 + 0.30 * cta_pls),2.0)
+				diamond(nr.position.x + 14.0,nr.position.y + nr.size.y * 0.5,5.0 + hw_n * 1.4,acc_n)
+				label(nr.position.x + 30.0,nr.position.y + 27.0,String(item_n[2]),16 if unlocked else 12,WHITE if unlocked else GOLD)
+				label(nr.end.x - 14.0,nr.position.y + 26.0,String(item_n[3]),9,Color(acc_n,0.88),true)
+			else:
+				if hw_n > 0.02 or act_n:
+					draw_rect(nr,Color(acc_n.r * 0.18,acc_n.g * 0.20,acc_n.b * 0.26,0.46 * maxf(hw_n,0.75 if act_n else 0.0)))
+					draw_rect(Rect2(nr.position.x,nr.position.y + 5.0,3.0,nr.size.y - 10.0),Color(acc_n,maxf(hw_n,1.0 if act_n else 0.0)))
+				draw_line(Vector2(nr.position.x,nr.end.y),Vector2(nr.end.x - 24.0,nr.end.y),Color(1.0,1.0,1.0,0.08 + 0.18 * hw_n),1.0)
+				var shift_x := 6.0 * hw_n + (6.0 if act_n else 0.0)
+				if act_n:
+					diamond(nr.position.x + 11.0,nr.position.y + nr.size.y * 0.5,3.2,acc_n)
+				label(nr.position.x + 16.0 + shift_x,nr.position.y + 22.0,String(item_n[2]),12,WHITE if (hw_n > 0.2 or act_n) else Color("edf2fa"))
+				label(nr.end.x - 18.0,nr.position.y + 22.0,String(item_n[3]),9,Color(acc_n,0.82 + 0.18 * hw_n),true)
+
+		# Subtle Bottom Quick Boss Switcher & Loadout Summary (keeps center 3D arena 100% open!)
+		sleek_button("b_prev",LOBBY_BOSS_PREV,b_acc,0.62)
+		label(LOBBY_BOSS_PREV.position.x + 16.0,LOBBY_BOSS_PREV.position.y + 20.0,"‹",18,WHITE,true)
+		sleek_button("b_cur",LOBBY_BOSS_CURRENT,b_acc,0.66)
+		label(LOBBY_BOSS_CURRENT.position.x + 128.0,LOBBY_BOSS_CURRENT.position.y + 19.0,"%d/15  ·  %s" % [b_idx_cur + 1,d.encounter.title.to_upper()],11,WHITE,true)
+		sleek_button("b_next",LOBBY_BOSS_NEXT,b_acc,0.62)
+		label(LOBBY_BOSS_NEXT.position.x + 16.0,LOBBY_BOSS_NEXT.position.y + 20.0,"›",18,WHITE,true)
+		label(42,698,"Q: %s   ·   [N] Kho 32 Chiêu   ·   [U] Kho VRM/GLB   ·   [I] Soi 360°   ·   [ESC] Menu Sảnh" % d.HeroSpec.ULT_TITLES[h_idx],10,Color(GOLD,0.86))
+
+		# Modal Overlay Layer: "bosses" | "loadout" | "menu"
+		if lobby_panel == "bosses":
+			draw_lobby_bosses_modal(d,b_acc)
+		elif lobby_panel == "loadout":
+			draw_lobby_loadout_modal(d,h_idx,w_idx,diam_m)
+		elif lobby_panel == "menu":
+			draw_lobby_menu_modal()
+
 		skill_bar.draw_picker(self,host.profile)
 		if show_onboarding:
 			draw_onboarding_overlay()
@@ -1366,14 +1382,212 @@ func _draw():
 		label(640,707,host.profile.notice,14,GOLD,true)
 	if host.stats: label(1060,30,"%d FPS   •   %d draws" % [Engine.get_frames_per_second(),Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)],15)
 
+func Duel_index_of(b_id:String) -> int:
+	for i in BOSS_PILLS.size():
+		if String(BOSS_PILLS[i][0]) == b_id:
+			return i
+	return 0
+
+func lobby_menu_item_rect(col_i:int,row_i:int) -> Rect2:
+	return Rect2(268.0 + float(col_i) * 256.0,224.0 + float(row_i) * 62.0,236.0,46.0)
+
+func click_lobby_menu_item(pt:Vector2) -> String:
+	for it in LOBBY_MENU_ITEMS:
+		if lobby_menu_item_rect(int(it[2]),int(it[3])).has_point(pt):
+			return String(it[0])
+	return ""
+
+func draw_lobby_bosses_modal(d,b_acc:Color):
+	draw_rect(Rect2(0,0,1280,720),Color(0.015,0.02,0.05,0.68))
+	glass_plate(LOBBY_PANEL_RECT,b_acc,12.0,0.90)
+	label(148,128,"CHỌN BOSS & ĐẤU TRƯỜNG  ·  15 ĐẠI TƯỚNG",18,GOLD)
+	label(148,148,"Chọn đối thủ và quy mô đấu trường trước khi bước vào trận",11,Color("b8c8e2"))
+	sleek_button("lp_close",LOBBY_PANEL_CLOSE,GOLD,0.72)
+	label(LOBBY_PANEL_CLOSE.get_center().x,LOBBY_PANEL_CLOSE.position.y + 18.0,"ĐÓNG [ESC]",10,GOLD,true)
+	draw_line(Vector2(148,164),Vector2(1132,164),Color(b_acc,0.34),1.0)
+	draw_boss_carousel(d)
+	# Selected Boss Preview Footer inside Modal
+	var brec:Dictionary = host.tower_meta.boss_record(d.encounter.id) if host.live_wide_default else {}
+	var b_cl:int = int(brec.get("clears",0))
+	var sub_rec := "Chưa hạ gục  ·  Nhấn Khiêu Chiến để mở trận!"
+	if b_cl > 0:
+		var bt_s := float(int(brec.get("best_ticks",0))) / 60.0
+		var br_c:String = String(host.style_rank.RANKS[clampi(int(brec.get("best_rank",0)),0,host.style_rank.RANKS.size() - 1)].code)
+		sub_rec = "Đã hạ %d lần  ·  Kỷ lục %.1fs  ·  Hạng %s" % [b_cl,bt_s,br_c]
+	label(640,518,"%s  —  %s  ·  %s" % [d.encounter.title.to_upper(),d.encounter.arena,sub_rec],12,WHITE,true)
+	var scale_txt:String = SkillBar.SCALE_LABELS[host.effective_scale_idx()]
+	sleek_button("lb_scale",LOBBY_BOSSES_SCALE,GOLD,0.72)
+	label(LOBBY_BOSSES_SCALE.get_center().x,LOBBY_BOSSES_SCALE.position.y + 22.0,"[F7] Quy mô sân: %s" % scale_txt,11,GOLD,true)
+	var unl:bool = host.profile.unlocked(d.encounter.id)
+	sleek_button("lb_play",LOBBY_BOSSES_PLAY,CYAN if unl else GOLD,0.88,unl)
+	label(LOBBY_BOSSES_PLAY.get_center().x,LOBBY_BOSSES_PLAY.position.y + 26.0,"ENTER  ·  KHIÊU CHIẾN NGAY" if unl else "CHƯA MỞ KHÓA",14,WHITE if unl else GOLD,true)
+
+func draw_lobby_loadout_modal(d,h_idx:int,w_idx:int,diam_m:int):
+	draw_rect(Rect2(0,0,1280,720),Color(0.015,0.02,0.05,0.68))
+	glass_plate(LOBBY_PANEL_RECT,CYAN,12.0,0.90)
+	label(148,128,"NHÂN VẬT, VŨ KHÍ, TỔ ĐỘI & DI VẬT",18,GOLD)
+	label(148,148,"Tùy biến chiến binh 3D, vũ khí, 32 chiêu và đội hình 3 VRM",11,Color("b8c8e2"))
+	sleek_button("lp_close",LOBBY_PANEL_CLOSE,GOLD,0.72)
+	label(LOBBY_PANEL_CLOSE.get_center().x,LOBBY_PANEL_CLOSE.position.y + 18.0,"ĐÓNG [ESC]",10,GOLD,true)
+	draw_line(Vector2(148,164),Vector2(1132,164),Color(CYAN,0.34),1.0)
+	# Left Column: Hero, 8 Portraits, Weapon, 32 Skills, Arena Scale, VRM Studio, 360 Inspect
+	var h_name:String = d.HeroSpec.NAMES[h_idx]
+	var w_name:String = d.WeaponSpec.NAMES[w_idx]
+	var f_badge := " ✦BAY" if d.HeroSpec.can_fly(h_idx) else ""
+	var scale_txt:String = SkillBar.SCALE_LABELS[host.effective_scale_idx()]
+	var rows_l := [
+		["l_hero",LOBBY_HERO,"[P] Nhân vật (%d/8): %s%s"%[h_idx+1,h_name,f_badge],CYAN],
+		["l_weap",LOBBY_WEAPON,"[O] Vũ khí (%d/7): %s"%[w_idx+1,w_name],WHITE],
+		["l_skil",LOBBY_SKILLS,"[N] Kho Tuyệt Kỹ: 4 ô · 32 Chiêu",GOLD],
+		["l_scal",LOBBY_SCALE,"[F7] Sân đấu: %s (Ø%dm)"%[scale_txt,diam_m],Color("c8d8f0")]
+	]
+	for rd in rows_l:
+		var rr:Rect2 = rd[1]
+		var hw := ui_hover(String(rd[0]),rr)
+		sleek_button(String(rd[0]) + "_b",rr,rd[3],0.56 + 0.16 * hw)
+		label(rr.position.x + 12.0,rr.position.y + 20.0,String(rd[2]),12,rd[3])
+		label(rr.end.x - 14.0,rr.position.y + 20.0,"›",14,GOLD,true)
+	for hi in d.HeroSpec.COUNT:
+		var pr := hero_portrait_rect(hi)
+		var hp_w := ui_hover("hp_" + str(hi),pr)
+		var h_sel:bool = hi == h_idx
+		var pr_draw := Rect2(pr.position + Vector2(0.0,-hp_w * 2.5),pr.size).grow(hp_w * 1.2)
+		SkillBar.draw_portrait(self,pr_draw,hi,w_idx,false)
+		draw_rect(pr_draw,CYAN if h_sel else Color(GOLD,0.34 + 0.52 * hp_w),false,2.0 if h_sel else 1.1)
+	label(154,418,"Q Độc quyền: " + d.HeroSpec.ULT_TITLES[h_idx],11,GOLD)
+	label(154,438,"Click chân dung để đổi chiến binh 3D  ·  [TAB] chuyển thẻ phải",10,Color("a8b8d6"))
+	var st_counts:Dictionary = host.assets.summary_counts()
+	var total_c:int = int(st_counts.heroes) + int(st_counts.bosses) + int(st_counts.get("maps",0)) + int(st_counts.get("weapons",0)) + int(st_counts.animations) + int(st_counts.audio)
+	sleek_button("studio",LOBBY_STUDIO,CYAN if total_c > 0 else GOLD,0.74)
+	label(LOBBY_STUDIO.get_center().x,LOBBY_STUDIO.position.y + 22.0,"[U] Kho VRM/GLB (%d)" % total_c if total_c > 0 else "[U] Nhập VRM / Mixamo",11,CYAN if total_c > 0 else GOLD,true)
+	sleek_button("inspect",LOBBY_INSPECT,CYAN,0.74)
+	label(LOBBY_INSPECT.get_center().x,LOBBY_INSPECT.position.y + 22.0,"[I] Soi 360°",11,CYAN,true)
+	# Right Column: 3-Tab Switcher (Tổng Quan / Đội Hình / Di Vật)
+	if host.live_wide_default:
+		var tm = host.tower_meta
+		var sq_l = host.squad
+		var cur_a:Dictionary = tm.aura_info()
+		var ac:Color = Color(cur_a.color)
+		var unl_cnt:int = tm.unlocked_aura_ids().size()
+		var rel_unl:int = tm.unlocked_relic_ids().size() - 1
+		var m_mult:float = tm.modifier_style_mult()
+		var t_off := (1.0 - smoothstep(0.0,1.0,tab_slide_t)) * 18.0
+		var t_al := smoothstep(0.0,1.0,tab_slide_t)
+		var tab_titles := ["✦ TỔNG QUAN","⚔ ĐỘI HÌNH","◈ DI VẬT"]
+		for ti in 3:
+			var tr_r := lobby_tab_rect(ti)
+			var t_act:bool = (ti == lobby_tab)
+			sleek_button("tab_" + str(ti),tr_r,CYAN if t_act else Color("7888a6"),0.82 if t_act else 0.48,t_act)
+			label(tr_r.get_center().x,tr_r.position.y + 19.0,tab_titles[ti],11,WHITE if t_act else Color("a8b8d4"),true)
+		if lobby_tab == 0:
+			var r_tw := Rect2(LOBBY_TOWER.position + Vector2(t_off,0.0),LOBBY_TOWER.size)
+			sleek_button("tower",r_tw,GOLD,0.82 * t_al,true)
+			label(r_tw.position.x + 22.0,r_tw.position.y + 30.0,"[L]  THÁP NHẬT THỰC  ·  5 TẦNG + VÔ TẬN",13,Color(GOLD,t_al))
+			label(r_tw.position.x + 22.0,r_tw.position.y + 54.0,"Kỷ lục: Tầng %d  ·  Boss Rush Roguelite + Mở Aura" % tm.best_floor if tm.best_floor > 0 else "Leo tháp mở khóa Aura Huyền Thoại & gom Mảnh Nhật Thực",11,Color(CYAN,t_al))
+			var r_sm := Rect2(LOBBY_SUMMARY_BOX.position + Vector2(t_off,0.0),LOBBY_SUMMARY_BOX.size)
+			glass_plate(r_sm,CYAN,8.0,0.74 * t_al)
+			label(r_sm.position.x + 18.0,r_sm.position.y + 24.0,"TÓM TẮT ĐỘI HÌNH & BUILD",10,Color(GOLD,t_al))
+			for si in 3:
+				var shid:int = sq_l.squad_ids[si] if si < sq_l.squad_ids.size() else 0
+				var pm := Rect2(r_sm.position.x + 18.0 + float(si) * 44.0,r_sm.position.y + 38.0,36.0,36.0)
+				SkillBar.draw_portrait(self,pm,shid,w_idx,false)
+				draw_rect(pm,CYAN if si == 0 else Color(GOLD,0.45),false,1.5 if si == 0 else 1.0)
+			var m_tot2:Dictionary = tm.total_boss_medals()
+			label(r_sm.position.x + 162.0,r_sm.position.y + 54.0,"Aura: %s" % String(cur_a.name),11,Color(ac,t_al))
+			label(r_sm.position.x + 162.0,r_sm.position.y + 74.0,"Thử thách ×%.2f  ·  Mảnh: %d ✦" % [m_mult,tm.eclipse_shards],10,Color(GOLD,t_al))
+			label(r_sm.position.x + 18.0,r_sm.end.y - 18.0,"Boss: %d/15  ·  %d★ Vô Thương  ·  %d⚔ Bậc Thầy Phản" % [int(m_tot2.cleared_bosses),int(m_tot2.no_hit_count),int(m_tot2.parry_master_count)],10,Color(CYAN,t_al))
+		elif lobby_tab == 1:
+			var r_sq := Rect2(LOBBY_SQUAD_BOX.position + Vector2(t_off,0.0),LOBBY_SQUAD_BOX.size)
+			glass_plate(r_sq,CYAN,8.0,0.82 * t_al)
+			label(r_sq.position.x + 16.0,r_sq.position.y + 22.0,"TỔ ĐỘI 3 VRM  ·  CLICK Ô ĐỂ ĐỔI",10,Color(GOLD,t_al))
+			for si in 3:
+				var sr_raw := lobby_squad_slot_rect(si)
+				var sr := Rect2(sr_raw.position + Vector2(t_off,0.0),sr_raw.size)
+				var shw := ui_hover("sq_" + str(si),sr_raw)
+				var shid:int = sq_l.squad_ids[si] if si < sq_l.squad_ids.size() else 0
+				var el_k:String = sq_l.element_for_hero(shid)
+				var em:Dictionary = sq_l.ELEM_META.get(el_k,{"short":"Tinh","color":CYAN})
+				var ec := Color(em.color)
+				draw_rect(sr,Color(0.06 + 0.06 * shw,0.11 + 0.06 * shw,0.22 + 0.08 * shw,0.86 * t_al))
+				draw_rect(sr,ec,false,1.8 if (si == 0 or shw > 0.25) else 1.1)
+				SkillBar.draw_portrait(self,Rect2(sr.position.x + 10.0,sr.position.y + 14.0,36.0,36.0),shid,w_idx,false)
+				label(sr.position.x + 54.0,sr.position.y + 28.0,d.HeroSpec.NAMES[shid],10,Color(WHITE,t_al))
+				label(sr.position.x + 54.0,sr.position.y + 44.0,String(em.short),9,Color(ec,t_al))
+				label(sr.get_center().x,sr.end.y - 10.0,"ĐỘI TRƯỞNG" if si == 0 else ("ĐỔI [C]" if si == 1 else "ĐỔI [V]"),8,Color(GOLD if si == 0 else Color("a8bdd8"),t_al),true)
+			var r_au := Rect2(LOBBY_AURA.position + Vector2(t_off,0.0),LOBBY_AURA.size)
+			sleek_button("aura",r_au,ac,0.82 * t_al,true)
+			label(r_au.position.x + 18.0,r_au.position.y + 28.0,"[K] AURA VŨ KHÍ: %s" % String(cur_a.name).to_upper(),12,Color(ac,t_al))
+			label(r_au.position.x + 18.0,r_au.position.y + 52.0,"Đã mở %d / %d  ·  Click đổi hiệu ứng lưỡi kiếm" % [unl_cnt,tm.AURAS.size()],10,Color("d8e6ff",t_al))
+		else:
+			var r_rl := Rect2(LOBBY_RELICS_BOX.position + Vector2(t_off,0.0),LOBBY_RELICS_BOX.size)
+			glass_plate(r_rl,GOLD,8.0,0.82 * t_al)
+			label(r_rl.position.x + 16.0,r_rl.position.y + 22.0,"NHẬT ẤN BUILD (%d/12)  ·  CLICK Ô ĐỔI" % rel_unl,10,Color(GOLD,t_al))
+			for ri in 3:
+				var rr_raw := lobby_relic_slot_rect(ri)
+				var rr_r := Rect2(rr_raw.position + Vector2(t_off,0.0),rr_raw.size)
+				var rhw := ui_hover("rel_" + str(ri),rr_raw)
+				var rid:int = tm.equipped_relics[ri] if ri < tm.equipped_relics.size() else 0
+				var r_inf:Dictionary = tm.relic_info(rid)
+				var rc := Color(r_inf.color)
+				draw_rect(rr_r,Color(0.06 + 0.05 * rhw,0.10 + 0.05 * rhw,0.20 + 0.06 * rhw,0.88 * t_al))
+				draw_rect(rr_r,rc,false,1.7 if (rid > 0 or rhw > 0.25) else 0.9)
+				diamond(rr_r.position.x + 16.0,rr_r.position.y + 20.0,5.2,Color(rc,t_al))
+				label(rr_r.position.x + 28.0,rr_r.position.y + 24.0,String(r_inf.short),10,Color(WHITE if rid > 0 else Color("8a9ab5"),t_al))
+				label(rr_r.get_center().x,rr_r.position.y + 50.0,String(r_inf.group),9,Color(rc,t_al),true)
+				label(rr_r.get_center().x,rr_r.end.y - 10.0,"Ô %d" % (ri + 1),8,Color("9fb4d2",t_al),true)
+			var r_md := Rect2(LOBBY_MODS_BOX.position + Vector2(t_off,0.0),LOBBY_MODS_BOX.size)
+			glass_plate(r_md,RED if m_mult > 1.01 else BOSS_RAIL,8.0,0.82 * t_al)
+			label(r_md.position.x + 16.0,r_md.position.y + 22.0,"BIẾN THỂ THỬ THÁCH  ·  PHONG CÁCH ×%.2f" % m_mult,10,Color(RED if m_mult > 1.01 else Color("c8d6ec"),t_al))
+			var mod_defs := [["hyper","Siêu Tốc",tm.mod_hyper],["phase2","Pha II Sớm",tm.mod_phase2],["no_heal","0 Hồi Máu",tm.mod_no_heal]]
+			for mi in 3:
+				var mr_raw := lobby_modifier_rect(mi)
+				var mr := Rect2(mr_raw.position + Vector2(t_off,0.0),mr_raw.size)
+				var mhw := ui_hover("mod_" + str(mi),mr_raw)
+				var m_on:bool = bool(mod_defs[mi][2])
+				draw_rect(mr,Color(0.32 + 0.08 * mhw,0.06,0.12,0.88 * t_al) if m_on else Color(0.07 + 0.05 * mhw,0.10 + 0.05 * mhw,0.18 + 0.06 * mhw,0.78 * t_al))
+				draw_rect(mr,RED if m_on else Color("6c7c98"),false,1.6 if (m_on or mhw > 0.25) else 1.0)
+				label(mr.get_center().x,mr.position.y + 22.0,("✦ " if m_on else "") + String(mod_defs[mi][1]),10,Color(WHITE if m_on else Color("9db0cc"),t_al),true)
+
+func draw_lobby_menu_modal():
+	draw_rect(Rect2(0,0,1280,720),Color(0.012,0.018,0.044,0.74))
+	glass_plate(LOBBY_MENU_RECT,GOLD,14.0,0.92)
+	diamond(640,LOBBY_MENU_RECT.position.y,7.0,GOLD)
+	label(640,178,"MENU SẢNH  ·  ECLIPSE ASCENSION",18,GOLD,true)
+	label(640,200,"Chế độ chơi, công cụ 3D & cài đặt hệ thống",11,Color("b8c8e2"),true)
+	var o:Dictionary = host.profile.fields
+	var fierce_on:bool = host.profile.fierce_mode
+	var dyn_labels := {
+		"fierce":"AI: " + ("Khốc liệt [Y]" if fierce_on else "Cổ điển [Y]"),
+		"assist":"Chế độ: " + ("Trợ lực [G]" if o.assist else "Tiêu chuẩn [G]"),
+		"fx":"Hiệu ứng FX: " + onoff(not o.reduced),
+		"calm":"Rung cam: " + onoff(not o.calm and not o.reduced),
+		"sound":"Âm thanh: " + onoff(o.sound),
+		"low":"Đồ họa: " + ("Thấp" if o.low else "Chuẩn")
+	}
+	var dyn_cols := {
+		"fierce":RED if fierce_on else Color("9fb0cc"),
+		"assist":CYAN if o.assist else Color("b8c8e2"),
+		"fx":CYAN if not o.reduced else Color("8a96ad"),
+		"calm":CYAN if (not o.calm and not o.reduced) else Color("8a96ad"),
+		"sound":GOLD if o.sound else Color("8a96ad"),
+		"low":GOLD if not o.low else Color("9fb0cc"),
+		"close":CYAN,
+		"quit":RED
+	}
+	for it in LOBBY_MENU_ITEMS:
+		var k:String = String(it[0])
+		var r := lobby_menu_item_rect(int(it[2]),int(it[3]))
+		var c:Color = dyn_cols.get(k,WHITE)
+		var txt:String = String(dyn_labels.get(k,it[1]))
+		sleek_button("lm_" + k,r,c,0.72,k in ["close"])
+		label(r.get_center().x,r.position.y + 28.0,txt,11,c,true)
+	label(640,564,"Nhấn [ESC] hoặc click ra ngoài để quay về Sảnh Chờ",10,Color("a0b2cc"),true)
+
 func boss_pill_rect(i:int) -> Rect2:
-	# Ultra-Compact Centered 2-Row 15-Boss Bottom Strip: Row 1 (0..8) y=616, Row 2 (9..14) y=644!
-	var row2 := i>=9
-	var start_i := 9 if row2 else 0
-	var x_cur := 205.0 if row2 else 159.0
-	for k in range(start_i,i):
-		x_cur += float(BOSS_PILLS[k][2])+6.0
-	return Rect2(x_cur,644.0 if row2 else 616.0,float(BOSS_PILLS[i][2]),22.0)
+	# Wave-13 Clean 3-Row × 5-Column Grid inside "bosses" Modal (y=210..480, zero overlap!)
+	var col_i := i % 5
+	var row_i := i / 5
+	return Rect2(148.0 + float(col_i) * 200.0,204.0 + float(row_i) * 90.0,188.0,72.0)
 
 func draw_boss_carousel(d):
 	for i in BOSS_PILLS.size():
@@ -1382,22 +1596,19 @@ func draw_boss_carousel(d):
 		var b_lbl:String = item[1]
 		var active:bool = d.encounter.id==b_id
 		var unlocked:bool = host.profile.unlocked(b_id)
-		var is_monster := i>=12
 		var r := boss_pill_rect(i)
 		var hw := ui_hover("bp_" + str(i),r)
-		var dr := Rect2(r.position + Vector2(0.0,-hw * 2.0),r.size)
+		var dr := Rect2(r.position + Vector2(0.0,-hw * 2.5),r.size)
 		var acc:Color = BOSS_ACCENTS.get(b_id,CYAN)
-		var bg := Color(acc.r * 0.20,acc.g * 0.24,acc.b * 0.34,0.92) if active else Color(0.04 + 0.06 * hw,0.07 + 0.07 * hw,0.14 + 0.10 * hw,0.82 + 0.12 * hw)
-		var bd := acc if (active or hw > 0.25) else (Color(acc,0.52) if is_monster else (Color(GOLD,0.44) if unlocked else Color("3a445a")))
+		var bg := Color(acc.r * 0.22,acc.g * 0.24,acc.b * 0.34,0.92) if active else Color(0.05 + 0.05 * hw,0.08 + 0.06 * hw,0.16 + 0.08 * hw,0.84)
+		var bd := acc if (active or hw > 0.25) else (Color(GOLD,0.42) if unlocked else Color("3a445a"))
 		draw_rect(dr,bg)
-		draw_rect(dr,bd,false,1.8 if active else (1.3 if hw > 0.2 else 0.9))
-		diamond(dr.position.x + 8.0,dr.position.y + dr.size.y * 0.5,2.6 + hw * 0.8,acc if unlocked else Color("4a566e"))
-		if active or hw > 0.05:
-			var lw := 1.0 if active else hw
-			draw_line(Vector2(dr.position.x + 5.0,dr.end.y - 1.5),Vector2(dr.position.x + 5.0 + (dr.size.x - 10.0) * lw,dr.end.y - 1.5),acc,2.0)
+		draw_rect(dr,bd,false,2.0 if active else (1.4 if hw > 0.2 else 1.0))
+		draw_rect(Rect2(dr.position.x,dr.position.y,dr.size.x,3.0),acc if unlocked else Color("4a566e"))
 		var has_clear:bool = host.live_wide_default and int(host.tower_meta.boss_record(b_id).get("clears",0)) > 0
-		var lbl_out := b_lbl + (" ★" if has_clear else "")
-		label(dr.position.x + dr.size.x * 0.5 + 4.0,dr.position.y + 15.0,lbl_out,10,WHITE if (active or hw > 0.3) else (Color("e8eef8") if unlocked else Color("7c869e")),true)
+		label(dr.get_center().x,dr.position.y + 30.0,b_lbl + (" ★" if has_clear else ""),12,WHITE if (active or hw > 0.2) else (Color("e8eef8") if unlocked else Color("7c869e")),true)
+		var cls_short := String(BOSS_CLASS_BADGES.get(b_id,"ĐỐI KHÁNG")).split("  ·  ")[0]
+		label(dr.get_center().x,dr.position.y + 52.0,cls_short if unlocked else "Chưa mở khóa",9,Color(acc,0.92) if unlocked else Color("78849a"),true)
 
 func click_boss_pill(pt:Vector2) -> int:
 	for i in BOSS_PILLS.size():
@@ -1406,7 +1617,7 @@ func click_boss_pill(pt:Vector2) -> int:
 	return -1
 
 func hero_portrait_rect(i:int) -> Rect2:
-	return Rect2(40.0+float(i)*35.5,376.0,31.0,31.0)
+	return Rect2(154.0 + float(i) * 44.5,234.0,39.0,39.0)
 
 func click_hero_portrait(pt:Vector2) -> int:
 	for i in 8:
@@ -1415,7 +1626,7 @@ func click_hero_portrait(pt:Vector2) -> int:
 	return -1
 
 func lobby_tab_rect(i:int) -> Rect2:
-	return Rect2(946.0 + float(i) * 107.0,46.0,104.0,28.0)
+	return Rect2(600.0 + float(i) * 176.0,184.0,168.0,30.0)
 
 func click_lobby_tab(pt:Vector2) -> int:
 	for i in 3:
@@ -1424,7 +1635,7 @@ func click_lobby_tab(pt:Vector2) -> int:
 	return -1
 
 func lobby_squad_slot_rect(slot_i:int) -> Rect2:
-	return Rect2(LOBBY_SQUAD_BOX.position.x + 8.0 + float(slot_i) * 102.0,LOBBY_SQUAD_BOX.position.y + 26.0,98.0,62.0)
+	return Rect2(LOBBY_SQUAD_BOX.position.x + 14.0 + float(slot_i) * 168.0,LOBBY_SQUAD_BOX.position.y + 34.0,158.0,78.0)
 
 func click_lobby_squad_slot(pt:Vector2) -> int:
 	for i in 3:
@@ -1433,7 +1644,7 @@ func click_lobby_squad_slot(pt:Vector2) -> int:
 	return -1
 
 func lobby_relic_slot_rect(slot_i:int) -> Rect2:
-	return Rect2(LOBBY_RELICS_BOX.position.x + 8.0 + float(slot_i) * 102.0,LOBBY_RELICS_BOX.position.y + 26.0,98.0,78.0)
+	return Rect2(LOBBY_RELICS_BOX.position.x + 14.0 + float(slot_i) * 168.0,LOBBY_RELICS_BOX.position.y + 34.0,158.0,90.0)
 
 func click_lobby_relic_slot(pt:Vector2) -> int:
 	for i in 3:
@@ -1442,7 +1653,7 @@ func click_lobby_relic_slot(pt:Vector2) -> int:
 	return -1
 
 func lobby_modifier_rect(idx:int) -> Rect2:
-	return Rect2(LOBBY_MODS_BOX.position.x + 8.0 + float(idx) * 102.0,LOBBY_MODS_BOX.position.y + 28.0,98.0,32.0)
+	return Rect2(LOBBY_MODS_BOX.position.x + 14.0 + float(idx) * 168.0,LOBBY_MODS_BOX.position.y + 34.0,158.0,36.0)
 
 func click_lobby_modifier(pt:Vector2) -> String:
 	var keys := ["hyper","phase2","no_heal"]
@@ -1526,6 +1737,10 @@ func advance_floaters(dt:float):
 		prev_lobby_tab = lobby_tab
 		tab_slide_t = 0.0
 	tab_slide_t = minf(1.0,tab_slide_t + dt * 5.2)
+	if lobby_panel != prev_lobby_panel:
+		prev_lobby_panel = lobby_panel
+		lobby_panel_t = 0.0
+	lobby_panel_t = minf(1.0,lobby_panel_t + dt * 6.0)
 	if host and host.duel:
 		if host.duel.encounter.id != prev_boss_id:
 			prev_boss_id = host.duel.encounter.id
@@ -1558,10 +1773,10 @@ func advance_floaters(dt:float):
 
 func draw_world_combat_ui(d):
 	if host.fx.reduced or d.outcome!="": return
-	# 1. Overhead World-Space Anime Boss Vitality & Stagger Plate (scaled for 0.86x..14m Flying Dragon!)
+	# 1. Overhead World-Space Anime Boss Vitality & Stagger Plate (hidden in Wukong wide mode — shown top-center!)
 	var crown_h := 5.15 if d.encounter.id=="sky_wyvern" else (5.35 if d.encounter.id=="eldritch" else (4.45 if d.encounter.id=="titan" else (3.30 if d.encounter.id=="arachnid" else (1.98 if d.encounter.id=="fox" else (2.15 if d.encounter.id in ["duelist","shogun"] else (3.45 if d.encounter.id in ["construct","kirin","behemoth"] else (2.95 if d.furnace else 2.75)))))))
 	var head_w:Vector3 = d.boss+Vector3.UP*crown_h
-	if d.action!="totality" and not host.cam.is_position_behind(head_w):
+	if not host.live_wide_default and d.action!="totality" and not host.cam.is_position_behind(head_w):
 		var sp:Vector2 = host.cam.unproject_position(head_w)
 		if sp.x>120.0 and sp.x<1160.0 and sp.y>92.0 and sp.y<560.0:
 			var bw := 116.0
@@ -1613,46 +1828,43 @@ func draw_world_combat_ui(d):
 func draw_squad_panel(d):
 	if not host.live_wide_default or host.fx.reduced or d.outcome != "" or skill_bar.open: return
 	var sq = host.squad
-	var top_y := 198.0
-	var p_w := 140.0
-	var p_x := 1122.0
+	# Wave-13 Ultra-Slim Right-Edge Wukong-style Party Strips
+	var top_y := 210.0
+	var p_w := 108.0
+	var p_x := 1154.0
 	for i in sq.squad_ids.size():
 		var hid:int = sq.squad_ids[i]
 		var is_act:bool = (i == sq.active_slot)
 		var el_k:String = sq.element_for_hero(hid)
 		var em:Dictionary = sq.ELEM_META.get(el_k,{"short":"Tinh","color":CYAN})
 		var ec:Color = Color(em.color)
-		var r := Rect2(p_x,top_y + float(i) * 36.0,p_w,32.0)
-		glass_plate(r,ec if is_act else Color(ec,0.38),5.0,0.72 if is_act else 0.44)
-		if is_act:
-			draw_rect(Rect2(r.position.x,r.position.y,3.0,r.size.y),ec)
+		var r := Rect2(p_x,top_y + float(i) * 28.0,p_w,24.0)
+		draw_rect(r,Color(0.02,0.03,0.06,0.68 if is_act else 0.42))
+		draw_rect(Rect2(r.position.x,r.position.y,2.5,r.size.y),ec if is_act else Color(ec,0.45))
 		var h_nm:String = d.HeroSpec.NAMES[clampi(hid,0,d.HeroSpec.COUNT - 1)]
-		label(r.position.x + 10.0,r.position.y + 14.0,h_nm,11,WHITE if is_act else Color("c8d4e8"))
-		label(r.position.x + 10.0,r.position.y + 26.0,String(em.short),8,ec)
+		label(r.position.x + 8.0,r.position.y + 16.0,h_nm,9,WHITE if is_act else Color("b8c4d8"))
 		if is_act:
-			label(r.end.x - 28.0,r.position.y + 20.0,"TRẬN",8,ec,true)
+			diamond(r.end.x - 10.0,r.position.y + 12.0,2.8,ec)
 		else:
 			var key_lbl := "C" if i == sq.next_partner_slot(1) else "V"
 			if sq.swap_cd > 0.0:
-				label(r.end.x - 22.0,r.position.y + 21.0,"%.1fs" % sq.swap_cd,10,GOLD,true)
+				label(r.end.x - 16.0,r.position.y + 16.0,"%.1f" % sq.swap_cd,8,GOLD,true)
 			else:
-				key_badge(r.end.x - 28.0,r.position.y + 6.0,20.0,20.0,key_lbl,ec)
-	# Wave-5A 3-VRM Joint Assist Burst Gauge ([G])
+				label(r.end.x - 12.0,r.position.y + 16.0,key_lbl,9,ec,true)
+	# Compact Joint Burst [G] strip directly below
 	var syn = host.synergy
-	var g_rect := Rect2(p_x,top_y + 112.0,p_w,34.0)
+	var g_rect := Rect2(p_x,top_y + 88.0,p_w,22.0)
 	var ready_g:bool = syn.can_trigger_burst()
 	var g_col := GOLD if ready_g else Color("b47aff")
-	glass_plate(g_rect,g_col,5.0,0.84 if ready_g else 0.54)
+	draw_rect(g_rect,Color(0.04,0.03,0.08,0.72 if ready_g else 0.44))
+	draw_rect(Rect2(g_rect.position.x,g_rect.end.y - 2.5,g_rect.size.x * clampf(syn.gauge / 100.0,0.0,1.0),2.5),g_col)
 	if ready_g:
-		var pls := 0.72 + 0.28 * sin(host.time * 12.0)
-		draw_rect(g_rect,Color(GOLD,pls),false,1.8)
-		label(g_rect.position.x + 8.0,g_rect.position.y + 14.0,"✦ HỢP KÍCH!",9,GOLD)
-		label(g_rect.position.x + 8.0,g_rect.position.y + 27.0,"Nhấn [G] tung đòn",8,WHITE)
-		key_badge(g_rect.end.x - 26.0,g_rect.position.y + 6.0,20.0,20.0,"G",GOLD)
+		var pls := 0.65 + 0.35 * sin(host.time * 12.0)
+		draw_rect(g_rect,Color(GOLD,pls),false,1.2)
+		label(g_rect.get_center().x,g_rect.position.y + 14.0,"[G] HỢP KÍCH!",9,GOLD,true)
 	else:
-		label(g_rect.position.x + 8.0,g_rect.position.y + 13.0,"HỢP KÍCH",8,g_col)
-		label(g_rect.end.x - 10.0,g_rect.position.y + 13.0,"%d%%" % int(round(syn.gauge)),9,WHITE,true)
-		meter(g_rect.position.x + 8.0,g_rect.position.y + 22.0,g_rect.size.x - 16.0,5.0,syn.gauge / 100.0,g_col,BOSS_RAIL)
+		label(g_rect.position.x + 8.0,g_rect.position.y + 14.0,"HỢP KÍCH",8,g_col)
+		label(g_rect.end.x - 18.0,g_rect.position.y + 14.0,"%d%%" % int(round(syn.gauge)),8,Color("d8e2f0"),true)
 	# Wave-5A Matrix Slow-Mo & Boss Phase-II Weak-Point Core Callout
 	if syn.is_matrix_active():
 		var mr := Rect2(460,54,360,34)
@@ -1672,26 +1884,22 @@ func draw_combo_rank(d):
 	if host.fx.reduced or d.outcome!="" or skill_bar.open: return
 	var sr = host.style_rank
 	if host.live_wide_default and sr.score >= 10.0:
+		# Wave-13 Frameless Floating DMC5/Wukong Rank Emblem (zero rectangular box!)
 		var rk:Dictionary = sr.current_rank()
 		var r_col:Color = Color(rk.col)
 		var code:String = String(rk.code)
-		var box := Rect2(1090,82,172,104)
-		glass_plate(box,r_col,8.0,0.78)
-		var pop := 1.0 + 0.30 * clampf(sr.pop_timer / 0.45,0.0,1.0)
+		var pop := 1.0 + 0.28 * clampf(sr.pop_timer / 0.45,0.0,1.0)
 		var f_sz := roundi((30.0 if code.length() == 1 else (25.0 if code.length() == 2 else 21.0)) * pop)
-		# Circular Style Gauge Ring + Anime Speed-Accent behind Rank Letter
-		var rc := Vector2(1132.0,126.0)
-		draw_circle(rc,27.0,Color(r_col.r,r_col.g,r_col.b,0.14))
-		draw_arc(rc,28.5,-PI * 0.5,TAU - PI * 0.5,24,Color(r_col,0.34),1.4,true)
-		draw_arc(rc,25.0,-PI * 0.5,TAU - PI * 0.5,24,BOSS_RAIL,3.6,true)
-		draw_arc(rc,25.0,-PI * 0.5,-PI * 0.5 + TAU * sr.progress_in_tier(),24,r_col,4.0,true)
+		var rc := Vector2(1204.0,130.0)
+		draw_circle(rc,27.0,Color(0.02,0.03,0.06,0.46))
+		draw_arc(rc,28.5,0.0,TAU,24,Color(r_col,0.28),1.2,true)
+		draw_arc(rc,25.0,-PI * 0.5,TAU - PI * 0.5,24,Color(0.12,0.16,0.26,0.62),3.2,true)
+		draw_arc(rc,25.0,-PI * 0.5,-PI * 0.5 + TAU * sr.progress_in_tier(),24,r_col,3.8,true)
+		label(rc.x + 1.0,rc.y + float(f_sz) * 0.34 + 1.0,code,f_sz,Color(0,0,0,0.82),true)
 		label(rc.x,rc.y + float(f_sz) * 0.34,code,f_sz,r_col,true)
-		label(1214,114,String(rk.title),10,r_col,true)
-		label(1214,134,"%d HITS" % maxi(d.combo_hits,1),12,WHITE,true)
+		label(rc.x,rc.y + 42.0,"%d HITS" % maxi(d.combo_hits,1),11,WHITE,true)
 		if sr.note_timer > 0.0 and sr.last_bonus_note != "":
-			label(1176,174,sr.last_bonus_note,10,GOLD,true)
-		else:
-			label(1176,174,"PHONG CÁCH: %d" % int(round(sr.score)),10,Color("b8cce8"),true)
+			label(rc.x,rc.y + 56.0,sr.last_bonus_note,9,GOLD,true)
 		return
 	if d.combo_hits<2: return
 	var hits_c:int = d.combo_hits
@@ -1748,12 +1956,13 @@ func draw_battle_dialogue(d):
 			var h_idx:int = clampi(d.hero_id,0,d.HeroSpec.COUNT-1)
 			var st_s:Array = d.HeroSpec.STYLES[h_idx]
 			var s_col := Color(String(st_s[4]))
-			var x_s := lerpf(1285.0,926.0,s_w)
-			glass_plate(Rect2(x_s,14,336,42),s_col,7.0,0.84*s_w)
+			var x_s := lerpf(1285.0,992.0,s_w)
 			var sk_id:int = clampi(d.tech.active_id,1,d.TechniqueSpec.COUNT)
-			SkillBar.draw_skill_art(self,Rect2(x_s+6,19,32,32),sk_id)
-			label(x_s+46,32,"TUYỆT KỸ  •  "+d.HeroSpec.NAMES[h_idx].to_upper(),9,GOLD)
-			label(x_s+46,48,d.TechniqueSpec.NAMES[sk_id],13,WHITE)
+			draw_rect(Rect2(x_s,16,268,36),Color(0.02,0.03,0.07,0.64 * s_w))
+			draw_rect(Rect2(x_s,16,3.0,36),Color(s_col,s_w))
+			SkillBar.draw_skill_art(self,Rect2(x_s + 8,20,28,28),sk_id)
+			label(x_s + 44,32,d.HeroSpec.NAMES[h_idx].to_upper(),8,Color(GOLD,s_w))
+			label(x_s + 44,46,d.TechniqueSpec.NAMES[sk_id],12,Color(WHITE,s_w))
 	# 2. Wave-10A Minimal Cinema Subtitle Strip (clean 1-line translucent ribbon above skill bar)
 	if voice_timer<=0.02 or voice_line=="": return
 	var u_v:float = 1.0-clampf(voice_timer/maxf(0.2,voice_max),0.0,1.0)

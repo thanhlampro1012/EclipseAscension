@@ -7,19 +7,21 @@ const PerimeterWorld = preload("res://game/art/perimeter_world.gd")
 const AnimeAssets = preload("res://game/art/anime_assets.gd")
 const WeatherFX = preload("res://game/art/weather_fx.gd")
 const Phase2Arena = preload("res://game/art/phase2_arena.gd")
-# Wave-11B: Real 1K CC0 PBR Floor Textures (Poly Haven, wide arenas only!)
-const PBR_ROCK_DIFF = preload("res://game/assets/pbr/dark_rock_diff.jpg")
-const PBR_ROCK_NOR = preload("res://game/assets/pbr/dark_rock_nor_gl.jpg")
-const PBR_ROCK_ARM = preload("res://game/assets/pbr/dark_rock_arm.jpg")
-const PBR_JSTONE_DIFF = preload("res://game/assets/pbr/japanese_stone_diff.jpg")
-const PBR_JSTONE_NOR = preload("res://game/assets/pbr/japanese_stone_nor_gl.jpg")
-const PBR_JSTONE_ARM = preload("res://game/assets/pbr/japanese_stone_arm.jpg")
-const PBR_SLATE_DIFF = preload("res://game/assets/pbr/slate_tiles_diff.jpg")
-const PBR_SLATE_NOR = preload("res://game/assets/pbr/slate_tiles_nor_gl.jpg")
-const PBR_SLATE_ARM = preload("res://game/assets/pbr/slate_tiles_arm.jpg")
-const PBR_SNOW_DIFF = preload("res://game/assets/pbr/snow_02_diff.jpg")
-const PBR_SNOW_NOR = preload("res://game/assets/pbr/snow_02_nor_gl.jpg")
-const PBR_SNOW_ARM = preload("res://game/assets/pbr/snow_02_arm.jpg")
+# Wave-11B / 12-OPT: Lazy on-demand CC0 1K PBR floor paths (wide arenas only; 0 PBR loads on classic 12m!)
+const PBR_ROCK_DIFF := "res://game/assets/pbr/dark_rock_diff.jpg"
+const PBR_ROCK_NOR := "res://game/assets/pbr/dark_rock_nor_gl.jpg"
+const PBR_ROCK_ARM := "res://game/assets/pbr/dark_rock_arm.jpg"
+const PBR_JSTONE_DIFF := "res://game/assets/pbr/japanese_stone_diff.jpg"
+const PBR_JSTONE_NOR := "res://game/assets/pbr/japanese_stone_nor_gl.jpg"
+const PBR_JSTONE_ARM := "res://game/assets/pbr/japanese_stone_arm.jpg"
+const PBR_SLATE_DIFF := "res://game/assets/pbr/slate_tiles_diff.jpg"
+const PBR_SLATE_NOR := "res://game/assets/pbr/slate_tiles_nor_gl.jpg"
+const PBR_SLATE_ARM := "res://game/assets/pbr/slate_tiles_arm.jpg"
+const PBR_SNOW_DIFF := "res://game/assets/pbr/snow_02_diff.jpg"
+const PBR_SNOW_NOR := "res://game/assets/pbr/snow_02_nor_gl.jpg"
+const PBR_SNOW_ARM := "res://game/assets/pbr/snow_02_arm.jpg"
+var _pbr_cache:Dictionary = {}
+var _pbr_bound_theme := -1
 var hall:MirrorHall
 var perimeter:Node3D
 var weather:WeatherFX
@@ -699,6 +701,8 @@ func set_floor_radius(r:float):
 	sun.directional_shadow_max_distance = maxf(34.0,floor_radius*2.65)
 	dial.set_shader_parameter("arena_radius",floor_radius)
 	dial.set_shader_parameter("use_pbr_floor",floor_radius > 13.5)
+	if floor_radius > 13.5:
+		_bind_pbr_floor(map_theme)
 	furnace.set_shader_parameter("arena_radius",floor_radius)
 	if hall: hall.ice.set_shader_parameter("arena_radius",floor_radius)
 	update_atmosphere()
@@ -888,35 +892,9 @@ func select_arena(dragon:bool,mirrors=null,theme:=0,radius:=12.0):
 	air.sky.sky_material.set_shader_parameter("caldera",dragon and theme==0)
 	air.sky.sky_material.set_shader_parameter("map_theme",theme)
 	dial.set_shader_parameter("map_theme",theme)
-	# Wave-11B: Bind real CC0 1K PBR floor maps per biome (wide arenas only via use_pbr_floor)
-	if theme in [1,4]:
-		dial.set_shader_parameter("pbr_albedo",PBR_JSTONE_DIFF)
-		dial.set_shader_parameter("pbr_normal",PBR_JSTONE_NOR)
-		dial.set_shader_parameter("pbr_arm",PBR_JSTONE_ARM)
-		dial.set_shader_parameter("pbr_uv_scale",0.25)
-		dial.set_shader_parameter("pbr_normal_strength",0.92)
-		dial.set_shader_parameter("pbr_albedo_mix",0.58)
-	elif theme in [2,3]:
-		dial.set_shader_parameter("pbr_albedo",PBR_ROCK_DIFF)
-		dial.set_shader_parameter("pbr_normal",PBR_ROCK_NOR)
-		dial.set_shader_parameter("pbr_arm",PBR_ROCK_ARM)
-		dial.set_shader_parameter("pbr_uv_scale",0.20)
-		dial.set_shader_parameter("pbr_normal_strength",1.05 if theme == 3 else 0.72)
-		dial.set_shader_parameter("pbr_albedo_mix",0.64 if theme == 3 else 0.42)
-	elif theme == 6:
-		dial.set_shader_parameter("pbr_albedo",PBR_SNOW_DIFF)
-		dial.set_shader_parameter("pbr_normal",PBR_SNOW_NOR)
-		dial.set_shader_parameter("pbr_arm",PBR_SNOW_ARM)
-		dial.set_shader_parameter("pbr_uv_scale",0.18)
-		dial.set_shader_parameter("pbr_normal_strength",0.95)
-		dial.set_shader_parameter("pbr_albedo_mix",0.66)
-	else:
-		dial.set_shader_parameter("pbr_albedo",PBR_SLATE_DIFF)
-		dial.set_shader_parameter("pbr_normal",PBR_SLATE_NOR)
-		dial.set_shader_parameter("pbr_arm",PBR_SLATE_ARM)
-		dial.set_shader_parameter("pbr_uv_scale",0.22)
-		dial.set_shader_parameter("pbr_normal_strength",0.88)
-		dial.set_shader_parameter("pbr_albedo_mix",0.60)
+	# Wave-11B / 12-OPT: Lazy-load CC0 1K PBR floor maps per biome ONLY when wide arena is active!
+	if floor_radius > 13.5:
+		_bind_pbr_floor(theme)
 	furnace.set_shader_parameter("storm_mode",theme in [3,6])
 	furnace.set_shader_parameter("snow_mode",theme==6)
 	floor_mesh.material_override = furnace if dragon else dial
@@ -1101,3 +1079,43 @@ func animate(time:float, d,dawn:=0.0,gate_boost:=0.0):
 	if _last_knight.distance_squared_to(d.boss) > 0.00001:
 		_last_knight = d.boss
 		dial.set_shader_parameter("knight",d.boss)
+
+func _load_pbr_tex(path:String) -> Texture2D:
+	if _pbr_cache.has(path):
+		return _pbr_cache[path]
+	var tex := load(path) as Texture2D
+	_pbr_cache[path] = tex
+	return tex
+
+func _bind_pbr_floor(theme:int):
+	if _pbr_bound_theme == theme:
+		return
+	_pbr_bound_theme = theme
+	if theme in [1,4]:
+		dial.set_shader_parameter("pbr_albedo",_load_pbr_tex(PBR_JSTONE_DIFF))
+		dial.set_shader_parameter("pbr_normal",_load_pbr_tex(PBR_JSTONE_NOR))
+		dial.set_shader_parameter("pbr_arm",_load_pbr_tex(PBR_JSTONE_ARM))
+		dial.set_shader_parameter("pbr_uv_scale",0.25)
+		dial.set_shader_parameter("pbr_normal_strength",0.92)
+		dial.set_shader_parameter("pbr_albedo_mix",0.58)
+	elif theme in [2,3]:
+		dial.set_shader_parameter("pbr_albedo",_load_pbr_tex(PBR_ROCK_DIFF))
+		dial.set_shader_parameter("pbr_normal",_load_pbr_tex(PBR_ROCK_NOR))
+		dial.set_shader_parameter("pbr_arm",_load_pbr_tex(PBR_ROCK_ARM))
+		dial.set_shader_parameter("pbr_uv_scale",0.20)
+		dial.set_shader_parameter("pbr_normal_strength",1.05 if theme == 3 else 0.72)
+		dial.set_shader_parameter("pbr_albedo_mix",0.64 if theme == 3 else 0.42)
+	elif theme == 6:
+		dial.set_shader_parameter("pbr_albedo",_load_pbr_tex(PBR_SNOW_DIFF))
+		dial.set_shader_parameter("pbr_normal",_load_pbr_tex(PBR_SNOW_NOR))
+		dial.set_shader_parameter("pbr_arm",_load_pbr_tex(PBR_SNOW_ARM))
+		dial.set_shader_parameter("pbr_uv_scale",0.18)
+		dial.set_shader_parameter("pbr_normal_strength",0.95)
+		dial.set_shader_parameter("pbr_albedo_mix",0.66)
+	else:
+		dial.set_shader_parameter("pbr_albedo",_load_pbr_tex(PBR_SLATE_DIFF))
+		dial.set_shader_parameter("pbr_normal",_load_pbr_tex(PBR_SLATE_NOR))
+		dial.set_shader_parameter("pbr_arm",_load_pbr_tex(PBR_SLATE_ARM))
+		dial.set_shader_parameter("pbr_uv_scale",0.22)
+		dial.set_shader_parameter("pbr_normal_strength",0.88)
+		dial.set_shader_parameter("pbr_albedo_mix",0.60)

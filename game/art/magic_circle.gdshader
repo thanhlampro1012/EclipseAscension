@@ -8,6 +8,7 @@ uniform vec3 secondary_col = vec3(1.0, 0.80, 0.34);
 uniform float age = 0.0;
 uniform int style = 0; // 0:Astral, 1:Frost, 2:Flame, 3:Lightning, 4:Void, 5:Hydro, 6:Chrono
 uniform bool reduced = false;
+uniform float aftermath_mode = 0.0;
 
 varying vec2 pt;
 
@@ -33,7 +34,30 @@ void fragment() {
 	float r = length(p);
 	if (r > 1.05) discard;
 	float aa = max(0.004, fwidth(r) * 1.15);
-	float expand = 0.25 + 0.75 * smoothstep(0.0, 0.22, age);
+	// Wave-12D: Organic Voronoi/fBm-eroded ground scar blending smoothly onto Wave-11 1K PBR stones!
+	if (aftermath_mode > 0.5) {
+		float scar_fade = 1.0 - smoothstep(0.18, 1.0, age);
+		float n_a = glaze_noise(p * 4.8 + vec2(float(style) * 3.1, 1.7));
+		float n_b = glaze_noise(p * 11.5 - vec2(2.3, float(style) * 1.9));
+		float n_c = glaze_noise(p * 21.0 + n_a * 1.8);
+		float radial_fall = 1.0 - smoothstep(0.18, 0.94, r + (n_a - 0.5) * 0.34);
+		float crack = 1.0 - smoothstep(0.015, 0.085, abs(n_b - 0.5) + (n_c - 0.5) * 0.10);
+		float vein_mask = crack * radial_fall * smoothstep(0.05, 0.45, n_a + 0.18);
+		float rim_scorch = smoothstep(0.42, 0.72, r + (n_a - 0.5) * 0.28) * radial_fall;
+		float ring_ripple = (0.5 + 0.5 * sin(r * 24.0 - age * 8.0 + n_a * 4.0)) * radial_fall;
+		vec3 scar_dark = (style == 1) ? vec3(0.10, 0.22, 0.36) : ((style == 5) ? vec3(0.04, 0.18, 0.28) : vec3(0.03, 0.02, 0.04));
+		vec3 vein_rgb = (style == 2) ? mix(secondary_col * 1.35, primary_col * 1.65, n_c)
+			: ((style == 1 || style == 5) ? mix(primary_col * 1.15, vec3(0.86, 0.97, 1.0), vein_mask)
+			: ((style == 3) ? mix(primary_col * 1.3, vec3(0.92, 0.96, 1.0), vein_mask)
+			: mix(primary_col * 1.25, secondary_col * 1.10, n_b)));
+		float em_fac = (style == 5) ? (ring_ripple * 0.58 + vein_mask * 0.52) : (vein_mask * 1.18 + (1.0 - smoothstep(0.0, 0.55, r)) * 0.22);
+		vec3 col_s = mix(scar_dark, vein_rgb, clamp(em_fac * scar_fade, 0.0, 1.0));
+		float alpha_s = clamp((rim_scorch * 0.56 + radial_fall * 0.32 + vein_mask * 0.62) * scar_fade * (reduced ? 0.45 : 0.92), 0.0, 0.88);
+		if (alpha_s < 0.015) discard;
+		ALBEDO = col_s;
+		ALPHA = alpha_s;
+	} else {
+		float expand = 0.25 + 0.75 * smoothstep(0.0, 0.22, age);
 	float fade = smoothstep(0.0, 0.10, age) * (1.0 - smoothstep(0.72, 1.0, age));
 	vec2 sp = p / max(0.15, expand);
 	float sr = length(sp);
@@ -116,4 +140,5 @@ void fragment() {
 	if (alpha < 0.01) discard;
 	ALBEDO = col;
 	ALPHA = alpha;
+	}
 }

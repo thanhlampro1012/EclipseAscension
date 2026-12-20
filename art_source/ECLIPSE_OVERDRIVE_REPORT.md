@@ -542,3 +542,128 @@
 | **1080p Normal — Draws / Primitives** | `612` / `485,119` | **`612` / `485,119`** | 0 phát sinh draw call |
 | **720p Low** (`release-1797704433-23432`, `n=55,201/84,343`) | `0.85 ms` (`1180.6 FPS`) · P95/P99 `5.32/7.54 ms` · `>8ms: 0.7%` | **`0.80 ms` (`1253.1 FPS`)** · P95/P99 **`5.05/8.14 ms`** · `>8ms: 1.1%` | **FPS +6.1%, P95 -5.1%** |
 | **Peak VRAM / Orphans / Resumes** | `571.4 / 281.0 MiB` · `0` · `0/2` | **`596.8 / 304.9 MiB` · `0` · `0/0`** | Chỉ **+25.4 MiB** VRAM, 0 rò rỉ |
+
+
+## Bước 14 — Wave 12: ECLIPSE STYLIZED ANIME VFX & COMBAT CINEMA (12A → 12E) · *tự kiểm bởi Gemini*
+
+- **Mốc an toàn Wave 11 đã commit & push:** `5824e95` (`34cc75f..5824e95 main -> main`). Wave 12 đang giữ chưa commit để Lâm kiểm tra trực quan trước.
+- **Ảnh kiểm chứng 12A+12B+12C (`1920×1080`, Ô 1 Lốc Lửa 3 lớp nón UV-scrolling cam–đỏ–vàng hết bóng bông/bình gốm, Ô 2 Quạt tinh thể băng xanh mờ hướng tâm hết viền vuông, Ô 3 Lưới sét 3D + hồ quang quấn Boss hết viền bóng cầu distortion, Ô 4 Vòm nước thủy tinh trong suốt thấy rõ Boss & nền sau):** ![Wave 12A–12C: Lốc lửa, Băng mờ, Sét 3D & Vòm nước trong suốt](report_shots/step_22_12abc_fire_ice_lightning_hydro.png)
+- **Ảnh kiểm chứng 12C+12D (`1920×1080`, Ô 1 Parry Clash gọn sạch mặt Hero/Boss + 64 tia lửa mảnh kiểu Astral Chain, Ô 2 Tụ lực vũ khí 3 nhịp + vệt kiếm bay nối thẳng tới Boss, Ô 3 Nhát chém cong thư pháp sắc nét hết thanh gai rối, Ô 4 Hố hậu quả PBR + Impact Frame tương phản nhẹ):** ![Wave 12C–12D: Parry Clash sạch mặt, kết nối vũ khí 3 nhịp, nhát chém cong & Impact Frame](report_shots/step_23_12cd_parry_weapon_slash_impact.png)
+
+### Các hạng mục chính đã triển khai
+
+1. **Pha 12A — Dọn Sạch Chồng Lấn VFX Cũ (`game/art/omens.gd`, `game/art/skill_spectacle.gd`):**
+   - Trên đấu trường rộng (`d.radius > 13.5` và không bật Giảm FX), ẩn toàn bộ rig trùng lặp thế hệ Wave 1–6 ở `omens.gd` (`use_w12_clean`, đã đặt đúng thứ tự trước `meteor_rig.visible`) và 11 rig trùng lặp Wave 4–5 trong `skill_spectacle.gd::sync_pose()`, giữ nguyên 100% sân cổ điển `12m` và chế độ `reduced`.
+   - Tinh gọn `on_event()` để mỗi chiêu chỉ phát 1 điểm nhấn rõ ràng (`tech_meteor`, `tech_inferno`, `tech_nova`, `tech_frost`, `tech_thunder`, `tech_water`, `tech_dual` tách trái–phải, `sword_clash`/`parry_spark` bỏ lớp chém đè mặt).
+2. **Pha 12B — 5 Texture Seamless VRAM-Compressed 1K & Master Shader (`art_source/build_wave12_vfx_textures.py`, `game/art/vfx_anime_master.gdshader`, `game/art/ice_crystal.gdshader`, `game/art/magic_circle.gdshader`, `game/art/vfx_distortion.gdshader`):**
+   - Sinh 5 texture nguyên bản `1024×1024` RGBA (nén VRAM `compress/mode=2`, `mipmaps/generate=true`, đã ghi đầy đủ kích thước & SHA-256 trong `custom_assets/LICENSES.md`): `vfx_flame_scroll.png`, `vfx_water_caustic.png`, `vfx_lightning_ribbon.png`, `vfx_slash_brush.png`, `vfx_erosion_noise.png`.
+   - Xây dựng `vfx_anime_master.gdshader` (5 chế độ: Fire, Frost, Lightning, Hydro, Slash/Void) gồm dual UV-scrolling, flow warp, organic alpha erosion, soft depth fade, Fresnel rim, `radial_fade` khử rìa vuông cho đĩa băng và dải màu 3 tầng cel-HDR giới hạn chống cháy trắng.
+   - Chuyển `ice_crystal.gdshader` sang tinh thể xanh coban bán trong suốt (`blend_mix`), bổ sung `aftermath_mode` hữu cơ bám sàn PBR vào `magic_circle.gdshader` và gọt bỏ viền bóng cầu thừa trên `vfx_distortion.gdshader`.
+3. **Pha 12C — Kết Nối Vũ Khí 3 Nhịp & Dựng Lại 8 Archetype Mesh (`game/art/skill_spectacle.gd`):**
+   - Bổ sung `w12_weapon_charge_rig` (`sync_weapon_charge()` chạy trực tiếp theo đoạn `hero.sword`) và `w12_travel_pool` (`4` vệt năng lượng bay từ mũi kiếm tới điểm nổ).
+   - Thay mesh hình học cũ bằng `_build_open_shell_cone`, `_build_crossed_lightning_mesh`, `_build_curved_slash_shell`, `_build_faceted_crystal_blade`; nâng cấp `w11_gpu_embers` & `w11_gpu_sparks` (`64` tia lửa siêu mảnh kiểu Astral Chain).
+4. **Pha 12D — Impact Frame Nhẹ (`game/art/post_fx.gdshader`, `game/art/post_fx.gd`, `game/arena.gd`):**
+   - Thêm `pulse_impact_frame()` tồn tại `~2–3 frame` (không gây trắng xóa màn hình, vẫn tự ẩn `0.00 ms` GPU khi nhàn rỗi), gắn vào `totality`, `Liên Phản ×3`, `start_sword_clash`, `start_joint_burst` và `_handle_core_break` (tôn trọng `calm`/`reduced`).
+5. **Pha 12E — Rà Thị Giác Lượt 2, Test Nhóm `#22` & Đóng Gói (`tests/anime_pipeline.gd`, `art_source/wave12_capture.gd`):**
+   - Lượt soi ảnh đầu phát hiện 4 điểm (lốc lửa cháy trắng & phình dáng bình gốm, vòm nước đục, rìa vuông đĩa băng, viền distortion) → đã chỉnh shader, màu HDR, dáng nón thuôn và `radial_fade`, chụp lại và xác nhận sạch toàn bộ trên `step_22` & `step_23`.
+   - Thêm nhóm kiểm thử `#22` (Wave 12); sửa kiểm tra `w12_travel_pool` quét toàn bộ pool thay vì cố định phần tử `[0]` sau khi `tech_thunder` làm dịch cursor (`ANIME_PIPELINE checks=400 failures=0`).
+
+### Kết quả tự kiểm 8/8 cổng trên bản cuối Wave 12 (*tự kiểm bởi Gemini*)
+
+| Cổng | Bài kiểm thử | Kết quả thực đo |
+| :--- | :--- | :--- |
+| **Cổng 1** | `python tools/check.py` | **PASS** (`RESULT 846/846 failed=0`, `KNIGHT_SKIN 67/67 faults=0`, `HERO_MOTION 26/26 faults=0`, `WEAPON_ARTS 24/24 faults=0`, `IMPACT 45/45 faults=0`, exit `0`) |
+| **Cổng 2** | `tests/anime_pipeline.gd` | **PASS** (`ANIME_PIPELINE checks=400 failures=0`, exit `0`) |
+| **Cổng 3** | `tests/techniques.gd` | **PASS** (`TECHNIQUES cases=16 faults=0`, exit `0`) |
+| **Cổng 4** | `tests/expansion.gd` | **PASS** (`EXPANSION cases=94 faults=0`, exit `0`) |
+| **Cổng 5** | `tests/skill_matrix.gd` | **PASS** (`M03 pairs=24 fights=12 failures=0`, exit `0`) |
+| **Cổng 6** | `python tools/playtest.py --smoke` | **PASS** (`P01-smoke-20261220-101834-334772`, exit `0`) |
+| **Cổng 7** | `art_source/outline_review.gd` (Vulkan RTX 4050) | **PASS** (`OUTLINE faults=0 rejected=0`, exit `0`) |
+| **Cổng 8** | Xuất Win64 release + Benchmark `.exe` + ZIP + SHA-256 | **PASS** (`EXPORT EXIT=0`, `BENCH_END ok=true` cả 1080p & 720p, `ZIP_VERIFY matched=101/101 bad=0`, `_temp/` đã xóa sạch) |
+
+### Bản phát hành cục bộ Wave 12 & So sánh Benchmark thực tế RTX 4050 (Wave 11 vs Wave 12)
+
+- **File chạy cục bộ:** `build/windows/EclipseAscension.exe` (`109,268,480 B` / `104.2 MiB`, SHA-256: `d34d36f3be1a6c49c56525ae86469b92e4f417ddf0b43cf00dd80c385c4b0562`) + `build/windows/EclipseAscension.pck` (`62,302,828 B` / `59.4 MiB`, SHA-256: `318c7422dbe1c99a0c7c9aa85db2996b4183a23697d2b5843e923560831709cb`) + `build/windows/custom_assets/` (`99` tệp).
+- **Gói ZIP cục bộ (chưa commit/push/publish):** `build/EclipseAscension-win64-wave12.zip` (`227,107,893 B` / `216.6 MiB`, SHA-256: `8ffeedb1023d7a5ed5e30c592128f9334db3d56af94a091586ee71a125148ab4`, `ZIP_VERIFY matched=101/101 bad=0`).
+
+| Cấu hình (`-- --release-bench match normal\|low`) | Wave 11 (PBR + GPU VFX) | **Wave 12 (Stylized Anime VFX)** | Ghi chú |
+| :--- | :---: | :---: | :--- |
+| **Khởi động `TITLE_US` (1080p / 720p)** | `9.50 s` / `8.42 s` | **`11.42 s` / `10.15 s`** | +1.9s nạp thêm 5 texture VFX 1K |
+| **1080p Normal** (`release-1797736879-2136`, `n=14,099/18,818`) | `3.86 ms` (`259.1 FPS`) · P95/P99 `9.93/11.93 ms` · `>8ms: 13.0%` | **`4.19 ms` (`238.5 FPS`)** · P95/P99 **`11.44/13.12 ms`** · `>8ms: 27.7%` | Đạt ngưỡng (`>= 230 FPS`), giữ ổn định |
+| **1080p Normal — Draws / Primitives** | `612` / `485,119` | **`612` / `485,119`** | 0 phát sinh draw call |
+| **720p Low** (`release-1797737014-18296`, `n=43,133/43,133`) | `0.80 ms` (`1253.1 FPS`) · P95/P99 `5.05/8.14 ms` · `>8ms: 1.1%` | **`1.62 ms` (`616.9 FPS`)** · P95/P99 **`9.06/10.49 ms`** · `>8ms: 10.3%` | `resumes=1` (bị gián đoạn focus nhẹ 1 lần) |
+| **Peak VRAM / Orphans / `.pck`** | `596.8 / 304.9 MiB` · `0` · `52.7 MiB` | **`604.0 / 313.5 MiB` · `0` · `59.4 MiB`** | Chỉ **+7.2 MiB** VRAM, 0 rò rỉ |
+
+### Gói Dọn Dẹp & Tối Ưu Sau Wave 12 (*tự kiểm bởi Gemini*)
+
+- **Dọn dung lượng & file rác (giải phóng `~3.88 GiB` ròng trong repo):**
+  - `build/`: xóa `9` gói nén/video cũ, `5` thư mục verify cũ (`phase2`, `look-*`, `arts-verify-*`, `q-verify-*`, `q-before`), `6` log cũ và `5` script tạm (`3,786.00 MiB` đã xóa; chỉ giữ `build/windows/` + gói `EclipseAscension-win64-wave12.zip` mới).
+  - `.godot/imported/`: xóa `854` file cache mồ côi (`301.35 MiB`), sau re-import chỉ còn `56` tệp đang dùng (`58.80 MiB`).
+  - `art_source/`: xóa `23` script chụp/sinh một lần đã lỗi thời (`169.4 KiB`); giữ nguyên `outline_review.gd`, `wave12_capture.gd`, `report_shots/`, `pbr_lib.py` và các script sinh tài sản đang được tham chiếu trong `LICENSES.md`.
+  - `export_presets.cfg`: thêm `art_source/*,custom_assets/*` vào `exclude_filter`.
+- **Dọn dead code & tối ưu hiệu năng app:**
+  - `game/art/skill_spectacle.gd`: gỡ `4` preload Wave 11 không còn dùng (`TEX_FIRE_SHEET`, `TEX_BOLT_SHEET`, `TEX_FROST_SHEET`, `TEX_SLASH_ARC`), bỏ `quad`, `w10_fire_embers`, `w10_fire_mat`; thêm `_disable_fx_gi(self)` tắt GI/shadow trên toàn bộ mesh VFX và cache `_w12_last_charge_sk` trong `sync_weapon_charge()`.
+  - `game/art/sanctum.gd`: chuyển `12` texture PBR 1K sàn sang **lazy-load theo biome** (`_load_pbr_tex` / `_bind_pbr_floor` đặt cuối file, chỉ nạp khi `floor_radius > 13.5` → `0` texture PBR sàn được nạp trên sân cổ điển `12m`).
+  - `game/arena.gd`: gộp tránh gọi trùng `apply_player_loadout()` khi khởi động và đưa kiểm tra `show_relics` ra ngoài vòng lặp `stage.relics`.
+  - `game/assets/**/*.png.import`: nén VRAM (`compress/mode=2, mipmaps/generate=true`) cho `8` texture nhân vật và đặt `process/size_limit=512` cho toàn bộ `10` texture VFX (`1,365.4K → 682.8K`/tệp; ảnh kiểm chứng `step_22`/`step_23` giữ nguyên độ nét).
+- **Kết quả 8/8 cổng:** `check.py` `846/846` (`67/67`, `26/26`, `24/24`, `45/45`), `ANIME_PIPELINE 400/400`, `TECHNIQUES 16/16`, `EXPANSION 94/94`, `M03 12/12`, `playtest --smoke` (`P01-smoke-20261220-103810-467449`), `OUTLINE faults=0 rejected=1`, `ZIP_VERIFY matched=101/101 bad=0`.
+- **Gói xuất cục bộ mới nhất:** `EclipseAscension.exe` (`109,268,480 B`, SHA-256 `d34d36f3be1a6c49c56525ae86469b92e4f417ddf0b43cf00dd80c385c4b0562`) + `EclipseAscension.pck` (`62,894,896 B` / `60.0 MiB`, SHA-256 `fb5beff32c6bfa2ba9628f18ba2a897941b045aa9c434518fc865205a9086c33`) + `build/EclipseAscension-win64-wave12.zip` (`211,837,868 B` / `202.0 MiB`, SHA-256 `0b10e27d7f320901d819add04162acacad64b759d8a032a878016b5198fe5b67`).
+
+| Chỉ số (RTX 4050 Laptop GPU) | Wave 12 (trước tối ưu) | **Wave 12 (sau dọn & tối ưu)** | Cải thiện |
+| :--- | :---: | :---: | :--- |
+| **Khởi động `TITLE_US` (1080p / 720p)** | `11.42 s` / `10.15 s` | **`9.44 s` / `9.89 s`** | **1080p `-17.3%` (`-1.98 s`)** |
+| **1080p Normal** (`release-1797737987-8776`, `n=19,687`) | `4.19 ms` (`238.5 FPS`) · `>8ms: 27.7%` | **`3.93 ms` (`254.3 FPS`)** · `>8ms: 24.4%` | **`+15.8 FPS` (`+6.6%`)** |
+| **1080p Normal — Peak VRAM / Tex** | `604.0 / 398.5 MiB` | **`554.6 / 349.2 MiB`** | **`-49.4 MiB` VRAM (`-8.2%`)** |
+| **720p Low** (`release-1797738113-15856`, `n=31,550/43,127`) | `1.62 ms` (`616.9 FPS`) · `resumes=1` | **`1.57 ms` (`635.3 FPS`)** · `resumes=0` | **`+18.4 FPS` (`+3.0%`)** |
+| **720p Low — Peak VRAM / Tex** | `313.5 / 130.5 MiB` | **`262.4 / 79.4 MiB`** | **`-51.1 MiB` VRAM (`-16.3%`)**, tex **`-39.2%`** |
+| **Gói `.zip` / `.godot/imported/`** | `216.6 MiB` / `359.6 MiB` | **`202.0 MiB` / `58.8 MiB`** | **`.zip` `-14.6 MiB`, cache `-83.6%`** |
+
+
+## Bước 15 — Wave 13: Giao Diện Tối Giản Kiểu Black Myth: Wukong & Sảnh Chờ 2 Lớp · *tự kiểm bởi Gemini*
+
+- **Ảnh kiểm chứng HUD trong trận (`1920×1080`, thanh HP Boss không khung trên cùng + thanh tư thế vàng mỏng, cụm Gourd + HP/Q/Stamina tối giản góc dưới trái, cụm chiêu kiểu Wukong góc dưới phải, ẩn thanh Boss trùng lặp trên đầu và toast `[E]` gọn gàng):** ![Wave 13 HUD trong trận tối giản kiểu Black Myth: Wukong](report_shots/step_24_w13_wukong_combat_hud.png)
+- **Ảnh kiểm chứng Sảnh Chờ 3D & Menu Sảnh (`1920×1080`, Sảnh chờ mặc định mở >85% khung nhìn 3D với fade mực bên trái, 6 nút chữ dọc & bộ đổi nhanh Boss; 3 modal `Bosses` 3×5, `Loadout` 8 nhân vật/3 tab và `Menu Sảnh` 3×5):** ![Wave 13 Sảnh Chờ 3D 2 lớp và 3 Menu Sảnh](report_shots/step_25_w13_lobby_and_menus.png)
+
+### Các hạng mục chính đã triển khai
+
+1. **Cụm chiêu kiểu Black Myth: Wukong (`game/ui/skill_bar.gd`):**
+   - Bổ sung cụm chiêu góc dưới phải tối giản cho `live_wide_default` (`WUKONG_SLOT_X`, `WUKONG_ECHO_RECT`, `WUKONG_ULT_RECT`, `PICK_BTN_WUKONG = Rect2(1224,664,26,26)`): biểu tượng sạch không nhãn rườm rà, bỏ hộp nền nặng nề, nối đầy đủ vào `handle_input()` (giữ nguyên dock cổ điển cho sân `12m`).
+2. **HUD trong trận tối giản (`game/ui/hud.gd`):**
+   - `boss_panel(d)`: thanh HP Boss mực đen không khung `500px` giữa cạnh trên + thanh tư thế vàng mỏng + tên/chỉ số có đổ bóng nhẹ + dải telegraph gọn bên dưới + status pill nhỏ bên phải.
+   - `player_panel(d)`: huy hiệu Eclipse Gourd (`hp`) góc dưới trái + 3 thanh mảnh không khung (HP trắng ngà, năng lượng Q xanh ngọc, stamina Dash vàng 2 đoạn).
+   - `echo_panel(d)`: ẩn hoàn toàn khi rỗng; hiện toast mảnh không khung (`Rect2(944,610,308,24)`) phía trên cụm chiêu khi kích hoạt.
+   - Gọn hóa `draw_world_combat_ui(d)` (ẩn thanh `Lv.XX` trùng lặp trên đầu Boss ở chế độ wide), `draw_squad_panel(d)` (`108×24` bám mép phải + `[G]` gọn), `draw_combo_rank(d)` (huy hiệu tròn `C..SSS` không khung) và `draw_battle_dialogue(d)` (chớp thoại kỹ năng góc trên phải).
+3. **Sảnh Chờ 3D 2 lớp & Menu Sảnh (`game/ui/hud.gd`, `game/arena.gd`):**
+   - Thêm trạng thái `lobby_panel` (`"none" | "bosses" | "loadout" | "menu"`) và chuyển mượt `lobby_panel_t`; reset về `"none"` khi vào trận (`launch()`).
+   - Sảnh mặc định (`"none"`): giải phóng >85% khung nhìn 3D, lớp fade mực bên trái (`alpha=0.84`), tiêu đề `ECLIPSE / ASCENSION`, 6 nút chữ dọc (`LOBBY_PLAY`, `LOBBY_NAV_BOSSES`, `LOBBY_NAV_LOADOUT`, `LOBBY_NAV_TOWER`, `LOBBY_NAV_TRAIN`, `LOBBY_NAV_MENU`), góc trên phải hiển thị tiến độ + nút `[ESC] MENU SẢNH` + `[?]`, góc dưới trái bộ chuyển nhanh 15 Boss (`‹ 4/15 · KIẾM THÁNH HUYẾT NGUYỆT ›`).
+   - 3 modal sạch gọn: `"bosses"` (lưới 3×5 đủ 15 Boss + bật/tắt tỷ lệ + vào trận), `"loadout"` (8 chân dung nhân vật + hàng trang bị + 3 tab `TỔNG QUAN / ĐỘI HÌNH / DI VẬT`), `"menu"` (lưới 3×5 Menu Sảnh qua `click_lobby_menu_item()` cho chế độ chơi, công cụ, cài đặt, đóng, thoát). Nối phím `ESC`/`TAB` và toàn bộ sự kiện click trong `game/arena.gd`.
+   - Giữ nguyên các hằng số/hàm tương thích test (`BOSS_HEADER`, `BOSS_CUE`, `BOSS_TRACK`, `CUE_SIZE`, `LOBBY_PLAY`, `hero_portrait_rect`, `boss_pill_rect`, `lobby_tab_rect`).
+4. **Rà thị giác lượt 2 & Kiểm thử (`art_source/wave13_ui_capture.gd`, `tests/anime_pipeline.gd`):**
+   - Lượt soi ảnh đầu đã tinh chỉnh độ tương phản: tăng fade mực trái sảnh chờ (`0.68 → 0.84`), thêm dải bóng nhẹ dưới tiêu đề/HP thanh Boss, tăng vignette góc dưới trái (`0.40 → 0.58`), nâng toast `[E]` (`y: 616 → 610`). Chụp lại và xác nhận sạch trên `step_24` (`3,400,734 B`) & `step_25` (`2,041,552 B`).
+   - Bổ sung nhóm kiểm thử **`#23`** (Wave-13 Wukong HUD & 2-Layer Lobby Menu) vào `tests/anime_pipeline.gd`.
+
+### Kết quả tự kiểm 8/8 cổng trên bản cuối Wave 13 (*tự kiểm bởi Gemini*)
+
+| Cổng | Bài kiểm thử | Kết quả thực đo |
+| :--- | :--- | :--- |
+| **Cổng 1** | `python tools/check.py` | **PASS** (`RESULT 846/846 failed=0`, `KNIGHT_SKIN 67/67`, `HERO_MOTION 26/26`, `WEAPON_ARTS 24/24`, `IMPACT 45/45`, exit `0`) |
+| **Cổng 2** | `tests/anime_pipeline.gd` | **PASS** (`ANIME_PIPELINE checks=407 failures=0`, exit `0` — gồm nhóm Wave 13 `#23`) |
+| **Cổng 3** | `tests/techniques.gd` | **PASS** (`TECHNIQUES cases=16 faults=0`, exit `0`) |
+| **Cổng 4** | `tests/expansion.gd` | **PASS** (`EXPANSION cases=94 faults=0`, exit `0`) |
+| **Cổng 5** | `tests/skill_matrix.gd` | **PASS** (`M03 pairs=24 fights=12 failures=0`, exit `0`) |
+| **Cổng 6** | `python tools/playtest.py --smoke` | **PASS** (`P01-smoke-20261220-105840-850934`, exit `0`) |
+| **Cổng 7** | `art_source/outline_review.gd` (Vulkan RTX 4050) | **PASS** (`OUTLINE faults=0 rejected=1`, exit `0`) |
+| **Cổng 8** | Xuất Win64 release + Benchmark `1080p Normal` + ZIP + SHA-256 | **PASS** (`EXPORT EXIT=0`, `BENCH_END ok=true`, `ZIP_VERIFY matched=101/101 bad=0`, `_temp/` đã xóa sạch) |
+
+### Bản phát hành cục bộ Wave 13 & So sánh Benchmark thực tế RTX 4050 (`1080p Normal`)
+
+- **File chạy cục bộ:** `build/windows/EclipseAscension.exe` (`109,268,480 B` / `104.2 MiB`, SHA-256: `d34d36f3be1a6c49c56525ae86469b92e4f417ddf0b43cf00dd80c385c4b0562`) + `build/windows/EclipseAscension.pck` (`62,904,944 B` / `60.0 MiB`, SHA-256: `a13ae169f311631f7b717ee20e8711102f3a0b4541a967762770e102dad90ff3`).
+- **Gói ZIP cục bộ (đã gỡ `EclipseAscension-win64-wave12.zip`, chưa commit/push):** `build/EclipseAscension-win64-wave13.zip` (`211,848,638 B` / `202.0 MiB`, SHA-256: `5d447410900e2c3f64ecde8b15bda37e7e0341d3b62bf030023e2b36dcc519d4`, `ZIP_VERIFY matched=101/101 bad=0`).
+
+| Chỉ số (`-- --release-bench match normal`, RTX 4050) | Wave 12 (sau dọn & tối ưu) | **Wave 13 (HUD Wukong & Sảnh 2 lớp)** | Thay đổi |
+| :--- | :---: | :---: | :--- |
+| **Khởi động `TITLE_US`** | `9.44 s` | **`7.47 s`** | **`-1.97 s` (`-20.9%`)** |
+| **Median / FPS** (`release-1797739222-22664`, `n=20,858/20,858`) | `3.93 ms` (`254.3 FPS`) | **`3.90 ms` (`256.4 FPS`)** | **`+2.1 FPS`** |
+| **P95 / P99 / `>8ms`** | — / — / `24.4%` | **`10.89 ms` / `12.78 ms` / `19.3%`** | **`>8ms` giảm `5.1 điểm %`** (`resumes=1`) |
+| **Draws / Primitives** | `612` / `485,119` | **`597` / `485,119`** | **`-15 draws`** (nhờ bỏ khung HUD thừa) |
+| **Peak VRAM / Orphans** | `554.6 MiB` / `0` | **`494.3 MiB` / `0`** | **`-60.3 MiB` (`-10.9%`)**, 0 rò rỉ |

@@ -30,10 +30,11 @@ void fragment() {
 		off = normalize(NORMAL.xy + vec2(0.0001)) * strength * (wave_r * 0.65 + 0.35) * env * fade;
 		alpha_shape = clamp(env * (0.58 + 0.25 * abs(wave_r)) + rim * 0.38, 0.0, 0.76);
 	} else {
-		float ring = smoothstep(0.05, 0.42, 1.0 - nv) * (1.0 - smoothstep(0.68, 0.98, 1.0 - nv));
+		float edge_kill = 1.0 - smoothstep(0.58, 0.90, 1.0 - nv);
+		float ring = smoothstep(0.10, 0.42, 1.0 - nv) * edge_kill;
 		float pulse = 0.75 + 0.25 * sin(TIME * 26.0 + nv * 14.0);
-		off = normalize(NORMAL.xy + vec2(0.0001)) * strength * (ring * 0.85 + rim * 0.65) * fade * pulse;
-		alpha_shape = ring * 0.72 + rim * 0.45;
+		off = normalize(NORMAL.xy + vec2(0.0001)) * strength * ring * fade * pulse;
+		alpha_shape = ring * 0.68;
 	}
 	vec2 uv_r = clamp(SCREEN_UV + off * 1.18, vec2(0.002), vec2(0.998));
 	vec2 uv_g = clamp(SCREEN_UV + off, vec2(0.002), vec2(0.998));
@@ -44,7 +45,7 @@ void fragment() {
 		texture(screen_tex, uv_g).g,
 		texture(screen_tex, uv_b).b
 	);
-	ALBEDO = mix(refracted, rim_tint * 1.05, rim * 0.14 * fade);
+	ALBEDO = mix(refracted, rim_tint * 0.95, alpha_shape * 0.08 * fade);
 	ALPHA = clamp(alpha_shape * fade, 0.0, 0.82);
 	if (ALPHA < 0.015) discard;
 }

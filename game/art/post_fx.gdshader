@@ -13,6 +13,8 @@ uniform float dof_strength = 0.0;
 uniform float flash_tint = 0.0;
 uniform vec3 flash_col = vec3(1.0, 0.85, 0.55);
 uniform float matrix_mode = 0.0;
+uniform float impact_frame = 0.0;
+uniform vec3 impact_tint = vec3(1.0, 0.94, 0.82);
 
 float hash11(float p) {
 	p = fract(p * 0.1031);
@@ -81,6 +83,18 @@ void fragment() {
 		vec3 cool_m = mix(col, vec3(lum * 0.58, lum * 0.82, lum * 1.25), 0.52 * edge_m);
 		cool_m += vec3(0.18, 0.08, 0.38) * edge_m * 0.55;
 		col = cool_m;
+	}
+
+	// 5. Wave-12D: Crisp 1-2 Frame Graphic-Anime Impact Contrast Beat (zero full whiteout!)
+	if (impact_frame > 0.01) {
+		float lum_i = dot(col, vec3(0.299, 0.587, 0.114));
+		float center_keep = smoothstep(0.16, 0.62, dist);
+		// Deepen shadows toward ink-indigo and punch mid-tone contrast for peak kinetic snap
+		vec3 inked = mix(vec3(0.03, 0.02, 0.08), impact_tint * 1.18, smoothstep(0.18, 0.68, lum_i));
+		float blend_i = impact_frame * mix(0.22, 0.62, center_keep);
+		col = mix(col, inked, clamp(blend_i, 0.0, 0.68));
+		float rim_i = smoothstep(0.36, 0.84, dist) * impact_frame * 0.24;
+		col += impact_tint * rim_i;
 	}
 
 	// Wave-11D: Soft cinematic edge vignette active only when post_fx overlay itself is active

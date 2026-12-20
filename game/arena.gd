@@ -170,12 +170,10 @@ func _ready():
 		stage.set_floor_radius(r0)
 	stage.sync_custom_map(assets,duel.encounter.map_theme,duel.encounter.id)
 	fx.destruction.setup_pillars(duel.radius,live_wide_default and duel.radius > 13.0,duel.encounter.map_theme)
-	apply_player_loadout()
 	if live_wide_default:
 		if tower_meta.load_meta():
 			squad.set_custom_squad(tower_meta.custom_squad)
 			profile.hero_id = squad.squad_ids[0]
-			apply_player_loadout()
 		else:
 			squad.setup_for_lead(profile.hero_id)
 			tower_meta.custom_squad = squad.squad_ids.duplicate()
@@ -185,6 +183,7 @@ func _ready():
 	else:
 		squad.setup_for_lead(profile.hero_id)
 		hero.weapon_aura_id = 0
+	apply_player_loadout()
 	cam.current = true
 	hud.host = self
 	hud.pad_hints = not Input.get_connected_joypads().is_empty()
@@ -505,6 +504,8 @@ func trigger_joint_burst() -> bool:
 		hud.trigger_impact_frame(0.072)
 		post_fx.pulse_chromatic(0.95,hud.GOLD,0.40)
 		post_fx.pulse_speedlines(0.95,Color("d67cff"))
+		if not cam.calm:
+			post_fx.pulse_impact_frame(0.84,hud.GOLD)
 		hitstop_t = maxf(hitstop_t,0.055)
 		cam.punch(duel.toward(),0.28)
 	cam.shake = maxf(cam.shake,0.16)
@@ -534,6 +535,8 @@ func _handle_core_break(is_burst:=false):
 	if not cam.reduced:
 		hud.trigger_impact_frame(0.068)
 		post_fx.pulse_chromatic(0.90,hud.GOLD,0.36)
+		if not cam.calm:
+			post_fx.pulse_impact_frame(0.84,hud.GOLD)
 		hitstop_t = maxf(hitstop_t,0.072)
 	cam.shake = maxf(cam.shake,0.15)
 	hud.push_floater(synergy.core_world_pos,"PHÁ LÕI YẾU ĐIỂM! -%d" % b_dmg,hud.GOLD,true)
@@ -719,6 +722,8 @@ func start_sword_clash():
 	fx.spectacle.on_event({"id":"sword_clash","pos":clash_mid,"dir":clash_dir},duel)
 	post_fx.pulse_speedlines(0.92,Color("ff9e38"))
 	post_fx.pulse_chromatic(0.76,Color("d85eff"))
+	if not cam.reduced and not cam.calm:
+		post_fx.pulse_impact_frame(0.78,hud.GOLD)
 	sound.play("haki_clash")
 	sound.duck_bgm(-7.5,0.90)
 	hud.trigger_impact_frame(0.055)
@@ -1029,6 +1034,7 @@ func launch(training:bool, pattern_seed:int = randi(),drill:String="",lesson:=fa
 	finisher_timer = 0.0
 	finisher_stage = 0
 	last_boss_medals = {}
+	hud.lobby_panel = "none"
 	if hero.star and hero.star.active_avatar:
 		hero.star.active_avatar.override_state = ""
 	finish_delay = 0
@@ -1102,6 +1108,10 @@ func handle(key:int):
 				if live_wide_default: tower_meta.mark_onboarding_seen()
 				hud.queue_redraw()
 			return
+		if key == KEY_ESCAPE:
+			hud.lobby_panel = "none" if hud.lobby_panel != "none" else "menu"
+			hud.queue_redraw()
+			return
 		if key==KEY_L and live_wide_default:
 			start_eclipse_tower()
 			return
@@ -1109,7 +1119,10 @@ func handle(key:int):
 			cycle_weapon_aura(1)
 			return
 		if key==KEY_TAB and live_wide_default:
-			hud.lobby_tab = (hud.lobby_tab + 1) % 3
+			if hud.lobby_panel != "loadout":
+				hud.lobby_panel = "loadout"
+			else:
+				hud.lobby_tab = (hud.lobby_tab + 1) % 3
 			hud.queue_redraw()
 			return
 		if key==KEY_H and duel.encounter==Duel.KNIGHT:
@@ -1333,87 +1346,142 @@ func _input(event):
 				if live_wide_default: tower_meta.mark_onboarding_seen()
 				hud.queue_redraw()
 			return
+		if hud.lobby_panel == "menu":
+			var m_act:String = hud.click_lobby_menu_item(pt_m)
+			match m_act:
+				"fierce": toggle_fierce_mode()
+				"assist": handle(KEY_G)
+				"drill": hud.lobby_panel = "none"; handle(KEY_V)
+				"lesson": hud.lobby_panel = "none"; handle(KEY_H)
+				"skills": hud.lobby_panel = "none"; handle(KEY_N)
+				"studio": hud.lobby_panel = "none"; studio.toggle(self)
+				"inspect": hud.lobby_panel = "none"; toggle_inspect_mode()
+				"help": hud.lobby_panel = "none"; hud.show_onboarding = true
+				"fx": handle(KEY_F1)
+				"calm": handle(KEY_F2)
+				"sound": handle(KEY_F3)
+				"low": handle(KEY_F4)
+				"controls": hud.lobby_panel = "none"; menu.open()
+				"close": hud.lobby_panel = "none"
+				"quit": get_tree().quit(); return
+				"":
+					if not hud.LOBBY_MENU_RECT.has_point(pt_m):
+						hud.lobby_panel = "none"
+			hud.queue_redraw()
+			return
+		if hud.lobby_panel == "bosses":
+			if hud.LOBBY_PANEL_CLOSE.has_point(pt_m) or not hud.LOBBY_PANEL_RECT.has_point(pt_m):
+				hud.lobby_panel = "none"
+				hud.queue_redraw()
+				return
+			var b_pill:int = hud.click_boss_pill(pt_m)
+			if b_pill >= 0 and b_pill < Duel.ALL_ENCOUNTERS.size():
+				select_encounter(Duel.ALL_ENCOUNTERS[b_pill])
+				return
+			if hud.LOBBY_BOSSES_SCALE.has_point(pt_m):
+				cycle_arena_scale()
+				return
+			if hud.LOBBY_BOSSES_PLAY.has_point(pt_m):
+				handle(KEY_ENTER)
+				return
+			return
+		if hud.lobby_panel == "loadout":
+			if hud.LOBBY_PANEL_CLOSE.has_point(pt_m) or not hud.LOBBY_PANEL_RECT.has_point(pt_m):
+				hud.lobby_panel = "none"
+				hud.queue_redraw()
+				return
+			if hud.LOBBY_HERO.has_point(pt_m):
+				cycle_hero(1)
+				return
+			var h_pick:int = hud.click_hero_portrait(pt_m)
+			if h_pick >= 0:
+				select_hero(h_pick)
+				return
+			if hud.LOBBY_WEAPON.has_point(pt_m):
+				cycle_weapon(1)
+				return
+			if hud.LOBBY_SKILLS.has_point(pt_m):
+				hud.lobby_panel = "none"
+				handle(KEY_N)
+				return
+			if hud.LOBBY_SCALE.has_point(pt_m):
+				cycle_arena_scale()
+				return
+			if hud.LOBBY_STUDIO.has_point(pt_m):
+				hud.lobby_panel = "none"
+				studio.toggle(self)
+				hud.queue_redraw()
+				return
+			if hud.LOBBY_INSPECT.has_point(pt_m):
+				hud.lobby_panel = "none"
+				toggle_inspect_mode()
+				hud.queue_redraw()
+				return
+			if live_wide_default:
+				var t_hit:int = hud.click_lobby_tab(pt_m)
+				if t_hit >= 0:
+					hud.lobby_tab = t_hit
+					hud.queue_redraw()
+					return
+				if hud.lobby_tab == 0:
+					if hud.LOBBY_TOWER.has_point(pt_m):
+						start_eclipse_tower()
+						return
+					if hud.LOBBY_SUMMARY_BOX.has_point(pt_m):
+						hud.lobby_tab = 1
+						hud.queue_redraw()
+						return
+				elif hud.lobby_tab == 1:
+					var sq_slot:int = hud.click_lobby_squad_slot(pt_m)
+					if sq_slot >= 0:
+						cycle_squad_slot(sq_slot,1)
+						return
+					if hud.LOBBY_AURA.has_point(pt_m):
+						cycle_weapon_aura(1)
+						return
+				else:
+					var r_slot:int = hud.click_lobby_relic_slot(pt_m)
+					if r_slot >= 0:
+						cycle_relic_slot(r_slot,1)
+						return
+					var m_key:String = hud.click_lobby_modifier(pt_m)
+					if m_key != "":
+						toggle_boss_modifier(m_key)
+						return
+			return
+		# Default Clean Sảnh Chờ (lobby_panel == "none")
 		if hud.LOBBY_HELP.has_point(pt_m):
 			hud.show_onboarding = true
 			hud.queue_redraw()
 			return
-		var b_pill:int = hud.click_boss_pill(pt_m)
-		if b_pill>=0 and b_pill<Duel.ALL_ENCOUNTERS.size():
-			select_encounter(Duel.ALL_ENCOUNTERS[b_pill])
+		if hud.LOBBY_MENU_PILL.has_point(pt_m) or hud.LOBBY_NAV_MENU.has_point(pt_m):
+			hud.lobby_panel = "menu"
+			hud.queue_redraw()
 			return
 		if hud.LOBBY_PLAY.has_point(pt_m):
 			handle(KEY_ENTER)
 			return
-		if hud.LOBBY_TRAIN.has_point(pt_m):
+		if hud.LOBBY_NAV_BOSSES.has_point(pt_m) or hud.LOBBY_BOSS_CURRENT.has_point(pt_m):
+			hud.lobby_panel = "bosses"
+			hud.queue_redraw()
+			return
+		if hud.LOBBY_NAV_LOADOUT.has_point(pt_m):
+			hud.lobby_panel = "loadout"
+			hud.queue_redraw()
+			return
+		if hud.LOBBY_NAV_TOWER.has_point(pt_m):
+			if live_wide_default: start_eclipse_tower()
+			return
+		if hud.LOBBY_NAV_TRAIN.has_point(pt_m):
 			handle(KEY_T)
 			return
-		if hud.LOBBY_DRILL.has_point(pt_m):
-			handle(KEY_V)
+		if hud.LOBBY_BOSS_PREV.has_point(pt_m):
+			cycle_encounter(-1)
 			return
-		if hud.LOBBY_ASSIST.has_point(pt_m):
-			handle(KEY_G)
+		if hud.LOBBY_BOSS_NEXT.has_point(pt_m):
+			cycle_encounter(1)
 			return
-		if hud.LOBBY_FIERCE.has_point(pt_m):
-			toggle_fierce_mode()
-			return
-		if duel.encounter.id=="knight" and hud.LOBBY_LESSON.has_point(pt_m):
-			handle(KEY_H)
-			return
-		if hud.LOBBY_HERO.has_point(pt_m):
-			cycle_hero(1)
-			return
-		var h_pick:int = hud.click_hero_portrait(pt_m)
-		if h_pick>=0:
-			select_hero(h_pick)
-			return
-		if hud.LOBBY_WEAPON.has_point(pt_m):
-			cycle_weapon(1)
-			return
-		if hud.LOBBY_SKILLS.has_point(pt_m):
-			handle(KEY_N)
-			return
-		if hud.LOBBY_SCALE.has_point(pt_m):
-			cycle_arena_scale()
-			return
-		if hud.LOBBY_STUDIO.has_point(pt_m):
-			studio.toggle(self)
-			hud.queue_redraw()
-			return
-		if hud.LOBBY_INSPECT.has_point(pt_m):
-			toggle_inspect_mode()
-			hud.queue_redraw()
-			return
-		if live_wide_default:
-			var t_hit:int = hud.click_lobby_tab(pt_m)
-			if t_hit >= 0:
-				hud.lobby_tab = t_hit
-				hud.queue_redraw()
-				return
-			if hud.lobby_tab == 0:
-				if hud.LOBBY_TOWER.has_point(pt_m):
-					start_eclipse_tower()
-					return
-				if hud.LOBBY_SUMMARY_BOX.has_point(pt_m):
-					hud.lobby_tab = 1
-					hud.queue_redraw()
-					return
-			elif hud.lobby_tab == 1:
-				var sq_slot:int = hud.click_lobby_squad_slot(pt_m)
-				if sq_slot >= 0:
-					cycle_squad_slot(sq_slot,1)
-					return
-				if hud.LOBBY_AURA.has_point(pt_m):
-					cycle_weapon_aura(1)
-					return
-			else:
-				var r_slot:int = hud.click_lobby_relic_slot(pt_m)
-				if r_slot >= 0:
-					cycle_relic_slot(r_slot,1)
-					return
-				var m_key:String = hud.click_lobby_modifier(pt_m)
-				if m_key != "":
-					toggle_boss_modifier(m_key)
-					return
+		return
 	if mode=="result" and tower.active and tower.completed and event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT:
 		if hud.TOWER_ENDLESS_BTN.has_point(event.position):
 			continue_endless_tower()
@@ -1586,6 +1654,8 @@ func drive():
 					cam.shake = maxf(cam.shake,0.16)
 					sound.trigger_bgm_intensity(1.6)
 					fx.spectacle.spawn_ground_arcs(p_mid,Color("ffd052"),Color("fff8e0"),0.52)
+					if not cam.reduced and not cam.calm:
+						post_fx.pulse_impact_frame(0.78,hud.GOLD)
 					hud.push_floater(p_mid + Vector3.UP * 0.55,"LIÊN PHẢN ×3 · PHÁ THẾ!",hud.GOLD,true)
 				elif "×2" in pc_txt:
 					cam.trigger_parry_snap(p_mid,pc_sign)
@@ -1602,8 +1672,11 @@ func drive():
 				sound.duck_bgm(-7.5,1.35)
 				sound.play("ult_charge")
 				sound.play("ult_slash")
-				post_fx.pulse_chromatic(1.0,Color(String(duel.HeroSpec.STYLES[clampi(duel.hero_id,0,duel.HeroSpec.COUNT - 1)][4])),0.42)
-				post_fx.pulse_speedlines(0.88,Color(String(duel.HeroSpec.STYLES[clampi(duel.hero_id,0,duel.HeroSpec.COUNT - 1)][4])))
+				var el_ult_col := Color(String(duel.HeroSpec.STYLES[clampi(duel.hero_id,0,duel.HeroSpec.COUNT - 1)][4]))
+				post_fx.pulse_chromatic(1.0,el_ult_col,0.42)
+				post_fx.pulse_speedlines(0.88,el_ult_col)
+				if not cam.reduced and not cam.calm:
+					post_fx.pulse_impact_frame(0.92,el_ult_col)
 		if not cam.calm and not cam.reduced:
 			match e.id:
 				"hit": cam.shake = maxf(cam.shake,0.059)
@@ -2045,9 +2118,10 @@ func refresh(dt:float,snap:=false):
 		crossing = depth>0 and depth<chest.distance_to(cam.global_position) and foe.distance_to(chest+ray*depth)<1.8
 	hero.star.show_dash(crossing)
 	if duel.mirrors: stage.hall.animate(duel,cam.position,fx.reduced)
+	var show_relics := knight.visible and duel.encounter.map_theme == 0
 	for obj in stage.relics:
-		if not knight.visible or duel.encounter.map_theme!=0:
-			obj.visible = false
+		if not show_relics:
+			if obj.visible: obj.visible = false
 			continue
 		var pos:Vector3 = obj.global_position
 		var chest := Geometry3D.get_closest_point_to_segment(pos,cam.position,duel.hero+Vector3.UP)
