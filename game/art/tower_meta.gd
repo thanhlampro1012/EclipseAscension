@@ -10,65 +10,65 @@ const DEFAULT_PATH := "user://tower_meta.cfg"
 const AURAS := [
 	{
 		"id":0,
-		"name":"Nguyên Bản",
+		"name":"Không có",
 		"short":"Gốc",
 		"unlock_floor":0,
 		"unlock_sss":false,
-		"desc":"Ánh sáng nguyên tố mặc định theo Hero & Vũ khí",
+		"desc":"Màu gốc của từng nhân vật.",
 		"color":Color("42eaff")
 	},
 	{
 		"id":1,
-		"name":"Hỏa Ngục Nhật Thực",
-		"short":"Hỏa Ngục",
+		"name":"Than hồng",
+		"short":"Than hồng",
 		"unlock_floor":3,
 		"unlock_sss":false,
-		"desc":"Mở khi vượt Tầng 3 Tháp Nhật Thực",
+		"desc":"Có khi lên tầng 3.",
 		"color":Color("ff5218")
 	},
 	{
 		"id":2,
-		"name":"Băng Nguyệt Tinh Vân",
-		"short":"Băng Nguyệt",
+		"name":"Sương sớm",
+		"short":"Sương sớm",
 		"unlock_floor":5,
 		"unlock_sss":false,
-		"desc":"Mở khi chinh phục 5/5 Tầng Tháp",
+		"desc":"Có khi lên tới đỉnh.",
 		"color":Color("5ef4ff")
 	},
 	{
 		"id":3,
-		"name":"Lôi Đình Cửu Thiên",
-		"short":"Lôi Đình",
+		"name":"Chớp bể",
+		"short":"Chớp bể",
 		"unlock_floor":7,
 		"unlock_sss":false,
-		"desc":"Mở khi vượt Tầng 7 Tháp Vô Tận",
+		"desc":"Có khi lên tầng 7.",
 		"color":Color("ffe048")
 	},
 	{
 		"id":4,
-		"name":"Chí Tôn Nhật Thực",
-		"short":"Chí Tôn ✦",
+		"name":"Hoàng hôn",
+		"short":"Hoàng hôn",
 		"unlock_floor":10,
 		"unlock_sss":true,
-		"desc":"Mở khi vượt Tầng 10 Vô Tận hoặc đạt Hạng SSS",
+		"desc":"Có khi lên tầng 10 hoặc đạt hạng SSS.",
 		"color":Color("e27aff")
 	}
 ]
 
 const RELICS := [
-	{"id":0,"name":"Trống","short":"Trống","group":"NONE","unlock_floor":0,"unlock_sss":false,"desc":"Không trang bị Nhật Ấn","color":Color("7888a4")},
-	{"id":1,"name":"Ấn Đoạt Quang","short":"Đoạt Quang","group":"PARRY","unlock_floor":0,"unlock_sss":false,"desc":"Parry +12 Q & +10 Stagger","color":Color("ffd66b")},
-	{"id":2,"name":"Ấn Thời Không","short":"Thời Không","group":"PARRY","unlock_floor":0,"unlock_sss":false,"desc":"Matrix +0.7s & +20% ST","color":Color("b47aff")},
-	{"id":3,"name":"Ấn Kiếm Phản","short":"Kiếm Phản","group":"PARRY","unlock_floor":2,"unlock_sss":false,"desc":"Phản kích & Trả ấn +32% ST","color":Color("ffe27a")},
-	{"id":4,"name":"Ấn Thiên Dực","short":"Thiên Dực","group":"AIR","unlock_floor":0,"unlock_sss":false,"desc":"Air Combo & Plunge +26% ST","color":Color("5ef4ff")},
-	{"id":5,"name":"Ấn Lăng Ba","short":"Lăng Ba","group":"AIR","unlock_floor":3,"unlock_sss":false,"desc":"Plunge hồi +6 HP & +12% Hợp Kích","color":Color("70f5c8")},
-	{"id":6,"name":"Ấn Trụy Thiên","short":"Trụy Thiên","group":"AIR","unlock_floor":5,"unlock_sss":false,"desc":"Plunge +45% ST & +15 Stagger","color":Color("42c8ff")},
-	{"id":7,"name":"Ấn Hỗn Nguyên","short":"Hỗn Nguyên","group":"ELEM","unlock_floor":0,"unlock_sss":false,"desc":"Phản Ứng Nguyên Tố +25% ST","color":Color("ff7a42")},
-	{"id":8,"name":"Ấn Siêu Dẫn","short":"Siêu Dẫn","group":"ELEM","unlock_floor":4,"unlock_sss":false,"desc":"Phản Ứng +12 Q & +8 Stagger","color":Color("62eaff")},
-	{"id":9,"name":"Ấn Vạn Tượng","short":"Vạn Tượng","group":"ELEM","unlock_floor":6,"unlock_sss":false,"desc":"Phản Ứng +40% ST & +16% Hợp Kích","color":Color("ff5a92")},
-	{"id":10,"name":"Ấn Đồng Tâm","short":"Đồng Tâm","group":"TEAM","unlock_floor":2,"unlock_sss":false,"desc":"-25% hồi Đổi & +30% ST Nhập Trận","color":Color("ff9e52")},
-	{"id":11,"name":"Ấn Liên Hoàn","short":"Liên Hoàn","group":"TEAM","unlock_floor":5,"unlock_sss":false,"desc":"Hợp Kích 3 VRM nạp nhanh +35%","color":Color("d67cff")},
-	{"id":12,"name":"Ấn Tam Tuyệt","short":"Tam Tuyệt ✦","group":"TEAM","unlock_floor":8,"unlock_sss":true,"desc":"Hợp Kích +55% ST & hồi +18 HP","color":Color("ffce52")}
+	{"id":0,"name":"Trống","short":"Trống","group":"NONE","unlock_floor":0,"unlock_sss":false,"desc":"Chạm để đeo một chiếc.","color":Color("7888a4")},
+	{"id":1,"name":"Vòng dây đỏ","short":"Vòng dây đỏ","group":"PARRY","unlock_floor":0,"unlock_sss":false,"desc":"Phản đòn nạp thêm 12 năng lượng.","color":Color("ffd66b")},
+	{"id":2,"name":"Đồng hồ chậm","short":"Đồng hồ chậm","group":"PARRY","unlock_floor":0,"unlock_sss":false,"desc":"Né đúng lúc, thời gian chậm lại lâu hơn.","color":Color("b47aff")},
+	{"id":3,"name":"Chuôi kiếm cũ","short":"Chuôi kiếm cũ","group":"PARRY","unlock_floor":2,"unlock_sss":false,"desc":"Phản kích và trả ấn đau hơn 32%.","color":Color("ffe27a")},
+	{"id":4,"name":"Lông chim","short":"Lông chim","group":"AIR","unlock_floor":0,"unlock_sss":false,"desc":"Đánh trên không đau hơn 26%.","color":Color("5ef4ff")},
+	{"id":5,"name":"Lá sen","short":"Lá sen","group":"AIR","unlock_floor":3,"unlock_sss":false,"desc":"Bổ xuống trúng thì hồi 6 máu.","color":Color("70f5c8")},
+	{"id":6,"name":"Hòn cuội","short":"Hòn cuội","group":"AIR","unlock_floor":5,"unlock_sss":false,"desc":"Bổ xuống đau hơn 45%.","color":Color("42c8ff")},
+	{"id":7,"name":"Que diêm","short":"Que diêm","group":"ELEM","unlock_floor":0,"unlock_sss":false,"desc":"Hai nguyên tố gặp nhau, đau hơn 25%.","color":Color("ff7a42")},
+	{"id":8,"name":"Dây đồng","short":"Dây đồng","group":"ELEM","unlock_floor":4,"unlock_sss":false,"desc":"Hai nguyên tố gặp nhau, nạp 12 năng lượng.","color":Color("62eaff")},
+	{"id":9,"name":"Pháo tép","short":"Pháo tép","group":"ELEM","unlock_floor":6,"unlock_sss":false,"desc":"Hai nguyên tố gặp nhau, đau hơn 40%.","color":Color("ff5a92")},
+	{"id":10,"name":"Khăn tay","short":"Khăn tay","group":"TEAM","unlock_floor":2,"unlock_sss":false,"desc":"Đổi người nhanh hơn, vào trận đánh đau hơn.","color":Color("ff9e52")},
+	{"id":11,"name":"Ảnh chụp chung","short":"Ảnh chụp chung","group":"TEAM","unlock_floor":5,"unlock_sss":false,"desc":"Đòn đánh chung đầy nhanh hơn 35%.","color":Color("d67cff")},
+	{"id":12,"name":"Ba đồng xu","short":"Ba đồng xu","group":"TEAM","unlock_floor":8,"unlock_sss":true,"desc":"Đòn đánh chung đau hơn 55%, hồi 18 máu.","color":Color("ffce52")}
 ]
 
 var path := DEFAULT_PATH
@@ -344,7 +344,7 @@ func record_floor(cleared_floor:int,run_ticks:int,peak_style_idx:int,conquered_5
 	best_style_idx = maxi(best_style_idx,clampi(peak_style_idx,0,6))
 	var shards_add := maxi(1,cleared_floor) * 80 + (200 if conquered_5f else 0)
 	eclipse_shards += shards_add
-	last_reward_note = "+%d ✦ Mảnh Nhật Thực (Tầng %d%s)" % [shards_add,cleared_floor," · Chinh phục 5T!" if conquered_5f else ""]
+	last_reward_note = "Qua tầng %d" % cleared_floor
 	if conquered_5f:
 		total_clears += 1
 		if run_ticks > 0 and (best_5f_ticks == 0 or run_ticks < best_5f_ticks):
@@ -381,7 +381,7 @@ func record_boss_victory(boss_id:String,ticks:int,rank_idx:int,hits_taken:int,pa
 	var prev_clears := int(prev.get("clears",0))
 	var shards_earned := 120 + (150 if prev_clears == 0 else 0) + (100 if new_no_hit else 0) + (100 if new_parry else 0)
 	eclipse_shards += shards_earned
-	last_reward_note = "+%d ✦ Mảnh Nhật Thực%s" % [shards_earned," · Lần đầu hạ Boss!" if prev_clears == 0 else ""]
+	last_reward_note = "Thắng lần đầu" if prev_clears == 0 else ""
 	boss_records[boss_id] = cur
 	save_meta()
 	return {"new_best":new_best,"new_no_hit":new_no_hit,"new_parry":new_parry,"no_hit":got_no_hit,"parry_master":got_parry,"shards_earned":shards_earned}

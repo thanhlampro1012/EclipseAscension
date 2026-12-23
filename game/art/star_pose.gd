@@ -7,6 +7,8 @@ const AnimeAvatar = preload("res://game/art/anime_avatar.gd")
 # Retarget display geometry only. Units are local to Vessel, including for the 1.58x Knight.
 # The existing animation owns both grips and the soles. Extra length goes above the knees.
 const HERO_RISE := 0.185
+# Các đối thủ này dùng bộ StarKnight / StarEmpress / StarDrake dựng tay thay cho mẫu ghép khối.
+const SCULPTED := ["knight","shogun","construct","titan","archon","behemoth","kirin","dragon","storm","empress"]
 const KNIGHT_RISE := 0.284
 
 static func span(part:Node3D,a:Vector3,b:Vector3,length:float,width:float):
@@ -397,7 +399,13 @@ func sync_custom_avatar(d) -> bool:
 		custom_avatars.clear()
 		active_avatar = null
 		avatar_revision = reg.revision
-	var desired:String = reg.boss_path_for(d.encounter.id) if enemy else reg.hero_path_for(d.hero_id)
+	var desired := ""
+	if not enemy: desired = reg.hero_path_for(d.hero_id)
+	elif d.encounter.id in ["duelist","fox"]:
+		# Hai kỳ thủ cỡ người dùng dáng nhân vật thật, tô lại bằng màu và phụ kiện riêng.
+		desired = reg.hero_path_for(1 if d.encounter.id=="duelist" else 2)
+		if desired=="": desired = reg.boss_path_for(d.encounter.id)
+	elif d.encounter.id not in SCULPTED: desired = reg.boss_path_for(d.encounter.id)
 	var cache_key:String = (d.encounter.id + "|" + desired) if enemy else desired
 	if desired != "":
 		if not custom_avatars.has(cache_key):
@@ -706,10 +714,8 @@ func follow(actor,d,live_time:=-1.0):
 			var is_titan := boss_id=="titan"
 			var st_s := Vector3.ONE
 			var sl_s := Vector3.ONE
-			if is_construct:
-				st_s = Vector3(1.55,1.28,0.68)
-				sl_s = Vector3(0.45,0.48,0.62)
-			elif is_shogun:
+			StarSkin.dye(palette,boss_id)
+			if is_shogun:
 				st_s = Vector3(0.62,0.42,0.52)
 				sl_s = Vector3(1.65,0.22,0.35)
 			elif is_fox:
@@ -718,20 +724,17 @@ func follow(actor,d,live_time:=-1.0):
 			elif is_duelist:
 				st_s = Vector3(1.38,1.48,1.65)
 				sl_s = Vector3(0.48,1.35,1.68)
-			elif is_titan:
-				st_s = Vector3(1.68,1.32,0.58)
-				sl_s = Vector3(1.45,0.35,0.22)
 			if flashing:
 				st_s = st_s.lerp(Vector3(2.35,2.10,2.25),0.72)
 				sl_s = sl_s.lerp(Vector3(2.35,1.85,2.05),0.72)
 			if palette.has("steel"): palette.steel.set_shader_parameter("tint_mul",st_s)
 			if palette.has("silk"): palette.silk.set_shader_parameter("tint_mul",sl_s)
 			for sg in shogun_gear: sg.visible = is_shogun
-			for cg in construct_gear: cg.visible = is_construct
+			for g_i in construct_gear.size(): construct_gear[g_i].visible = is_construct and g_i<2
 			for fg in kitsune_gear: fg.visible = is_fox
 			for dg in duelist_gear: dg.visible = is_duelist
 			for tg in titan_gear: tg.visible = is_titan
-			var custom_blade := is_shogun or is_construct or is_fox or is_duelist or is_titan
+			var custom_blade := is_shogun or is_fox or is_duelist or is_titan
 			if visual.has("single"): visual.single.visible = not custom_blade
 			elif visual.has("sword"): visual.sword.visible = not custom_blade
 		if boss_id=="fox" and kitsune_gear.size()>=2:

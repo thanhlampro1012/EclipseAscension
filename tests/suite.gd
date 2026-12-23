@@ -1409,12 +1409,12 @@ func boss_hud(hud):
 		var d = setup(id,1)
 		var title:String = Duel.Knight.MOVES[id].title
 		fits = fits and hud.font.get_string_size(title,HORIZONTAL_ALIGNMENT_LEFT,-1,hud.CUE_SIZE).x<=160
-		grounded = grounded and hud.boss_hint(d)==("NHẢY HOẶC NÉ" if id=="ring" else "PHẢN HOẶC NÉ")
+		grounded = grounded and hud.boss_hint(d)==("nhảy hoặc né" if id=="ring" else "phản hoặc né")
 		d.hero.y = 1.35
 		fits = fits and hud.font.get_string_size(hud.boss_hint(d),HORIZONTAL_ALIGNMENT_LEFT,-1,hud.CUE_SIZE).x<=hud.BOSS_TRACK.size.x
-		airborne = airborne and hud.boss_hint(d)==("SÓNG SÁT ĐẤT" if id=="ring" else "CÓ THỂ TRÚNG TRÊN KHÔNG")
+		airborne = airborne and hud.boss_hint(d)==("sóng sát đất" if id=="ring" else "trên không vẫn trúng")
 		d.hero.x += 8
-		outside = outside and hud.boss_hint(d)=="NGOÀI TẦM"
+		outside = outside and hud.boss_hint(d)=="ngoài tầm"
 		d.step()
 		clears = clears and hud.boss_hint(d)==""
 	check(fits,"move names and long airborne hints fit their columns at 720p")
@@ -1834,13 +1834,13 @@ func seal_slots(hud):
 	check(hud.seal_type(d,"fall")=="Hồi máu" and hud.seal_type(d,"lance")=="Kiếm" and hud.seal_type(d,"ring")=="Sóng","HUD distinguishes the three Knight seal effects")
 	check(hud.seal_role(d,0)=="Sắp mất" and hud.seal_role(d,2)=="Kế tiếp","next and displaced seals differ on newest first")
 	d.oldest_first = true
-	check(hud.seal_role(d,0).contains("Sắp mất") and hud.seal_role(d,0).contains("Kế") and hud.seal_role(d,2)=="","oldest can be both next and at risk")
+	check(hud.seal_role(d,0)=="Kế, sắp mất" and hud.seal_role(d,2)=="","oldest can be both next and at risk")
 	check(hud.font.get_string_size(hud.seal_role(d,0),HORIZONTAL_ALIGNMENT_LEFT,-1,14).x<=90,"combined seal status fits at 720p")
 	d.spend_echo()
 	check(hud.seal_role(d,0)=="Kế tiếp" and hud.seal_role(d,2)=="","spending clears overflow warning and shifts queue")
 	d.equip([0,0,0,7,0])
 	d.echoes.assign(["twin","return"])
-	check(hud.seal_role(d,0).contains("Sắp mất"),"Vành mỏng warns at two seals")
+	check(hud.seal_role(d,0)=="Kế, sắp mất","Vành mỏng warns at two seals")
 	d = Duel.new(2088,Duel.EMPRESS)
 	check(hud.seal_type(d,"breath")=="Lửa" and hud.seal_type(d,"frost")=="Băng" and hud.seal_type(d,"prism")=="Băng","borrowed fire and ice are distinct from healing and swords")
 
@@ -1947,7 +1947,7 @@ func echo_hud(a):
 	pad.button_index=JOY_BUTTON_RIGHT_SHOULDER
 	a._input(pad)
 	a.drive()
-	check(hud.echo_key(d)=="" and hud.echo_tip(d).contains("Vỡ vành nhật"),"spent wave shows casting status without another use prompt")
+	check(hud.echo_key(d)=="" and hud.echo_tip(d).contains("Sóng kiếm"),"spent wave shows casting status without another use prompt")
 	for i in 35: a.drive()
 	check(hud.echo_key(d)=="RB" and hud.echo_tip(d).contains("hồi"),"pad hints follow the next seal after recovery")
 	d.state="shift"
@@ -1974,7 +1974,7 @@ func echo_hud(a):
 			key.pressed=true
 			a._input(key)
 		for i in 6: a.drive()
-		check(hud.pad_hints==pad_mode and d.move=="fall" and d.state=="wind" and hud.note=="Dư Ảnh · Trảm nguyệt","echo label distinct from simultaneous boss warning, pad="+str(pad_mode))
+		check(hud.pad_hints==pad_mode and d.move=="fall" and d.state=="wind" and hud.note=="Trả bổ kiếm","echo label distinct from simultaneous boss warning, pad="+str(pad_mode))
 	a.launch(true)
 	d = a.duel
 	d.hero=Vector3(0,1.1,2)
@@ -3049,7 +3049,7 @@ func integration():
 	a.duel.echoes.append("fall")
 	a.handle(KEY_E)
 	for tick in 6: a._physics_process(1.0/60)
-	check(a.duel.state=="break" and a.hud.note.contains("Dư Ảnh · Thiên thạch") and a.hud.note.contains("Vỡ giáp") and a.hud.note.contains("+1 HP"),"echo, armor break and healing stay visible on the same tick")
+	check(a.duel.state=="break" and a.hud.note.contains("Trả sao rơi") and a.hud.note.contains("vỡ giáp") and a.hud.note.contains("+1 máu"),"echo, armor break and healing stay visible on the same tick")
 	a.duel.hp=1
 	a.duel.telegraph("fall")
 	a.duel.left=1

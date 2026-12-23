@@ -7,6 +7,10 @@ uniform bool hair = false;
 uniform bool skin = false;
 uniform bool enemy = false;
 uniform vec3 tint_mul = vec3(1.);
+// Nhuộm hai sắc: vùng tối ngả dye_low, vùng sáng ngả dye_high. dye = 0 giữ màu gốc.
+uniform float dye = 0.0;
+uniform vec3 dye_low = vec3(0.2);
+uniform vec3 dye_high = vec3(1.0);
 uniform float aura_glow = 0.0;
 uniform vec3 aura_color = vec3(0.35, 0.92, 1.0);
 varying vec3 strand;
@@ -17,7 +21,12 @@ void fragment() {
 	vec2 slope = (packed.rg-.5)*1.46;
 	vec3 n = normalize(NORMAL+TANGENT*slope.x+BINORMAL*slope.y);
 	NORMAL = n;
-	vec3 base = COLOR.rgb*tint_mul;
+	vec3 base = COLOR.rgb;
+	if (dye > 0.001) {
+		float tone = max(base.r,max(base.g,base.b));
+		base = mix(base,mix(dye_low,dye_high,smoothstep(.12,.66,tone))*(.16+.92*tone),dye);
+	}
+	base *= tint_mul;
 	vec2 local = UV2-.5;
 	float ring = local.y+.57*local.x*local.x+.004*sin(local.x*107.);
 	float gloss = smoothstep(.055,.54,max(base.r,max(base.g,base.b)));

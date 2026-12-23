@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1")
 id = "twin"
-title = "Song trảm"
+title = "Hai nhát"
 kind = "line"
 contact_tick = 43
 recover = 9

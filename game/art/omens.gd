@@ -800,7 +800,7 @@ func sync_pose(d,hero,knight):
 		if get_viewport() and get_viewport().get_camera_3d():
 			parry_halo_rig.look_at_from_position(parry_shock_pos,get_viewport().get_camera_3d().global_position,Vector3.UP)
 			parry_halo_rig.rotate_object_local(Vector3.RIGHT,PI*0.5)
-		parry_halo_rig.scale = Vector3.ONE*(1.05+2.65*parry_shock_age)
+		parry_halo_rig.scale = Vector3.ONE*(0.85+1.15*parry_shock_age)
 	elif not reduced and d.outcome=="" and d.state=="wind" and d.left<=15 and d.left>0 and d.move not in ["ring","landing","snow","breath"] and d.caught():
 		parry_halo_rig.visible = true
 		var c_pt:Vector3 = d.hero.lerp(d.boss,0.38)+Vector3.UP*1.25
@@ -809,8 +809,8 @@ func sync_pose(d,hero,knight):
 			parry_halo_rig.look_at_from_position(c_pt,get_viewport().get_camera_3d().global_position,Vector3.UP)
 			parry_halo_rig.rotate_object_local(Vector3.RIGHT,PI*0.5)
 		var shrink_u:float = float(d.left)/15.0
-		parry_halo_rig.get_child(0).scale = Vector3.ONE*(0.68+0.88*shrink_u)
-		parry_halo_rig.get_child(1).scale = Vector3.ONE*0.68
+		parry_halo_rig.get_child(0).scale = Vector3.ONE*(0.42+0.62*shrink_u)
+		parry_halo_rig.get_child(1).scale = Vector3.ONE*0.42
 		parry_halo_rig.scale = Vector3.ONE
 	else:
 		parry_halo_rig.visible = false
@@ -896,7 +896,8 @@ func mark(slot:Dictionary,motif:Mark,span:Vector2,tilt:=0.0):
 	ring.material_override = slot.glyph
 	# Stand the plane up before slanting the cut in the target's XY plane.
 	ring.basis = Basis.IDENTITY if motif==Mark.RUSH else Basis(Vector3.BACK,tilt)*Basis(Vector3.RIGHT,PI/2)
-	ring.scale = Vector3(span.x,1,span.y)
+	var trim := 1.0 if motif in [Mark.PARRY,Mark.BLOCK,Mark.RUSH] else 0.74
+	ring.scale = Vector3(span.x*trim,1,span.y*trim)
 	if motif==Mark.PARRY:
 		slot.glyph.shader = preload("res://game/art/parry.gdshader")
 	else:
@@ -1179,11 +1180,11 @@ func burst(e,d):
 			mark(slot,Mark.ECLIPSE,Vector2(5.8,5.8),0.28)
 		"haki_clash","tech_haki":
 			tint = HOT
-			slot.max = 0.62
-			slot.size = 3.65
+			slot.max = 0.30
+			slot.size = 1.6
 			root.position = e.pos+Vector3.UP*0.42
-			fracture.strike(e.pos,5.2,d.radius,0.82,true)
-			mark(slot,Mark.ECLIPSE,Vector2(6.8,6.8),0.24)
+			fracture.strike(e.pos,2.6,d.radius,0.50,true)
+			mark(slot,Mark.SWEEP,Vector2(3.6,1.6),0.24)
 		"tech_gatling","soru_burst":
 			tint = SUN
 			slot.max = 0.28
@@ -1274,8 +1275,8 @@ func burst(e,d):
 				if d.move in ["ring","landing","snow"]:
 					destruction.add_crater(e.pos,clampf(d.width*0.62,2.1,3.6),"ice" if d.mirrors or d.encounter.map_theme==6 else ("void" if d.encounter.map_theme==3 else "fire"),d.radius)
 			"haki_clash","tech_haki":
-				destruction.add_crater(e.pos,3.85,"fire",d.radius)
-				destruction.spawn_debris(e.pos,18,1.35)
+				destruction.add_crater(e.pos,2.4,"earth",d.radius)
+				destruction.spawn_debris(e.pos,8,0.95)
 			"tech_kingslam":
 				destruction.add_crater(e.pos,4.15,"earth",d.radius)
 				destruction.spawn_debris(e.pos,22,1.5)
@@ -1333,7 +1334,7 @@ func update_fx(dt:float,stopped:=false):
 			hit_cross_rig.hide()
 		else:
 			var hc_u := hit_cross_age/0.22
-			var hc_s := (1.42 if hit_cross_heavy else 0.96)*(0.55+0.85*smoothstep(0.0,0.45,hc_u))*(1.0-smoothstep(0.45,1.0,hc_u))
+			var hc_s := (0.92 if hit_cross_heavy else 0.62)*(0.55+0.85*smoothstep(0.0,0.45,hc_u))*(1.0-smoothstep(0.45,1.0,hc_u))
 			hit_cross_rig.scale = Vector3.ONE*maxf(0.05,hc_s)
 	for slot in pool:
 		if slot.life<=0: continue

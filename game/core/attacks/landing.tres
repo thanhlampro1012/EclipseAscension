@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1")
 id = "landing"
-title = "Chấn địa"
+title = "Đáp đất"
 kind = "circle"
 contact_tick = 74
 recover = 56

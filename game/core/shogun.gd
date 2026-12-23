@@ -28,13 +28,13 @@ static func make_move(m_id:String,m_title:String,m_kind:String,ct:int,rec:int,cl
 
 static func build_moves() -> Dictionary:
 	return {
-		"cleave": make_move("cleave","Nhất đao trảm","line",48,38,76,24,1.35,1.25,3.45,8),
-		"lance":  make_move("lance","Huyết ảnh xung","line",46,44,80,26,1.05,16.5,2.45,10),
-		"fall":   make_move("fall","Huyết nguyệt giáng","seal",54,42,84,23,2.55,0.0,0.0,1),
-		"ring":   make_move("ring","Vành huyết thực","circle",56,46,88,22,13.5,0.0,0.0,1),
-		"twin":       make_move("twin","Song huyết trảm","line",44,20,72,20,1.30,1.15,3.35,7,"return"),
-		"return":     make_move("return","Đoạn nguyệt","line",34,18,68,24,1.35,1.20,3.45,7,"flurry_fin"),
-		"flurry_fin": make_move("flurry_fin","Huyết nguyệt tuyệt trảm","line",32,48,66,28,1.42,1.35,3.65,6)
+		"cleave": make_move("cleave","Một nhát","line",48,38,76,24,1.35,1.25,3.45,8),
+		"lance":  make_move("lance","Lướt chém","line",46,44,80,26,1.05,16.5,2.45,10),
+		"fall":   make_move("fall","Trăng rơi","seal",54,42,84,23,2.55,0.0,0.0,1),
+		"ring":   make_move("ring","Vòng máu","circle",56,46,88,22,13.5,0.0,0.0,1),
+		"twin":       make_move("twin","Hai nhát","line",44,20,72,20,1.30,1.15,3.35,7,"return"),
+		"return":     make_move("return","Chém ngược","line",34,18,68,24,1.35,1.20,3.45,7,"flurry_fin"),
+		"flurry_fin": make_move("flurry_fin","Nhát cuối","line",32,48,66,28,1.42,1.35,3.65,6)
 	}
 
 static func _static_init():

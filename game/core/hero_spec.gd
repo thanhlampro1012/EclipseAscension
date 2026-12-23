@@ -24,34 +24,34 @@ const NAMES := [
 	"Ma Hoàng"
 ]
 const TITLES := [
-	"Tinh Vệ · Kẻ Đoạt Ấn",
-	"Huyết Kiếm · Kiếm Khách Đỏ",
-	"Thiên Vũ · Thánh Nữ Không Chiến ✦",
-	"Ảnh Sát · Bóng Đêm Hư Không ✦",
-	"Băng Nguyệt · Kiếm Tiên Tuyết Nguyệt ✦",
-	"Viêm Vương · Chiến Thần Hỏa Lưu",
-	"Thiên Dực · Đại Thiên Sứ 6 Cánh ✦",
-	"Ma Hoàng · Hắc Dực Ma Đế ✦"
+	"người gác sao",
+	"kiếm khách áo đỏ",
+	"cô gái cánh vàng",
+	"cái bóng",
+	"kiếm băng",
+	"lửa mặt trời",
+	"sáu cánh",
+	"cánh đen"
 ]
 const PASSIVES := [
-	"Phản đòn +6% Q · Dư Ảnh +15% sát thương",
-	"+18% sát thương kiếm & kỹ năng · Hồi 2 HP cuối chuỗi",
-	"✦ BAY LƯỢN [Space×2] · +14% tốc chạy · Không chiến +22%",
-	"✦ BAY HƯ KHÔNG [Space×2] · Giảm 22% hồi 4 ô chiêu LMHT",
-	"✦ BAY BĂNG HÀ [Space×2] · +22% ST Phản kích & Tuyệt kỹ",
-	"+20% ST Đòn mạnh & Bổ xuống · Giảm 15% ST nhận vào",
-	"✦ NGỰ KHÔNG 6 CÁNH [Space×2 · 3,7s] · Không kích bắn lông vũ sao",
-	"✦ HẮC DỰC PHI HÀNH [Space×2 · 3,2s] · +24% ST trên không & Pha II"
+	"Phản đòn nạp thêm năng lượng, ấn trả lại đau hơn 15%.",
+	"Mọi đòn đau hơn 18%, hết chuỗi chém hồi 2 máu.",
+	"Bay được. Chạy nhanh hơn, đánh trên không đau hơn 22%.",
+	"Bay được. Bốn chiêu hồi nhanh hơn 22%.",
+	"Bay được. Phản kích và chiêu cuối đau hơn 22%.",
+	"Đánh mạnh và bổ xuống đau hơn 20%, trúng đòn đỡ đau 15%.",
+	"Bay lâu nhất. Đánh trên không bắn ra lông vũ.",
+	"Bay được. Mạnh hơn 24% trên không và khi đối thủ giận dữ."
 ]
 const ULT_TITLES := [
-	"TẬN NHẬT · ĐOẠT THIÊN",
-	"HUYẾT NGUYỆT · NHẤT ĐAO ĐOẠN THẦN",
-	"THIÊN VŨ · THÁNH THƯƠNG PHÁN QUYẾT",
-	"VÔ TƯỞNG · HƯ KHÔNG TOÁI KÍNH",
-	"TUYẾT NGUYỆT · VĨNH ĐÔNG LIÊN HOA",
-	"VIÊM VƯƠNG · THÁI DƯƠNG PHƯỢNG HOÀNG",
-	"THIÊN DỰC · CỬU THIÊN THÁNH QUANG",
-	"MA HOÀNG · VẠN KIẾP HẮC NHẬT"
+	"Tận Nhật",
+	"Một Nhát Trăng Đỏ",
+	"Mưa Thương Vàng",
+	"Vỡ Gương",
+	"Sen Tuyết",
+	"Phượng Hoàng",
+	"Ánh Sáng Tầng Chín",
+	"Mặt Trời Đen"
 ]
 
 # [hair_tint, silk_tint, steel_tint, iris_color, trail_hex, portrait_hair_hex, portrait_coat_hex]

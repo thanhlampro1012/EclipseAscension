@@ -353,8 +353,8 @@ func run():
 	ad.step(Vector3(1,0,0),"dash")
 	check(ad.action=="dash" and ad.tech.ghost_ticks>0 and ad.hero.y>0.2,
 		"Player Mid-Air Directional Dash glides airborne and spawns 3D phantom afterimage")
-	check(BattleLines.TECH_LINES.size()==32 and BattleLines.HERO_ULT_LINES.size()==8 and BattleLines.BOSS_INTRO_LINES.size()==15,
-		"BattleLines library covers all 32 Shonen & Elemental Skills, 8 Hero Q Ultimates, and 15 Boss Intros & Phase-II Shifts")
+	check(BattleLines.HERO_ULT_LINES.size()==8 and BattleLines.BOSS_INTRO_LINES.size()==15 and Duel.ALL_ENCOUNTERS.all(func(b): return String(BattleLines.BOSS_INTRO_LINES.get(b.id,""))!="" and String(BattleLines.BOSS_SHIFT_LINES.get(b.id,""))!=""),
+		"BattleLines gives every hero an ultimate line and all 15 bosses an intro and a phase line")
 
 	# 8b. Pha 36..40: Skills 21..24, Multi-Layer Spectacle Engine & Cel-Anime Monsters
 	check(TechniqueSpec.valid_deck([21,22,23,24]),"Deck [21,22,23,24] validates cleanly")
@@ -610,7 +610,7 @@ func run():
 	check(arena.profile.fierce_mode,"KEY_Y toggles global Fierce Agile AI mode in Lobby")
 	check(arena.hud.click_boss_pill(arena.hud.boss_pill_rect(0).get_center())==0 and arena.hud.click_boss_pill(arena.hud.boss_pill_rect(9).get_center())==9,
 		"Compact 2-Row 15-Boss Lobby carousel hit-tests Row 1 & Row 2 clicks cleanly")
-	arena.hud.trigger_dialogue("THIÊN DỰC","HỐ ĐEN TINH CẦU",BattleLines.TECH_LINES[19],false,2.0)
+	arena.hud.trigger_dialogue("Thiên Dực","",BattleLines.BOSS_INTRO_LINES["fox"],false,2.0)
 	check(arena.hud.voice_timer>1.5 and arena.hud.voice_line!="","Cinematic Battle Voice-Line & Subtitle banner activates cleanly")
 	arena.hud.push_floater(Vector3.ZERO,"3553!",Color.GOLD,true)
 	check(arena.hud.floaters.size()==1,"World-space anime floating damage number spawns cleanly")
@@ -635,6 +635,7 @@ func run():
 	for ext in ["",".bak",".tmp",".bak.tmp"]:
 		if FileAccess.file_exists(tmp_cfg+ext): DirAccess.remove_absolute(tmp_cfg+ext)
 	arena.sound.silence()
+	await create_timer(0.4).timeout
 	arena.free()
 	arena = null
 	await process_frame

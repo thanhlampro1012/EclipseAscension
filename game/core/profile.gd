@@ -56,6 +56,18 @@ static func level(normal:int,guide:int,records:Array) -> int:
 func cleared() -> int:
 	return level(fields.normal,fields.guide,times)
 
+# Đã thắng đối thủ này ít nhất một lần, ở chế độ thường hoặc trợ lực.
+func beaten(boss:String) -> bool:
+	if boss in EXTRA_BOSSES: return extra_times[boss][0]>0 or extra_times[boss][1]>0
+	var i := BOSSES.find(boss)
+	return i>=0 and i<cleared()
+
+# Số giờ đã lấy lại, từ 0 tới 15.
+func hours() -> int:
+	var count := cleared()
+	for boss in EXTRA_BOSSES: count += int(beaten(boss))
+	return count
+
 func unlocked(boss:String) -> bool:
 	if boss in EXTRA_BOSSES: return true
 	var i := BOSSES.find(boss)

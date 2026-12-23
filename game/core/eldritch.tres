@@ -6,8 +6,8 @@
 [resource]
 script = ExtResource("1")
 id = "eldritch"
-title = "HƯ KHÔNG ĐA NHÃN QUÁI"
-arena = "Phế Tích Hành Tinh Vỡ"
+title = "Kẻ Nhiều Mắt"
+arena = "Hành Tinh Vỡ"
 shift = "Vạn nhãn hư không khai mở"
 selector = ExtResource("2")
 arena_radius = 25.0

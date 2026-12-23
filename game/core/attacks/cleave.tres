@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1")
 id = "cleave"
-title = "Trảm nguyệt"
+title = "Bổ kiếm"
 kind = "line"
 contact_tick = 54
 recover = 52

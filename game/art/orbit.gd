@@ -26,6 +26,9 @@ func trigger_parry_snap(mid_pt:Vector3,sign_s:=1.0):
 	parry_snap_side = -1.0 if sign_s < 0.0 else 1.0
 	parry_snap_mid = mid_pt
 
+static func tilted_up(view:Vector3,roll:float) -> Vector3:
+	return Vector3.UP.rotated(view.normalized(),roll) if view.length_squared()>0.0001 else Vector3.UP
+
 func punch(dir_world:Vector3,strength:float):
 	if calm or reduced: return
 	var d := dir_world.normalized() if dir_world.length_squared() > 0.001 else Vector3.BACK
@@ -155,7 +158,7 @@ func follow_parry_zoom(d, dt:float, u:float):
 	shake = maxf(0.0,shake - dt * 0.85)
 	fov = lerpf(fov,37.5,a)
 	var roll := lerpf(0.16,0.07,u)
-	var up_v := Vector3.UP.rotated((mid - position).normalized(),roll)
+	var up_v := tilted_up(mid - position,roll)
 	look_at(mid,up_v)
 
 func follow_parry_chain_break(d, dt:float, u:float):
@@ -197,7 +200,7 @@ func follow_parry_chain_break(d, dt:float, u:float):
 		position += Vector3(sin(d.ticks * 6.2),cos(d.ticks * 4.8),0.0) * shake * 0.72
 	shake = maxf(0.0,shake - dt * 0.85)
 	fov = lerpf(fov,goal_fov,a)
-	look_at(mid,Vector3.UP.rotated((mid - position).normalized(),roll))
+	look_at(mid,tilted_up(mid - position,roll))
 
 func follow_ult_cutin(d, dt:float, u:float, hero_id:=0):
 	# Wave-4A (Direction J): 8-Hero Bespoke 3-Cut Anime Ultimate Camera Choreography!
@@ -285,7 +288,7 @@ func follow_ult_cutin(d, dt:float, u:float, hero_id:=0):
 		position += Vector3(sin(d.ticks * 4.5),cos(d.ticks * 3.1),0.0) * shake * 0.5
 	shake = maxf(0.0,shake - dt * 0.7)
 	fov = lerpf(fov,goal_fov,a)
-	look_at(look_pt,Vector3.UP.rotated((look_pt - position).normalized(),roll))
+	look_at(look_pt,tilted_up(look_pt - position,roll))
 
 func follow_sword_clash(d, dt:float, mid:Vector3, fwd:Vector3, u:float, power:float):
 	# Reference #2 (Astral Chain): Tight dramatic over-shoulder Shonen Sword Clash framing BOTH faces & crossed sparks!
@@ -299,7 +302,7 @@ func follow_sword_clash(d, dt:float, mid:Vector3, fwd:Vector3, u:float, power:fl
 		position += Vector3(sin(u * 95.0),cos(u * 78.0),0.0) * jitter
 	fov = lerpf(fov,40.5 + (power - 0.5) * 6.0,a)
 	var roll := 0.14 + (power - 0.5) * 0.14
-	look_at(mid + Vector3.UP * 0.08,Vector3.UP.rotated((mid - position).normalized(),roll))
+	look_at(mid + Vector3.UP * 0.08,tilted_up(mid - position,roll))
 
 func follow_phase_shift(d, dt:float, boss_pos:Vector3, u:float):
 	# Direction-D Boss Phase II Awakening Set-Piece Camera!
@@ -320,7 +323,7 @@ func follow_phase_shift(d, dt:float, boss_pos:Vector3, u:float):
 	shake = maxf(0.0,shake - dt * 0.75)
 	fov = lerpf(fov,lerpf(42.0,68.0,burst),a)
 	var roll := lerpf(-0.08,0.07,burst) * (1.0 - smoothstep(0.75,1.0,u))
-	look_at(b_focus,Vector3.UP.rotated((b_focus - position).normalized(),roll))
+	look_at(b_focus,tilted_up(b_focus - position,roll))
 
 func follow_finisher(d, dt:float, mid:Vector3, fwd:Vector3, u:float):
 	# Direction-D 3-Cut Anime Execution Finisher Camera (respects F1/F2 calm & reduced!)
@@ -359,7 +362,7 @@ func follow_finisher(d, dt:float, mid:Vector3, fwd:Vector3, u:float):
 		position += Vector3(sin(u * 110.0),cos(u * 92.0),0.0) * shake * 0.65
 	shake = maxf(0.0,shake - dt * 0.82)
 	fov = lerpf(fov,goal_fov,a)
-	look_at(look_pt,Vector3.UP.rotated((look_pt - position).normalized(),roll))
+	look_at(look_pt,tilted_up(look_pt - position,roll))
 
 func follow_victory_finisher(d, dt:float, boss_pos:Vector3, u:float):
 	# Phase 6B-2: 2-Beat Boss Defeat Finisher & Weapon-Specific Victory Pose Showcase Camera!
@@ -398,7 +401,7 @@ func follow_victory_finisher(d, dt:float, boss_pos:Vector3, u:float):
 		position += Vector3(sin(u * 95.0),cos(u * 80.0),0.0) * shake * 0.55
 	shake = maxf(0.0,shake - dt * 0.85)
 	fov = lerpf(fov,goal_fov,a)
-	look_at(look_pt,Vector3.UP.rotated((look_pt - position).normalized(),roll))
+	look_at(look_pt,tilted_up(look_pt - position,roll))
 
 func follow(d, dt:float, title:bool, snap:=false):
 	if snap or title or not d.locked: turn_rate = 0
@@ -567,5 +570,5 @@ func follow(d, dt:float, title:bool, snap:=false):
 	var target_pt:Vector3 = aim+Vector3.RIGHT.rotated(Vector3.UP,angle)*0.49
 	var up_vec := Vector3.UP
 	if absf(cam_roll)>0.0001:
-		up_vec = Vector3.UP.rotated((target_pt-position).normalized(),cam_roll)
+		up_vec = tilted_up(target_pt-position,cam_roll)
 	look_at(target_pt,up_vec)

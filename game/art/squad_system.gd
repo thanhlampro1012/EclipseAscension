@@ -21,10 +21,10 @@ const HERO_ELEMENTS := [
 ]
 
 const ELEM_META := {
-	"FIRE":{"name":"HỎA","short":"Hỏa","color":Color("ff5e3a"),"icon":"🔥"},
-	"ICE":{"name":"BĂNG","short":"Băng","color":Color("5ef4ff"),"icon":"❄️"},
-	"LIGHTNING":{"name":"LÔI","short":"Lôi","color":Color("ffe259"),"icon":"⚡"},
-	"VOID":{"name":"HƯ KHÔNG","short":"Hư","color":Color("c96bff"),"icon":"🌑"}
+	"FIRE":{"name":"Lửa","short":"Lửa","color":Color("ff5e3a")},
+	"ICE":{"name":"Băng","short":"Băng","color":Color("5ef4ff")},
+	"LIGHTNING":{"name":"Sét","short":"Sét","color":Color("ffe259")},
+	"VOID":{"name":"Bóng tối","short":"Tối","color":Color("c96bff")}
 }
 
 var squad_ids:Array[int] = [0,5,2]
@@ -182,42 +182,42 @@ func apply_element(elem:String,bonus_mult:=1.0) -> Dictionary:
 	var res := {
 		"triggered":true,
 		"id":"eclipse_burst",
-		"label":"NHẬT THỰC BỘC PHÁ!",
+		"label":"tối sầm",
 		"dmg":int(round(42.0 * bonus_mult)),
 		"stagger":20,
 		"energy":18,
 		"knockback":0.65,
 		"shred":0.0,
 		"impact":true,
-		"color":Color("d67cff"),
-		"vfx":"tech_blackhole",
+		"color":Color("b98ae0"),
+		"vfx":"reaction",
 		"sfx":"elem_void"
 	}
 	if key == "FIRE+ICE":
 		res.id = "melt"
-		res.label = "TAN CHẢY ×1.8!"
+		res.label = "tan chảy"
 		res.dmg = int(round(48.0 * bonus_mult))
 		res.stagger = 16
 		res.energy = 10
 		res.knockback = 0.55
 		res.impact = true
 		res.color = Color("ff9b42")
-		res.vfx = "tech_nova"
+		res.vfx = "reaction"
 		res.sfx = "elem_fire"
 	elif key == "FIRE+LIGHTNING":
 		res.id = "overload"
-		res.label = "QUÁ TẢI BÙNG NỔ!"
+		res.label = "nổ tung"
 		res.dmg = int(round(38.0 * bonus_mult))
 		res.stagger = 28
 		res.energy = 10
 		res.knockback = 1.25
 		res.impact = true
 		res.color = Color("ff66a8")
-		res.vfx = "tech_thunder"
+		res.vfx = "reaction"
 		res.sfx = "elem_lightning"
 	elif key == "ICE+LIGHTNING":
 		res.id = "superconduct"
-		res.label = "SIÊU DẪN · PHÁ GIÁP!"
+		res.label = "giòn giáp"
 		res.dmg = int(round(32.0 * bonus_mult))
 		res.stagger = 22
 		res.energy = 10
@@ -225,7 +225,7 @@ func apply_element(elem:String,bonus_mult:=1.0) -> Dictionary:
 		res.shred = 6.5
 		res.impact = false
 		res.color = Color("6ef7ff")
-		res.vfx = "tech_frost"
+		res.vfx = "reaction"
 		res.sfx = "elem_ice"
 		shred_t = 6.5
 	return res

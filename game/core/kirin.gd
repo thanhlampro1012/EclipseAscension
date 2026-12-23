@@ -26,9 +26,9 @@ static func make_move(m_id:String,m_title:String,m_kind:String,ct:int,rec:int,cl
 
 static func build_moves() -> Dictionary:
 	return {
-		"breath":  make_move("breath","Bão tuyết cửu lôi","cone",78,40,114,30,7.8,0.0,18.2,1),
-		"swoop":   make_move("swoop","Lôi giác húc sơn","line",44,36,78,29,1.65,22.0,3.15,10),
-		"landing": make_move("landing","Tuyết sơn băng liệt","circle",48,38,84,27,17.5,0.0,0.0,1)
+		"breath":  make_move("breath","Thở tuyết","cone",78,40,114,30,7.8,0.0,18.2,1),
+		"swoop":   make_move("swoop","Húc sừng","line",44,36,78,29,1.65,22.0,3.15,10),
+		"landing": make_move("landing","Lở tuyết","circle",48,38,84,27,17.5,0.0,0.0,1)
 	}
 
 static func _static_init():

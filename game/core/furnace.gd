@@ -45,7 +45,12 @@ func plan(d):
 				axis = Vector3.BACK.rotated(Vector3.UP,SECTOR*(start+wind*(turn+0.5*(count-1))))
 				if find_exit(d,foot): return
 		clear()
-	if not find_exit(d,foot): push_error("No reachable furnace exit for "+d.move)
+	if not find_exit(d,foot):
+		if not d.agile_combat: push_error("No reachable furnace exit for "+d.move)
+		# Đối thủ có thể bị đẩy sát người chơi trên sân rộng. Khi đó chỉ hướng xa tâm đòn; nhảy hoặc né vẫn thoát được.
+		var away:Vector3 = foot-d.destination
+		away.y = 0.0
+		escape = (foot+(away.normalized() if away.length_squared()>0.001 else Vector3.BACK)*4.0).limit_length(d.radius-1.0)
 
 func find_exit(d,foot:Vector3) -> bool:
 	lead = Vector3.ZERO

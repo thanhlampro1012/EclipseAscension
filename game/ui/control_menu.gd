@@ -1,8 +1,8 @@
 extends RefCounted
 
 const Bindings = preload("res://game/input/bindings.gd")
-const LABELS = ["Chém","Đánh mạnh","Nhảy","Né","Phản / giữ đỡ","Trả ấn","Tận nhật","Đổi khóa",
-	"Tiến","Sang trái","Lùi","Sang phải","Cần trái · Di chuyển","Cần phải · Nhìn","Khôi phục mặc định"]
+const LABELS = ["Chém","Đánh mạnh","Nhảy","Né","Phản, giữ để đỡ","Trả ấn","Chiêu cuối","Khóa mục tiêu",
+	"Tiến","Sang trái","Lùi","Sang phải","Cần trái, để đi","Cần phải, để nhìn","Trả về như ban đầu"]
 const FIRST_ZONE = 12
 const RESET = 14
 const TOP = 121
@@ -13,15 +13,15 @@ const AUDIO_TAB := Rect2(405,43,214,48)
 const SETTINGS_TAB := Rect2(628,43,214,48)
 const SETTING_ROWS := Rect2(200,126,880,440)
 const SETTING_KEYS := [KEY_G,KEY_F1,KEY_F2,KEY_F3,KEY_F4]
-const SETTING_NAMES := ["Trợ lực","Giảm hiệu ứng","Rung màn hình","Âm thanh","Cấu hình thấp"]
+const SETTING_NAMES := ["Trợ lực","Giảm hiệu ứng","Rung màn hình","Âm thanh","Nhẹ máy"]
 const SETTING_HELP := [
-	"Giảm sát thương nhận, kéo dài thời gian báo đòn và phản. Tách kỷ lục.",
-	"Bỏ rung, góc máy chiêu đặc biệt và hiệu ứng phụ.",
-	"Rung khi va chạm và lia máy khi dùng chiêu đặc biệt.",
-	"Bật hoặc tắt toàn bộ âm thanh. Các mức riêng vẫn được giữ.",
-	"Giảm độ phân giải 3D, bóng và hiệu ứng phụ. Giữ dấu báo đòn."
+	"Trúng đòn đỡ đau, có thêm thời gian để phản. Vẫn lấy lại được các giờ.",
+	"Không rung, không đổi góc máy, bớt lóe sáng.",
+	"Rung khi va chạm, lia máy khi tung chiêu cuối.",
+	"Tắt hết tiếng. Âm lượng từng loại vẫn được nhớ.",
+	"Hình kém nét hơn một chút, chạy mượt hơn trên máy yếu."
 ]
-const AUDIO_LABELS := ["Nhạc nền","Giao chiến","Môi trường","Giao diện"]
+const AUDIO_LABELS := ["Nhạc nền","Đánh nhau","Xung quanh","Nút bấm"]
 const AUDIO_ROWS := Rect2(200,172,880,336)
 const SLIDER := Rect2(442,0,496,8)
 const PAD_KEYS = {JOY_BUTTON_DPAD_UP:KEY_UP,JOY_BUTTON_DPAD_DOWN:KEY_DOWN,
@@ -63,7 +63,7 @@ func capture(bindings,event,back:bool,confirm:bool):
 	if row==RESET:
 		if confirm:
 			bindings.reset()
-			apply_change(bindings,"Đã khôi phục các nút và hai vùng chết.")
+			apply_change(bindings,"Đã trả về như ban đầu.")
 		return
 	var device := Bindings.KEYBOARD
 	var code:int
@@ -82,10 +82,10 @@ func capture(bindings,event,back:bool,confirm:bool):
 		return
 	var action:String = Bindings.ACTIONS[row]
 	var previous:String = bindings.bind(device,action,code)
-	var notice:String = LABELS[row]+"   ·   "+bindings.name_for(action,device)
+	var notice:String = LABELS[row]+": "+bindings.name_for(action,device)
 	if previous!="":
 		var other:String = LABELS[Bindings.ACTIONS.find(previous)]
-		notice += "   /   "+other+"   ·   "+bindings.name_for(previous,device)
+		notice += ", "+other.to_lower()+": "+bindings.name_for(previous,device)
 	apply_change(bindings,notice)
 
 func adjust(sound,key:int,click:bool,point:Vector2):
@@ -168,7 +168,7 @@ func input(host,event):
 		var value := clampi(bindings.zones[index]+delta,Bindings.MIN_ZONE,Bindings.MAX_ZONE)
 		if bindings.zones[index]!=value:
 			bindings.zones[index] = value
-			apply_change(bindings,"Đã chỉnh vùng chết. Thả cần về giữa trước khi tiếp tục.")
+			apply_change(bindings,"Đã chỉnh. Thả cần về giữa rồi chơi tiếp.")
 	elif confirm:
 		capturing = true
 		message = ""
@@ -176,97 +176,79 @@ func input(host,event):
 		bindings.maps[Bindings.MOUSE].erase(Bindings.ACTIONS[row])
 		apply_change(bindings,"Đã bỏ nút chuột cho thao tác này.")
 
-func draw(hud,bindings):
-	hud.draw_rect(Rect2(0,0,1280,720),Color("080c19d9"))
-	hud.draw_rect(Rect2(150,29,980,662),hud.INK)
-	hud.draw_line(Vector2(150,29),Vector2(1130,29),hud.GOLD,2)
-	hud.diamond(640,29,7,hud.GOLD)
+func head(hud,title:String,failed:bool):
+	hud.veil(0.92)
+	hud.ink(Vector2(180,76),title,42,hud.WHITE,0,hud.gothic)
+	if failed: hud.ink(Vector2(180,102),"Chưa lưu được. Thay đổi chỉ giữ tới khi bạn thoát.",16,hud.RED)
 	if not capturing:
-		hud.draw_rect(AUDIO_TAB,Color("183846"))
-		hud.label(512,73,"Tab / RB    "+("Điều khiển" if audio_page else "Âm thanh"),16,hud.CYAN,true)
-		hud.draw_rect(SETTINGS_TAB,Color("183846"))
-		hud.label(735,73,"F6 / LB    "+("Điều khiển" if page==Page.SETTINGS else "Tùy chọn"),16,hud.CYAN,true)
+		hud.plain_button("cm_audio",AUDIO_TAB,"Phím" if audio_page else "Âm lượng","RB" if hud.pad_hints else "Tab")
+		hud.plain_button("cm_set",SETTINGS_TAB,"Phím" if page==Page.SETTINGS else "Tùy chọn","LB" if hud.pad_hints else "F6")
+
+func draw(hud,bindings):
 	if page==Page.SETTINGS:
 		draw_settings(hud)
 		return
 	if audio_page:
 		draw_audio(hud,hud.host.sound)
 		return
-	hud.label(190,76,"ĐIỀU KHIỂN",28,hud.GOLD)
-	hud.label(980,73,"Chưa lưu được" if save_error else "Tự lưu khi thay đổi",16,hud.RED if save_error else hud.CYAN,true)
-	hud.label(220,109,"THAO TÁC",15,hud.GOLD)
-	for col in 3: hud.label(570+200*col,109,["BÀN PHÍM","CHUỘT","TAY CẦM"][col],15,hud.GOLD,true)
+	head(hud,"Phím",save_error)
+	for col in 3: hud.ink(Vector2(570+200*col,112),["bàn phím","chuột","tay cầm"][col],16,hud.DIM,1)
 	for i in LABELS.size():
-		var y := TOP+i*ROW
-		var color:Color = hud.CYAN if i==row else hud.WHITE
-		if i==row:
-			hud.draw_rect(Rect2(180,y,920,ROW),Color("183846"))
-			hud.diamond(199,y+16,5,hud.CYAN)
-		elif i in [8,FIRST_ZONE,RESET]:
-			hud.draw_line(Vector2(180,y),Vector2(1100,y),hud.BOSS_RAIL)
-		hud.label(220,y+23,LABELS[i],17,color)
+		var r := Rect2(180,TOP+i*ROW,920,ROW)
+		var on:bool = i==row
+		var h:float = hud.slab("cm_%d"%i,r,on) if on or hud.ui_hover("cmh_%d"%i,r)>0.05 else 0.0
+		var color:Color = hud.GOLD if on else hud.WHITE.lerp(hud.GOLD,h)
+		var y := r.position.y+23
+		hud.ink(Vector2(200,y),LABELS[i],18,color)
 		if i<FIRST_ZONE:
 			for col in 3:
 				if i>=8 and col!=Bindings.KEYBOARD: continue
-				var name:String = bindings.name_for(Bindings.ACTIONS[i],col)
-				hud.label(570+200*col,y+23,name,17,color,true)
+				hud.ink(Vector2(570+200*col,y),bindings.name_for(Bindings.ACTIONS[i],col),18,color,1,hud.bold)
 		elif i<RESET:
 			var zone:int = bindings.zones[i-FIRST_ZONE]
-			hud.label(570,y+23,"Vùng chết",16,color,true)
-			hud.meter(686,y+14,198,6,zone/50.0,color,hud.BOSS_RAIL)
-			hud.label(ZONE_CENTER,y+23,"‹    %d%%    ›"%zone,17,color,true)
-	var help := "↑ ↓   Chọn      Enter / A   Đổi nút      ← →   Vùng chết      Esc / Back   Trở về"
-	var detail := "Nút trùng sẽ đổi chỗ. Nhấn Delete để bỏ nút chuột. R3 là nút nhấn cần phải."
+			hud.ink(Vector2(570,y),"bỏ qua rung nhẹ",16,hud.DIM,1)
+			hud.bar(Rect2(686,r.position.y+14,198,5),zone/50.0,color)
+			hud.ink(Vector2(ZONE_CENTER,y),"‹   %d%%   ›"%zone,18,color,1)
+	var help := "↑ ↓  chọn      Enter  đổi phím      ← →  chỉnh cần      Delete  bỏ nút chuột      Esc  trở về"
+	var detail := "Phím trùng thì hai bên đổi chỗ cho nhau."
 	if capturing:
-		help = "Bấm nút mới cho “%s”      Esc / Back   Hủy"%LABELS[row]
-		detail = "Dùng chữ cái trừ R, số, phím mũi tên, Space, Shift, Ctrl, Tab, nút chuột hoặc tay cầm."
+		help = "Bấm phím mới cho “%s”.  Esc để thôi."%LABELS[row]
+		detail = "Dùng chữ cái trừ R, số, mũi tên, Space, Shift, Ctrl, Tab, nút chuột hoặc tay cầm."
 		if row==RESET:
-			help = "Khôi phục toàn bộ điều khiển?      Enter / A   Xác nhận      Esc / Back   Hủy"
-			detail = "Có thể nhấp lại vào dòng khôi phục. Cả hai vùng chết sẽ trở về 20%."
+			help = "Trả tất cả về như ban đầu?  Enter để đồng ý, Esc để thôi."
+			detail = ""
 	if message!="": detail = message
-	if save_error and not capturing: detail = "Không lưu được. Thay đổi chỉ áp dụng cho lần chơi này."
-	hud.label(640,642,help,18,hud.CYAN if capturing else hud.GOLD,true)
-	hud.label(640,673,detail,16,hud.RED if save_error or (capturing and message!="") else hud.WHITE,true)
+	hud.ink(Vector2(640,652),help,18,hud.GOLD if capturing else hud.DIM,1)
+	hud.ink(Vector2(640,680),detail,17,hud.RED if capturing and message!="" else hud.WHITE,1)
 
 func draw_settings(hud):
 	var host = hud.host
 	var f = host.profile.fields
 	var values := [f.assist,f.reduced,not f.calm and not f.reduced,f.sound,f.low]
-	var failed:bool = host.save_error or host.profile.read_only
-	hud.label(190,76,"TÙY CHỌN",28,hud.GOLD)
-	hud.label(980,73,"Chỉ lưu trong phiên" if failed else "Tự lưu khi thay đổi",16,hud.RED if failed else hud.CYAN,true)
+	head(hud,"Tùy chọn",host.save_error or host.profile.read_only)
 	for i in SETTING_KEYS.size():
-		var y := SETTING_ROWS.position.y+88*i
-		var color:Color = hud.CYAN if setting_row==i else hud.WHITE
-		if setting_row==i:
-			hud.draw_rect(Rect2(200,y,880,88),Color("183846"))
-			hud.diamond(222,y+30,6,hud.CYAN)
-		else: hud.draw_line(Vector2(200,y),Vector2(1080,y),hud.BOSS_RAIL)
-		hud.label(246,y+36,SETTING_NAMES[i],20,color)
+		var r := Rect2(200,SETTING_ROWS.position.y+88*i,880,80)
+		var on:bool = setting_row==i
+		var h:float = hud.slab("st_%d"%i,r,on)
+		var locked := setting_locked(host,i)
+		hud.ink(r.position+Vector2(20,34),SETTING_NAMES[i],23,hud.GOLD if on else hud.WHITE.lerp(hud.GOLD,h))
 		var help:String = SETTING_HELP[i]
-		if setting_locked(host,i):
-			help = "Chỉ đổi độ khó tại sảnh." if i==0 else "Đã tắt rung vì đang giảm hiệu ứng."
-		hud.label(246,y+65,help,16,hud.WHITE)
-		var state:String = hud.onoff(values[i])
-		if not setting_locked(host,i): state = "‹     "+state+"     ›"
-		hud.label(988,y+50,state,20,hud.GOLD if setting_locked(host,i) else color,true)
-	hud.label(640,627,"↑ ↓    Chọn      Enter / A    Bật hoặc tắt      Esc / Back    Trở về",18,hud.GOLD,true)
-	if failed: hud.label(640,666,"Các thay đổi chỉ có hiệu lực trong lần chơi này.",16,hud.RED,true)
+		if locked: help = "Chỉ đổi được ở sảnh." if i==0 else "Đang giảm hiệu ứng nên rung cũng tắt."
+		hud.ink(r.position+Vector2(20,61),help,17,hud.DIM)
+		hud.ink(Vector2(r.end.x-24,r.position.y+48),hud.onoff(values[i]),24,hud.DIM if locked else hud.GOLD,2,hud.bold)
+	hud.ink(Vector2(640,640),"↑ ↓  chọn      Enter  bật hoặc tắt      Esc  trở về",18,hud.DIM,1)
 
 func draw_audio(hud,sound):
 	var mix = sound.mix
-	hud.label(190,76,"ÂM THANH",28,hud.GOLD)
-	hud.label(980,73,"Chưa lưu được" if mix.save_error else "Tự lưu khi thay đổi",16,hud.RED if mix.save_error else hud.CYAN,true)
-	hud.label(640,137,"Âm thanh đang bật" if sound.enabled else "Đang tắt toàn bộ âm thanh",20,hud.WHITE,true)
+	head(hud,"Âm lượng",mix.save_error)
+	if not sound.enabled: hud.ink(Vector2(200,142),"Đang tắt hết tiếng. Nhấn F3 ở sảnh hoặc lúc tạm dừng để bật.",19,hud.RED)
 	for i in AUDIO_LABELS.size():
 		var y := 172+i*84
-		var color:Color = hud.CYAN if i==audio_row else hud.WHITE
-		if i==audio_row: hud.draw_rect(Rect2(200,y,880,84),Color("183846"))
-		hud.label(236,y+49,AUDIO_LABELS[i],21,color)
-		var fraction:float = mix.levels[i]*0.01
-		hud.meter(SLIDER.position.x,y+38,SLIDER.size.x,SLIDER.size.y,fraction,color,hud.BOSS_RAIL)
-		hud.diamond(SLIDER.position.x+fraction*SLIDER.size.x,y+42,8,color)
-		hud.label(1016,y+49,"%d%%"%mix.levels[i],21,color,true)
-	hud.label(640,558,"Bật hoặc tắt âm trong Tùy chọn, hoặc nhấn F3 ở sảnh hay lúc tạm dừng.",17,hud.WHITE,true)
-	hud.label(640,633,"↑ ↓    Chọn nhóm      ← →    Chỉnh 10%      Esc / Back    Trở về",18,hud.GOLD,true)
-	if mix.save_error: hud.label(640,669,"Các mức mới chỉ áp dụng trong lần chơi này.",16,hud.RED,true)
+		var on:bool = i==audio_row
+		hud.slab("au_%d"%i,Rect2(200,y,880,76),on)
+		hud.ink(Vector2(220,y+47),AUDIO_LABELS[i],23,hud.GOLD if on else hud.WHITE)
+		var k:float = mix.levels[i]*0.01
+		hud.bar(Rect2(SLIDER.position.x,y+36,SLIDER.size.x,SLIDER.size.y),k,hud.GOLD if on else hud.WHITE)
+		hud.draw_circle(Vector2(SLIDER.position.x+k*SLIDER.size.x,y+40),10,hud.WHITE,true,-1.0,true)
+		hud.ink(Vector2(1050,y+47),str(mix.levels[i]),22,hud.WHITE,2)
+	hud.ink(Vector2(640,640),"↑ ↓  chọn      ← →  chỉnh      Esc  trở về",18,hud.DIM,1)

@@ -6,8 +6,8 @@
 [resource]
 script = ExtResource("1")
 id = "shogun"
-title = "KIẾM THÁNH HUYẾT NGUYỆT"
-arena = "Đình Huyết Anh Đào"
+title = "Tướng Huyết Nguyệt"
+arena = "Đình Anh Đào"
 shift = "Huyết nguyệt khai nhãn"
 selector = ExtResource("2")
 arena_radius = 20.0

@@ -10,21 +10,21 @@ const CIRCLE_SHADER = preload("res://game/art/magic_circle.gdshader")
 const ICE_SHADER = preload("res://game/art/ice_crystal.gdshader")
 
 const BOSS_EPITHETS := {
-	"knight": "KỴ SĨ NHẬT THỰC · LỜI THỀ TÀN DƯƠNG",
-	"dragon": "HỎA LONG LÒ RÈN · PHUN TRÀO ĐỊA NGỤC",
-	"empress": "NỮ HOÀNG GƯƠNG THIÊN VĂN · TOÁI NGUYỆT",
-	"shogun": "HUYẾT TƯỚNG QUÂN · NHẤT ĐAO ĐOẠN NGUYỆT",
-	"archon": "THÁNH GIẢ THIÊN PHẠT · LỤC DỰC PHÁN QUYẾT",
-	"storm": "CỬU THIÊN LÔI LONG · LÔI CỔ CHẤN THIÊN",
-	"construct": "KIM GIÁP THẦN CƠ · GIÁNG LÂM QUỸ ĐẠO",
-	"behemoth": "TINH KHÔNG CỔ THẦN · MẢNH VỠ HÀNH TINH",
-	"kirin": "TUYẾT VƯƠNG LÔI LỘC · CUỒNG LÔI ĐỈNH TUYẾT",
-	"fox": "ẢNH VŨ LINH HỒ · CỬU VĨ HUYỄN HỎA",
-	"duelist": "BẠCH KIẾM CƠ · NGŨ ẢNH TÀN NGUYỆT",
-	"titan": "THÁI CỔ THẦN VƯƠNG · PHÁ ĐỊA TRỒI LÊN",
-	"sky_wyvern": "THIÊN LONG BÃO TỐ · SIÊU THANH BỔ NHÀO",
-	"arachnid": "HẮC NHỆN VỰC THẲM · TỬ VÕNG ĐỘT KÍCH",
-	"eldritch": "HƯ KHÔNG ĐA NHÃN ĐẾ · KHAI MỞ VỰC THẲM"
+	"knight": "Kỵ Sĩ Sa Ngã",
+	"dragon": "Rồng Lửa",
+	"empress": "Nữ Hoàng Băng",
+	"shogun": "Tướng Huyết Nguyệt",
+	"archon": "Bà Chúa Sao",
+	"storm": "Rồng Sấm",
+	"construct": "Cỗ Máy Vàng",
+	"behemoth": "Bà Chúa Đá Xanh",
+	"kirin": "Rồng Tuyết",
+	"fox": "Hồ Ly Chín Đuôi",
+	"duelist": "Nữ Kiếm Khách",
+	"titan": "Vua Cổ",
+	"sky_wyvern": "Thiên Long",
+	"arachnid": "Nhện Đen",
+	"eldritch": "Kẻ Nhiều Mắt"
 }
 
 var rigs := {} # style_id -> Node3D
@@ -357,7 +357,7 @@ static func sfx_for(spec_id:String) -> String:
 	return "elem_light"
 
 static func epithet_for(spec_id:String) -> String:
-	return String(BOSS_EPITHETS.get(spec_id,"CỔNG GIẢNG LÂM"))
+	return String(BOSS_EPITHETS.get(spec_id,""))
 
 func hide_all():
 	for k in rigs:

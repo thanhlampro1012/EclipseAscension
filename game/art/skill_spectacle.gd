@@ -475,6 +475,11 @@ func sync_weapon_charge(d,s_base:Vector3,s_tip:Vector3):
 	w12_weapon_charge_rig.scale = Vector3(1.0,clampf(ln / 1.42,0.55,1.65),1.0)
 	w12_weapon_charge_rig.show()
 
+# Hiệu ứng phục vụ trận đấu: luôn chừa chỗ để thấy người chơi, đối thủ và vùng nguy hiểm.
+const RING_SCALE := 0.60
+const LENS_SCALE := 0.55
+const SEAL_SCALE := 0.72
+
 func spawn_travel_streak(origin:Vector3,target:Vector3,core_col:Color,mid_col:Color,dur:=0.22):
 	if reduced or w12_travel_pool.is_empty(): return
 	var slot:Dictionary = w12_travel_pool[w12_travel_cursor]
@@ -843,7 +848,7 @@ func spawn_bolt_curtain(pos:Vector3,core:Color,mid:Color,count:=3,height:=9.5,du
 		var n:MeshInstance3D = s.node
 		n.position = Vector3(pos.x+off.x,pos.y+0.08,pos.z+off.z)
 		n.rotation = Vector3(randf_range(-0.14,0.14),ang,randf_range(-0.16,0.16))
-		n.scale = Vector3(maxf(1.4,height*0.24),height,maxf(1.4,height*0.24))
+		n.scale = Vector3(maxf(1.4,height*0.15),height,maxf(1.4,height*0.15))
 		s.mat.set_shader_parameter("core_col",Vector3(core.r,core.g,core.b)*1.68)
 		s.mat.set_shader_parameter("mid_col",Vector3(mid.r,mid.g,mid.b)*1.34)
 		s.mat.set_shader_parameter("dark_col",Vector3(0.03,0.05,0.16))
@@ -858,7 +863,7 @@ func spawn_slash_cross(pos:Vector3,core:Color,mid:Color,ink_c:Color,count:=3,siz
 		slash_cursor = (slash_cursor+1)%slash_arcs.size()
 		s.age = -0.045*float(k)
 		s.max = dur
-		s.size = size_v*0.58*(0.92+0.18*float(k%2))
+		s.size = size_v*0.42*(0.92+0.18*float(k%2))
 		s.spin0 = randf()*TAU
 		s.spin_spd = (5.2 if k%2==0 else -5.2)
 		var n:MeshInstance3D = s.node
@@ -920,13 +925,13 @@ func spawn_distortion(pos:Vector3,rim:Color,from_s:=0.8,to_s:=7.8,dur:=0.42,str_
 	s.age = 0.0
 	s.max = dur
 	s.from = from_s
-	s.to = to_s
-	s.str = str_v
+	s.to = to_s*LENS_SCALE
+	s.str = str_v*0.5
 	var n:MeshInstance3D = s.node
 	n.position = Vector3(pos.x,pos.y+1.1,pos.z)
 	n.scale = Vector3.ONE*from_s
 	s.mat.set_shader_parameter("rim_tint",Vector3(rim.r,rim.g,rim.b))
-	s.mat.set_shader_parameter("strength",str_v)
+	s.mat.set_shader_parameter("strength",str_v*0.5)
 	s.mat.set_shader_parameter("fade",1.0)
 	s.mat.set_shader_parameter("mode",mode_i)
 	n.show()
@@ -937,8 +942,8 @@ func spawn_dust_ring(pos:Vector3,core:Color,mid:Color,smoke:Color,to_s:=9.2,dur:
 	dust_cursor = (dust_cursor+1)%dust_rings.size()
 	s.age = 0.0
 	s.max = dur
-	s.from = to_s*0.22
-	s.to = to_s
+	s.from = to_s*0.22*RING_SCALE
+	s.to = to_s*RING_SCALE
 	var n:MeshInstance3D = s.node
 	n.position = Vector3(pos.x,0.09,pos.z)
 	n.rotation.y = randf()*TAU
@@ -947,7 +952,7 @@ func spawn_dust_ring(pos:Vector3,core:Color,mid:Color,smoke:Color,to_s:=9.2,dur:
 	s.mat.set_shader_parameter("mid_col",Vector3(mid.r,mid.g,mid.b)*0.94)
 	var sm_d := smoke.darkened(0.22)
 	s.mat.set_shader_parameter("smoke_col",Vector3(sm_d.r,sm_d.g,sm_d.b))
-	s.mat.set_shader_parameter("opacity",0.82)
+	s.mat.set_shader_parameter("opacity",0.50)
 	s.mat.set_shader_parameter("progress",0.0)
 	n.show()
 
@@ -2180,7 +2185,7 @@ func spawn_circle(pos:Vector3,size:float,pri:Color,sec:Color,style_i:int,dur:=0.
 	var n:MeshInstance3D = slot.node
 	n.position = pos+Vector3.UP*0.07
 	n.rotation = tilt_rot
-	n.scale = Vector3(size,1.0,size)
+	n.scale = Vector3(size,1.0,size)*Vector3(SEAL_SCALE,1.0,SEAL_SCALE)
 	slot.mat.set_shader_parameter("primary_col",Vector3(pri.r,pri.g,pri.b))
 	slot.mat.set_shader_parameter("secondary_col",Vector3(sec.r,sec.g,sec.b))
 	slot.mat.set_shader_parameter("style",style_i)
@@ -2233,9 +2238,9 @@ func spawn_bolts(pos:Vector3,col:Color,dur:=0.32,scale_v:=1.0):
 func spawn_aftermath(pos:Vector3,size:float,pri:Color,sec:Color,style_i:int):
 	if reduced: return
 	aftermath_age = 0.0
-	aftermath_max = 2.4
+	aftermath_max = 1.1
 	aftermath_mesh.position = pos+Vector3.UP*0.045
-	aftermath_mesh.scale = Vector3(size,1.0,size)
+	aftermath_mesh.scale = Vector3(size*0.62,1.0,size*0.62)
 	aftermath_mat.set_shader_parameter("primary_col",Vector3(pri.r,pri.g,pri.b)*0.82)
 	aftermath_mat.set_shader_parameter("secondary_col",Vector3(sec.r,sec.g,sec.b)*0.75)
 	aftermath_mat.set_shader_parameter("style",style_i)
@@ -2248,7 +2253,7 @@ func spawn_flash(pos:Vector3,col:Color,energy:=4.2,dur:=0.36):
 	if reduced: return
 	flash_age = 0.0
 	flash_max = dur
-	flash_energy = clampf(energy,0.5,3.6)
+	flash_energy = clampf(energy*0.5,0.3,1.7)
 	flash_light.position = pos+Vector3.UP*1.65
 	flash_light.light_color = col
 	flash_light.light_energy = flash_energy
@@ -2258,7 +2263,7 @@ func spawn_hero_elem_light(pos:Vector3,col:Color,energy:=2.6,dur:=0.38):
 	if reduced: return
 	hero_elem_age = 0.0
 	hero_elem_max = maxf(0.12,dur)
-	hero_elem_energy = clampf(energy,0.4,3.2)
+	hero_elem_energy = clampf(energy*0.6,0.3,1.8)
 	hero_elem_light.position = pos + Vector3.UP * 1.35
 	hero_elem_light.light_color = col
 	hero_elem_light.light_energy = hero_elem_energy
@@ -2322,10 +2327,11 @@ func on_event(e,d):
 			spawn_distortion(pos,Color("ffd068"),0.45,4.2,0.20,0.022,0)
 			spawn_flash(pos,Color("ffc254"),2.5,0.20)
 		"haki_clash":
-			spawn_ground_shock(pos,Color("e01438"),Color("ffd068"),0.72)
-			spawn_ground_arcs(pos,Color("ff1a3c"),Color("fff0e0"),0.58)
-			spawn_distortion(pos,Color("ff1a3c"),0.8,9.2,0.42,0.036)
-			spawn_flash(pos,Color("ff2442"),3.1,0.34)
+			# Va chạm nặng: bụi và một vành sáng nhạt. Màu đỏ chỉ dành cho vùng nguy hiểm.
+			spawn_dust_ring(pos,Color("efe4d2"),Color("8d7a68"),Color("241d22"),7.4,0.46)
+			spawn_combat_sparks(pos+Vector3.UP*1.1,Vector3.UP,Color("ffc070"))
+			spawn_distortion(pos,Color("ffd9a0"),0.8,7.2,0.34,0.030)
+			spawn_flash(pos,Color("ffb870"),2.4,0.26)
 		"soru_warp":
 			spawn_dust_ring(pos,Color("b8f8ff"),Color("42c4e8"),Color("122238"),4.4,0.28)
 		"soru_burst":
@@ -2333,8 +2339,7 @@ func on_event(e,d):
 			spawn_flash(pos,Color("ff6a24"),2.4,0.24)
 		"strike":
 			if d.fierce_ai:
-				spawn_slash_cross(pos,Color("ffd8dc"),Color("ff2448"),Color("1a040c"),2,4.0,0.24)
-				spawn_dust_ring(pos,Color("ff94a8"),Color("522a38"),Color("140a12"),5.6,0.38)
+				spawn_slash_cross(pos,Color("ffe2d2"),Color("ff5a3c"),Color("1a060c"),1,4.0,0.20)
 		"tech_burst":
 			# 1: Nguyet Tram — Crisp Traveling Frost-Moon Blade Wave from Hero Sword Tip
 			var o_b:Vector3 = w12_last_sword_tip if w12_has_sword_tip else (d.hero + Vector3.UP * 1.25)
@@ -2437,6 +2442,9 @@ func on_event(e,d):
 			spawn_distortion(pos,Color("e82068"),0.7,7.6,0.38,0.040)
 			spawn_aftermath(pos,5.8,Color("e82068"),Color("c46bff"),4)
 			spawn_flash(pos,Color("e82068"),2.8,0.30)
+		"reaction":
+			# Hai nguyên tố gặp nhau xảy ra liên tục, nên chỉ một chớp sáng.
+			spawn_flash(pos,e.get("color",Color("ffd9a0")),3.0,0.24)
 		"tech_blackhole":
 			# 19: Ho Den — Gravitational Funnel + Low Domain Rim
 			spawn_vortex_funnel(pos,Color("a844ff"),0.98)
@@ -2501,11 +2509,10 @@ func on_event(e,d):
 			spawn_flash(pos,Color("ff3e58"),2.4,0.18)
 		"tech_haki":
 			# 30: Ba Vuong Chan Thien — Crisp Low Ground Shock Rings + Black-Red Lightning Arcs
-			spawn_ground_shock(pos,Color("df1030"),Color("ffd068"),0.82)
-			spawn_ground_arcs(pos,Color("df1030"),Color("ffd480"),0.70)
-			spawn_distortion(pos,Color("ff1438"),0.9,10.2,0.46,0.040)
-			spawn_aftermath(pos,7.8,Color("df1438"),Color("24030c"),3)
-			spawn_flash(pos,Color("e81838"),3.0,0.34)
+			spawn_ground_shock(pos,Color("7a6cff"),Color("e8e2ff"),0.62)
+			spawn_ground_arcs(pos,Color("7a6cff"),Color("f0ecff"),0.50)
+			spawn_distortion(pos,Color("b0a4ff"),0.9,8.0,0.40,0.034)
+			spawn_flash(pos,Color("9a8cff"),2.6,0.30)
 		"tech_strings":
 			# 31: Thien Tuyen Doan Khong — Bespoke 8-Anchor Converging Razor Tether Web + Weapon Launch Streak!
 			var o_st:Vector3 = w12_last_sword_tip if w12_has_sword_tip else (d.hero + Vector3.UP * 1.2)
@@ -2880,7 +2887,7 @@ func advance(dt:float):
 		else:
 			var cu := clampf(clash_starburst_age / clash_starburst_max,0.0,1.0)
 			var env := smoothstep(0.0,0.10,cu) * (1.0 - smoothstep(0.42,1.0,cu))
-			var sc := lerpf(0.55,1.65,smoothstep(0.0,0.45,cu))
+			var sc := lerpf(0.40,1.05,smoothstep(0.0,0.45,cu))
 			clash_starburst_rig.scale = Vector3.ONE * sc
 			clash_starburst_rig.rotation.z += dt * 2.1
 			clash_spark_mat.albedo_color = Color(1.0,0.86,0.48,0.92 * env)
@@ -2953,7 +2960,7 @@ func advance(dt:float):
 			var env_k := smoothstep(0.0,0.08,ku) * (1.0 - smoothstep(0.58,1.0,ku))
 			var ring_t := smoothstep(0.26,0.92,ku)
 			w7_skyblade_ring.visible = ku >= 0.25
-			w7_skyblade_ring.scale = Vector3.ONE * lerpf(0.6,5.4,1.0 - pow(1.0 - ring_t,2.2))
+			w7_skyblade_ring.scale = Vector3.ONE * lerpf(0.6,3.4,1.0 - pow(1.0 - ring_t,2.2))
 			w7_skyblade_mat.set_shader_parameter("fade",env_k)
 			w7_skyblade_edge.set_shader_parameter("fade",env_k)
 	if w7_dragon_age >= 0.0:
@@ -3030,7 +3037,7 @@ func advance(dt:float):
 		else:
 			var mu := clampf(w7_domain_age / w7_domain_max,0.0,1.0)
 			var ease_m := 1.0 - pow(1.0 - mu,2.6)
-			var rad_m := lerpf(1.2,10.5,ease_m)
+			var rad_m := lerpf(1.0,6.0,ease_m)
 			w7_domain_rig.scale = Vector3(rad_m,rad_m * 0.55,rad_m)
 			w7_domain_ring.rotation.y += dt * 4.6
 			w7_domain_mat.set_shader_parameter("fade",1.0 - smoothstep(0.32,1.0,mu))
@@ -3073,12 +3080,12 @@ func advance(dt:float):
 			var rru := clampf(w8_shock_age / w8_shock_max,0.0,1.0)
 			var ease_r := 1.0 - pow(1.0 - rru,2.8)
 			for ri in w8_shock_rings.size():
-				var r_sc := lerpf(0.85 if ri == 0 else 0.45,11.8 if ri == 0 else 7.6,ease_r)
+				var r_sc := lerpf(0.85 if ri == 0 else 0.45,6.2 if ri == 0 else 4.0,ease_r)
 				w8_shock_rings[ri].scale = Vector3(r_sc,1.0,r_sc)
 			for bi in w8_shock_bolts.size():
 				var bn:Node3D = w8_shock_bolts[bi]
 				var ba := float(bi) * TAU / 8.0
-				var rad_b := lerpf(1.4,8.4,ease_r)
+				var rad_b := lerpf(1.2,4.6,ease_r)
 				bn.position = Vector3(sin(ba) * rad_b,0.24 + float(bi % 2) * 0.28,cos(ba) * rad_b)
 				bn.scale = Vector3(1.0,1.0,lerpf(0.45,1.35,sin(rru * PI)))
 			var fade_r := 1.0 - smoothstep(0.45,1.0,rru)

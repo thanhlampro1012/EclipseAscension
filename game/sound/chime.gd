@@ -365,10 +365,8 @@ func _exit_tree():
 	ui.stream = null
 	music.stream = null
 	ambient.stream = null
-	if score:
-		for si in score.stream_count:
-			score.set_sync_stream(si,null)
-		score.stream_count = 0
+	# Luồng âm thanh có thể còn trộn bản nhạc này: chỉ nhả tham chiếu, đừng tháo từng lớp ra.
+	score = null
 	p2_pulse_stream = null
 	default_ambient = null
 	default_wings = null

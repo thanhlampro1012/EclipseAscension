@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1")
 id = "fall"
-title = "Thiên thạch"
+title = "Sao rơi"
 kind = "seal"
 contact_tick = 68
 recover = 59

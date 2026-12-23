@@ -6,91 +6,91 @@ extends RefCounted
 # - Tracks cumulative clear time, total reactions, peak Style Rank & active buffs
 
 const FLOORS := [
-	{"id":"knight","floor":1,"subtitle":"TẦNG I · HỘ VỆ NHẬT THỰC"},
-	{"id":"duelist","floor":2,"subtitle":"TẦNG II · SONG KIẾM NGUYỆT CƠ"},
-	{"id":"shogun","floor":3,"subtitle":"TẦNG III · HUYẾT TƯỚNG QUÂN"},
-	{"id":"sky_wyvern","floor":4,"subtitle":"TẦNG IV · THIÊN LONG BÃO TỐ"},
-	{"id":"eldritch","floor":5,"subtitle":"TẦNG V · ĐA NHÃN HƯ KHÔNG ĐẾ"}
+	{"id":"knight","floor":1,"subtitle":"Tầng một"},
+	{"id":"duelist","floor":2,"subtitle":"Tầng hai"},
+	{"id":"shogun","floor":3,"subtitle":"Tầng ba"},
+	{"id":"sky_wyvern","floor":4,"subtitle":"Tầng bốn"},
+	{"id":"eldritch","floor":5,"subtitle":"Tầng năm"}
 ]
 
 const ENDLESS_BOSSES := [
-	{"id":"shogun","name":"HUYẾT TƯỚNG QUÂN"},
-	{"id":"sky_wyvern","name":"THIÊN LONG BÃO TỐ"},
-	{"id":"arachnid","name":"HẮC NHỆN VỰC THẲM"},
-	{"id":"titan","name":"THÁI CỔ THẦN VƯƠNG"},
-	{"id":"duelist","name":"SONG KIẾM NGUYỆT CƠ"},
-	{"id":"eldritch","name":"ĐA NHÃN HƯ KHÔNG ĐẾ"}
+	{"id":"shogun","name":"Tướng Huyết Nguyệt"},
+	{"id":"sky_wyvern","name":"Thiên Long"},
+	{"id":"arachnid","name":"Nhện Đen"},
+	{"id":"titan","name":"Vua Cổ"},
+	{"id":"duelist","name":"Nữ Kiếm Khách"},
+	{"id":"eldritch","name":"Kẻ Nhiều Mắt"}
 ]
 
 const CARDS := [
 	{
 		"id":"blade_fury",
-		"title":"KIẾM KHÍ BÙNG NỔ",
-		"tag":"TẤN CÔNG",
-		"desc":"+22% sát thương đòn kiếm & kỹ năng",
+		"title":"Đá mài",
+		"tag":"để đánh đau hơn",
+		"desc":"Mọi đòn và mọi chiêu đau hơn 22%.",
 		"color":Color("ff6b4a")
 	},
 	{
 		"id":"blood_eclipse",
-		"title":"HUYẾT MẠCH NHẬT THỰC",
-		"tag":"SINH TỒN",
-		"desc":"Hồi ngay +45 HP · +20% năng lượng Q",
+		"title":"Bát cháo nóng",
+		"tag":"để sống sót",
+		"desc":"Hồi 45 máu ngay. Năng lượng đầy nhanh hơn 20%.",
 		"color":Color("5ef2a8")
 	},
 	{
 		"id":"thunder_shatter",
-		"title":"PHÁ GIÁP THIÊN LÔI",
-		"tag":"NGUYÊN TỐ",
-		"desc":"+35% sát thương Phản ứng & +30% Phá giáp",
+		"title":"Lọ sấm",
+		"tag":"để nguyên tố nổ to",
+		"desc":"Khi hai nguyên tố gặp nhau, đau hơn 35% và giáp mỏng hơn.",
 		"color":Color("ffe259")
 	},
 	{
 		"id":"aegis_flow",
-		"title":"HỘ THÂN BẤT HOẠI",
-		"tag":"PHÒNG THỦ",
-		"desc":"Giảm 22% ST nhận · -40% hồi Đổi nhân vật",
+		"title":"Áo bông dày",
+		"tag":"để đỡ đòn",
+		"desc":"Trúng đòn đỡ đau 22%. Đổi người nhanh hơn 40%.",
 		"color":Color("5ef4ff")
 	},
 	{
 		"id":"sky_tempest",
-		"title":"BÃO KIẾM KHÔNG CHIẾN",
-		"tag":"KHÔNG CHIẾN",
-		"desc":"+40% sát thương Air Combo & Bổ xuống",
+		"title":"Đôi giày nhẹ",
+		"tag":"để đánh trên không",
+		"desc":"Đánh trên không và bổ xuống đau hơn 40%.",
 		"color":Color("88c8ff")
 	},
 	{
 		"id":"tag_thunder",
-		"title":"LÔI ĐÌNH NHẬP TRẬN",
-		"tag":"TỔ ĐỘI",
-		"desc":"Đòn Nhập Trận [C/V] gây ×2 ST & +14 Stagger",
+		"title":"Còi gọi bạn",
+		"tag":"để đổi người",
+		"desc":"Người vào thay đánh mạnh gấp đôi, đối thủ lung lay hơn.",
 		"color":Color("d67cff")
 	},
 	{
 		"id":"frost_phantom",
-		"title":"BĂNG ẢNH NÉ ĐÒN",
-		"tag":"NÉ CHUẨN",
-		"desc":"Né chuẩn tạo vụ nổ băng +42 ST & +14 Stagger",
+		"title":"Giày trượt băng",
+		"tag":"để né",
+		"desc":"Né đúng lúc thì băng nổ quanh đối thủ, 42 sát thương.",
 		"color":Color("6cf5ff")
 	},
 	{
 		"id":"sky_bolt",
-		"title":"THIÊN LÔI KẾT LIỄU",
-		"tag":"LIÊN KÍCH",
-		"desc":"Đòn cuối combo / Bổ xuống gọi sét +38 ST",
+		"title":"Cột thu lôi",
+		"tag":"để đánh liền tay",
+		"desc":"Nhát cuối của chuỗi chém gọi sét xuống, 38 sát thương.",
 		"color":Color("ffe95c")
 	},
 	{
 		"id":"crimson_siphon",
-		"title":"HUYẾT NGUYỆT HẤP TINH",
-		"tag":"KỸ NĂNG",
-		"desc":"Chiêu thức hồi +4 HP & +18% ST Kỹ Năng",
+		"title":"Bình trà gừng",
+		"tag":"để dùng chiêu",
+		"desc":"Mỗi lần dùng chiêu hồi 4 máu. Chiêu đau hơn 18%.",
 		"color":Color("ff4e86")
 	},
 	{
 		"id":"eclipse_sovereign",
-		"title":"NHẬT THỰC TỐI THƯỢNG",
-		"tag":"TUYỆT KỸ Q",
-		"desc":"Tung [Q] hoàn 28% năng lượng & +30% ST [Q]",
+		"title":"Mảnh gương cũ",
+		"tag":"để dùng chiêu cuối",
+		"desc":"Chiêu cuối đau hơn 30% và trả lại 28 năng lượng.",
 		"color":Color("ff9e38")
 	}
 ]
@@ -148,7 +148,7 @@ func current_floor_info() -> Dictionary:
 	return {
 		"id":String(eb.id),
 		"floor":fnum,
-		"subtitle":"THÁP VÔ TẬN · TẦNG %d · %s" % [fnum,String(eb.name)]
+		"subtitle":"Tầng %d, %s" % [fnum,String(eb.name)]
 	}
 
 func current_boss_id() -> String:

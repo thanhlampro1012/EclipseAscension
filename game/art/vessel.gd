@@ -666,7 +666,7 @@ func pose(d, time:float, opponent:Node3D=null,victory:=0.0):
 		match bid_s:
 			"fox": b_scale = 0.86
 			"duelist": b_scale = 0.94
-			"shogun": b_scale = 1.02
+			"shogun": b_scale = 1.30
 			"construct": b_scale = 1.88
 			"titan": b_scale = 2.22
 			_: b_scale = 1.58

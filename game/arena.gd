@@ -87,8 +87,12 @@ var stats := false
 var save_error := false
 var reward := ""
 var last_boss_medals := {}
+# Mã đối thủ vừa thắng lần đầu ở trận này, rỗng nếu đã thắng từ trước.
+var fresh_hour := ""
 const END_SECONDS := 0.85
 const ARENA_RADII := [12.0,24.0,35.0]
+# Đòn thưởng, phản ứng và tổ đội chỉ có ở màn chơi thật nên quái cần dày máu hơn bản luật gốc.
+const LIVE_HP_SCALE := 1.6
 var live_wide_default := false
 var finish_delay := 0.0
 var finish_duration := END_SECONDS
@@ -159,11 +163,9 @@ func _ready():
 	if live_wide_default:
 		assets.scan(true)
 	sound.assets = assets
-	profile.load_profile()
-	if live_wide_default and profile.deck==Duel.TechniqueSpec.DEFAULT_DECK:
+	# Bộ chiêu khởi đầu chỉ đặt cho hồ sơ mới. Lựa chọn đã lưu của người chơi luôn được giữ.
+	if not profile.load_profile() and live_wide_default:
 		profile.deck = Duel.TechniqueSpec.SHONEN_DECK.duplicate()
-	if live_wide_default and not profile.fierce_mode:
-		profile.fierce_mode = true
 	gear.profile = profile
 	controls.bindings.load_for(profile.controls_path())
 	sound.mix.load_for(profile.path)
@@ -227,7 +229,10 @@ func change(s:String,restart:=false):
 		hud.lesson = false
 		clear_afterimages()
 		synergy.reset_combat()
-	elif mode=="result" and tower.active and duel.outcome=="won":
+	# Đang leo tháp thì đoạn kết đợi tới lúc về sảnh, để không cắt ngang lượt leo.
+	if fresh_hour!="" and profile.hours()==Duel.ALL_ENCOUNTERS.size() and (mode=="title" or (winner and not tower.active)):
+		hud.epilogue = 0.0
+	if mode=="result" and tower.active and duel.outcome=="won":
 		var cleared_f := tower.current_floor_num()
 		var conquered_5f := tower.on_floor_cleared(duel.ticks,squad.total_reactions,style_rank.peak_rank_idx)
 		if live_wide_default:
@@ -324,7 +329,7 @@ func select_hero(idx:int):
 		if fx and fx.spectacle and not fx.reduced:
 			fx.spectacle.spawn_hero_elem_light(duel.ground(duel.hero),Color(String(h_st_fx[4])),2.2,0.55)
 		if hud != null:
-			hud.show_lobby_toast("CHIẾN BINH  ·  " + Duel.HeroSpec.NAMES[next_h].to_upper(),Duel.HeroSpec.ULT_TITLES[next_h],Color(String(h_st_fx[4])),1.85)
+			hud.show_lobby_toast(Duel.HeroSpec.NAMES[next_h],Duel.HeroSpec.TITLES[next_h],Color(String(h_st_fx[4])),1.85)
 	refresh(0,true)
 
 func cycle_squad_slot(slot_idx:int,step:=1):
@@ -342,7 +347,7 @@ func cycle_squad_slot(slot_idx:int,step:=1):
 func cycle_weapon_aura(step:=1):
 	var unlocked := tower_meta.unlocked_aura_ids()
 	if unlocked.size() <= 1:
-		hud.note = "Vượt Tầng 3 Tháp Nhật Thực để mở Aura Vũ Khí Huyền Thoại đầu tiên!"
+		hud.note = "Lên tầng 3 của tháp để có ánh kiếm đầu tiên."
 		hud.timer = 2.0
 		hud.queue_redraw()
 		return
@@ -351,7 +356,7 @@ func cycle_weapon_aura(step:=1):
 	if hero.star and hero.star.active_avatar:
 		hero.star.active_avatar.set_weapon_aura(aid)
 	var a_info:Dictionary = tower_meta.aura_info(aid)
-	hud.note = "AURA VŨ KHÍ: %s" % String(a_info.name).to_upper()
+	hud.note = "Ánh kiếm: %s" % a_info.name
 	hud.timer = 1.6
 	sound.play("card_pick")
 	refresh(0,true)
@@ -368,14 +373,14 @@ func continue_endless_tower() -> bool:
 func cycle_relic_slot(slot_i:int,step:=1):
 	var rid := tower_meta.cycle_relic_slot(slot_i,step)
 	var ri:Dictionary = tower_meta.relic_info(rid)
-	hud.note = "NHẬT ẤN Ô %d: %s — %s" % [slot_i + 1,String(ri.name).to_upper(),String(ri.desc)]
+	hud.note = "%s. %s" % [ri.name,ri.desc]
 	hud.timer = 2.0
 	sound.play("relic_equip")
 	hud.queue_redraw()
 
 func toggle_boss_modifier(mod_key:String):
 	if not tower_meta.toggle_modifier(mod_key): return
-	hud.note = "BIẾN THỂ THỬ THÁCH  ·  HỆ SỐ PHONG CÁCH ×%.2f" % tower_meta.modifier_style_mult()
+	hud.note = "Điểm đánh đẹp nhân %.2f" % tower_meta.modifier_style_mult()
 	hud.timer = 1.8
 	sound.play("ui")
 	hud.queue_redraw()
@@ -392,7 +397,7 @@ func cycle_weapon(step:int):
 	save_error = not profile.store()
 	sound.play("sheathe_click")
 	if mode == "title" and hud != null:
-		hud.show_lobby_toast("VŨ KHÍ  ·  " + Duel.WeaponSpec.NAMES[active_weapon_id()].to_upper(),"Đã trang bị cho " + Duel.HeroSpec.NAMES[profile.hero_id],hud.CYAN,1.65)
+		hud.show_lobby_toast(Duel.WeaponSpec.NAMES[active_weapon_id()],Duel.HeroSpec.NAMES[profile.hero_id]+" đang cầm",hud.CYAN,1.65)
 	refresh(0,true)
 
 func reload_custom_assets() -> Dictionary:
@@ -459,8 +464,7 @@ func _apply_boss_element(elem:String):
 	var kb := duel.boss + hit_dir * float(rx.knockback)
 	if kb.length() <= duel.radius - 1.2:
 		duel.boss = kb
-	fx.spectacle.on_event({"id":String(rx.vfx),"pos":duel.boss,"dir":hit_dir},duel)
-	fx.destruction.add_crater(duel.boss,2.9,"void" if String(rx.id) == "eclipse_burst" else "fire",duel.radius)
+	fx.spectacle.on_event({"id":String(rx.vfx),"pos":duel.boss,"dir":hit_dir,"color":rx.color},duel)
 	fx.destruction.spawn_debris(duel.boss,10,1.1)
 	sound.play("reaction")
 	sound.play(String(rx.sfx))
@@ -483,7 +487,7 @@ func perform_squad_swap(target_slot:int) -> bool:
 	var res:Dictionary = squad.swap_to(target_slot,tower.swap_cd_mult() * tower_meta.relic_swap_cd_mult())
 	if not bool(res.get("ok",false)):
 		return false
-	training_lab.record_input("ĐỔI",Color(res.color))
+	training_lab.record_input("đổi",Color(res.color))
 	# Leave a true 3D VRM ghost afterimage of the outgoing hero!
 	spawn_hero_afterimage(prev_col,0.44)
 	duel.hero_id = int(res.hero_id)
@@ -502,7 +506,7 @@ func perform_squad_swap(target_slot:int) -> bool:
 	if squad.is_shredded(): base_swap_dmg *= 1.25
 	var s_dmg := int(round(base_swap_dmg))
 	duel.bhp = maxi(1,duel.bhp - s_dmg)
-	training_lab.record_hit(s_dmg,"NHẬP TRẬN")
+	training_lab.record_hit(s_dmg,"Vào thay")
 	duel.stagger = mini(100,duel.stagger + 12 + (14 if tower.count_card("tag_thunder") > 0 else 0) + tower.stagger_bonus())
 	duel.energy = mini(100,duel.energy + int(round(10.0 * tower.energy_bonus_mult())))
 	duel.boss_flash = 5
@@ -518,9 +522,9 @@ func perform_squad_swap(target_slot:int) -> bool:
 		cam.punch(duel.toward(),0.20)
 	cam.shake = maxf(cam.shake,0.115)
 	var s_col:Color = Color(res.color)
-	hud.push_floater(duel.boss + Vector3.UP * 0.65,"NHẬP TRẬN %s! -%d" % [String(res.name).to_upper(),s_dmg],s_col,true)
-	hud.trigger_dialogue(String(res.name).to_upper(),"XUẤT TRẬN TỔ ĐỘI","Đến lượt ta tiếp chiêu — phá vỡ phòng tuyến!",false,1.35)
-	if style_rank.add_action("squad_swap_" + str(duel.hero_id),95.0 * tower_meta.modifier_style_mult(),"NHẬP TRẬN · " + String(res.name).to_upper()):
+	hud.push_floater(duel.boss + Vector3.UP * 0.65,str(s_dmg),s_col,true)
+	hud.trigger_dialogue(String(res.name),"",BattleLines.SWAP_LINES[clampi(duel.hero_id,0,7)],false,1.35)
+	if style_rank.add_action("squad_swap_" + str(duel.hero_id),95.0 * tower_meta.modifier_style_mult(),"đổi người"):
 		sound.play("rank_up")
 	synergy.add_gauge(18.0 * tower_meta.relic_synergy_gain_mult())
 	_apply_boss_element(String(res.elem))
@@ -535,7 +539,7 @@ func trigger_joint_burst() -> bool:
 		return false
 	sound.play("team_burst")
 	sound.play("haki_clash")
-	training_lab.record_input("G:HỢP KÍCH",hud.GOLD)
+	training_lab.record_input("G",hud.GOLD)
 	var b_heal := tower_meta.relic_burst_heal()
 	if b_heal > 0:
 		duel.hp = mini(duel.MAX_HP,duel.hp + b_heal)
@@ -548,9 +552,9 @@ func trigger_joint_burst() -> bool:
 		hitstop_t = maxf(hitstop_t,0.055)
 		cam.punch(duel.toward(),0.28)
 	cam.shake = maxf(cam.shake,0.16)
-	hud.push_floater(duel.boss + Vector3.UP * 1.45,"✦ HỢP KÍCH 3 VRM! ✦",hud.GOLD,true)
-	hud.trigger_dialogue("TỔ ĐỘI NHẬT THỰC","LIÊN HOÀN HỢP KÍCH","Cả ba cùng xuất chiêu — phá tan mọi phòng tuyến!",false,1.8)
-	if style_rank.add_action("joint_burst",210.0,"HỢP KÍCH 3 VRM!"):
+	hud.push_floater(duel.boss + Vector3.UP * 1.45,"Cả ba cùng đánh",hud.GOLD,true)
+	hud.trigger_dialogue("","","Cùng lúc nhé!",false,1.8)
+	if style_rank.add_action("joint_burst",210.0,"cả ba cùng đánh"):
 		sound.play("rank_up")
 	_handle_core_break(true)
 	return true
@@ -578,8 +582,8 @@ func _handle_core_break(is_burst:=false):
 			post_fx.pulse_impact_frame(0.84,hud.GOLD)
 		hitstop_t = maxf(hitstop_t,0.072)
 	cam.shake = maxf(cam.shake,0.15)
-	hud.push_floater(synergy.core_world_pos,"PHÁ LÕI YẾU ĐIỂM! -%d" % b_dmg,hud.GOLD,true)
-	if style_rank.add_action("core_break",180.0,"PHÁ LÕI PHA II!"):
+	hud.push_floater(synergy.core_world_pos,str(b_dmg),hud.GOLD,true)
+	if style_rank.add_action("core_break",180.0,"trúng chỗ yếu"):
 		sound.play("rank_up")
 
 func start_eclipse_tower():
@@ -602,7 +606,7 @@ func pick_tower_card(choice_idx:int) -> bool:
 			select_encounter(spec)
 			break
 	launch(false)
-	hud.note = "CHÚC PHÚC TẦNG %d: %s!" % [int(tower.current_floor_info().floor),String(chosen.title)]
+	hud.note = "Tầng %d. Mang theo %s." % [int(tower.current_floor_info().floor),String(chosen.title).to_lower()]
 	hud.timer = 2.0
 	return true
 
@@ -620,7 +624,7 @@ func _complete_photo_capture() -> String:
 	inspect_hide_hud = false
 	photo_hide_hud = false
 	if img == null:
-		photo_notice = "Không thể chụp khung hình!"
+		photo_notice = "Chưa chụp được, thử lại nhé."
 		photo_notice_t = 2.2
 		hud.queue_redraw()
 		return ""
@@ -634,9 +638,9 @@ func _complete_photo_capture() -> String:
 	var err := img.save_png(out_path)
 	if err == OK:
 		sound.play("shutter")
-		photo_notice = "ĐÃ LƯU ẢNH PNG: screenshots/" + out_path.get_file()
+		photo_notice = "Đã lưu vào screenshots/" + out_path.get_file()
 	else:
-		photo_notice = "Lỗi lưu ảnh PNG (mã %d)" % err
+		photo_notice = "Không lưu được ảnh (lỗi %d)" % err
 	photo_notice_t = 3.2
 	hud.queue_redraw()
 	return out_path if err == OK else ""
@@ -766,7 +770,6 @@ func start_sword_clash():
 	sound.play("haki_clash")
 	sound.duck_bgm(-7.5,0.90)
 	hud.trigger_impact_frame(0.055)
-	hud.trigger_dialogue("ĐẤU LỰC KIẾM!","SHONEN CLASH","Nhấn liên tục [J] / [F] / [Chuột trái] để phá thế Boss!",false,1.2)
 	cam.shake = maxf(cam.shake,0.15)
 	cam.punch(-clash_dir,0.28)
 
@@ -800,8 +803,8 @@ func step_sword_clash(dt:float):
 			sound.play("haki_clash")
 			sound.trigger_bgm_intensity(1.4)
 			hud.trigger_impact_frame(0.080)
-			hud.push_floater(clash_mid + Vector3.UP * 0.5,"THẮNG ĐẤU LỰC! -42",hud.CYAN,true)
-			if style_rank.add_action("clash_win",165.0,"THẮNG ĐẤU LỰC!"): sound.play("rank_up")
+			hud.push_floater(clash_mid + Vector3.UP * 0.5,"42",hud.CYAN,true)
+			if style_rank.add_action("clash_win",165.0,"đẩy được nó ra"): sound.play("rank_up")
 			cam.shake = 0.165
 		else:
 			var push_h := duel.ground(duel.hero) - clash_dir * 2.5
@@ -811,7 +814,7 @@ func step_sword_clash(dt:float):
 			duel.action = "idle"
 			fx.spectacle.on_event({"id":"soru_burst","pos":clash_mid,"dir":-clash_dir},duel)
 			sound.play("block")
-			hud.push_floater(clash_mid + Vector3.UP * 0.4,"BỊ ĐẨY LÙI!",hud.RED,false)
+			hud.push_floater(clash_mid + Vector3.UP * 0.4,"bị đẩy lùi",hud.RED,false)
 			cam.shake = 0.11
 
 func can_execute_finisher() -> bool:
@@ -820,7 +823,7 @@ func can_execute_finisher() -> bool:
 	var dist := duel.ground(duel.hero).distance_to(duel.boss)
 	if dist > 6.4:
 		return false
-	var low_hp:bool = duel.bhp <= maxi(1,int(float(duel.encounter.max_hp) * 0.16))
+	var low_hp:bool = duel.bhp <= maxi(1,int(float(duel.max_bhp) * 0.16))
 	return (duel.state in ["break","stun"]) or duel.stagger >= 95 or (low_hp and duel.state == "recover")
 
 func start_finisher():
@@ -844,7 +847,7 @@ func start_finisher():
 		hero.star.active_avatar.override_state = "finisher"
 	fx.spectacle.on_event({"id":"soru_warp","pos":h_g,"dir":finisher_dir},duel)
 	sound.play("dash")
-	hud.trigger_dialogue(duel.HeroSpec.NAMES[clampi(duel.hero_id,0,duel.HeroSpec.COUNT-1)].to_upper(),"TRẢM KẾT LIỄU · EXECUTION","Khoảnh khắc sơ hở — dứt điểm không khoan nhượng!",false,1.35)
+	hud.trigger_dialogue("","",BattleLines.FINISH_LINE,false,1.35)
 
 func step_finisher(dt:float):
 	finisher_timer = maxf(0.0,finisher_timer - dt)
@@ -882,8 +885,8 @@ func step_finisher(dt:float):
 		if bool(p_hit.broken): sound.play("pillar_break")
 		sound.play("break")
 		hud.trigger_impact_frame(0.072,hud.GOLD,"finisher")
-		hud.push_floater(duel.boss + Vector3.UP * 0.85,"TRẢM KẾT LIỄU! -%d" % dmg,hud.GOLD,true)
-		if style_rank.add_action("finisher",220.0,"TRẢM KẾT LIỄU!"): sound.play("rank_up")
+		hud.push_floater(duel.boss + Vector3.UP * 0.85,str(dmg),hud.GOLD,true)
+		if style_rank.add_action("finisher",220.0,"kết liễu"): sound.play("rank_up")
 		cam.shake = 0.18
 		if duel.bhp <= 0:
 			duel.outcome = "won"
@@ -896,14 +899,34 @@ func step_finisher(dt:float):
 			hero.star.active_avatar.override_state = ""
 		duel.action = "idle"
 		if duel.outcome == "won":
-			if not duel.training:
-				var previous := profile.cleared()
-				if profile.record(duel.encounter.id,duel.assist,duel.ticks):
-					if profile.cleared()>previous: reward = Profile.REWARDS[previous]
-					save_error = not profile.store()
-				if live_wide_default:
-					last_boss_medals = tower_meta.record_boss_victory(duel.encounter.id,duel.ticks,style_rank.peak_rank_idx,duel.hits,duel.parries)
+			if not duel.training: _record_win()
 			_begin_ending_cinematic()
+
+func _record_win():
+	var previous := profile.cleared()
+	fresh_hour = "" if profile.beaten(duel.encounter.id) else duel.encounter.id
+	if profile.record(duel.encounter.id,duel.assist,duel.ticks):
+		if profile.cleared()>previous: reward = Profile.REWARDS[previous]
+		save_error = not profile.store()
+	if live_wide_default:
+		last_boss_medals = tower_meta.record_boss_victory(duel.encounter.id,duel.ticks,style_rank.peak_rank_idx,duel.hits,duel.parries)
+
+# Giờ chưa lấy lại đầu tiên sau giờ hiện tại. Đủ cả thì đi tiếp vòng nữa.
+func next_encounter() -> int:
+	var now := Duel.ALL_ENCOUNTERS.find(duel.encounter)
+	for step in range(1,Duel.ALL_ENCOUNTERS.size()+1):
+		var i := posmod(now+step,Duel.ALL_ENCOUNTERS.size())
+		var id:String = Duel.ALL_ENCOUNTERS[i].id
+		if profile.unlocked(id) and not profile.beaten(id): return i
+	return posmod(now+1,Duel.ALL_ENCOUNTERS.size())
+
+func close_epilogue():
+	hud.epilogue = -1.0
+	fresh_hour = ""
+	if mode=="result":
+		change("title")
+		select_encounter(duel.encounter)
+	hud.queue_redraw()
 
 func _begin_ending_cinematic():
 	change("ending")
@@ -924,7 +947,6 @@ func _begin_ending_cinematic():
 			sound.play("sheathe_click")
 			sound.play_voice(false,"",duel.hero_id,"victory")
 			sound.duck_bgm(-9.0,1.15)
-		hud.push_floater(duel.boss + Vector3.UP * 1.15,"TRẢM DIỆT · %s!" % duel.encounter.title.to_upper(),hud.GOLD,true)
 	else:
 		finish_duration = END_SECONDS
 		finish_delay = END_SECONDS
@@ -959,29 +981,27 @@ func select_encounter(spec:Duel.EncounterSpec):
 		monstrosities.use_custom_models = live_wide_default
 		monstrosities.set_creature(spec.id if is_monster else "")
 		monstrosities.reduced = fx.reduced
-	var use_humanoid_kirin:bool = live_wide_default and spec.id == "kirin"
-	if duel.furnace and not is_monster and not use_humanoid_kirin and not dragon:
+	if duel.furnace and not is_monster and not dragon:
 		dragon = Drake.new()
 		dragon.assets = assets
-		dragon.use_custom_models = live_wide_default
+		dragon.use_custom_models = false
 		add_child(dragon)
 	if dragon:
 		dragon.assets = assets
-		dragon.use_custom_models = live_wide_default
-		dragon.visible = duel.furnace!=null and not is_monster and not use_humanoid_kirin
+		dragon.use_custom_models = false
+		dragon.visible = duel.furnace!=null and not is_monster
 		dragon.reduced = fx.reduced
-	var use_humanoid_mirror:bool = live_wide_default and spec.id in ["behemoth","archon"] and assets.boss_path_for(spec.id) != ""
-	if duel.mirrors and not is_monster and not use_humanoid_mirror and not empress:
+	if duel.mirrors and not is_monster and not empress:
 		empress = Empress.new()
 		empress.assets = assets
-		empress.use_custom_models = live_wide_default
+		empress.use_custom_models = false
 		add_child(empress)
 	if empress:
 		empress.assets = assets
-		empress.use_custom_models = live_wide_default
-		empress.visible = duel.mirrors!=null and not is_monster and not use_humanoid_mirror
+		empress.use_custom_models = false
+		empress.visible = duel.mirrors!=null and not is_monster
 		empress.reduced = fx.reduced
-	knight.visible = not is_monster and (use_humanoid_kirin or use_humanoid_mirror or (duel.furnace==null and duel.mirrors==null))
+	knight.visible = not is_monster and duel.furnace==null and duel.mirrors==null
 	stage.select_arena(duel.furnace!=null,duel.mirrors,spec.map_theme,duel.radius)
 	sound.configure_reverb_for_theme(spec.map_theme,duel.furnace!=null,duel.mirrors!=null)
 	stage.sync_custom_map(assets,spec.map_theme,spec.id)
@@ -999,7 +1019,7 @@ func select_encounter(spec:Duel.EncounterSpec):
 	else:
 		entrance.clear()
 	if mode == "title" and hud != null:
-		hud.show_lobby_toast(spec.title.to_upper(),spec.arena + "  ·  Ø%dm" % int(round(duel.radius * 2.0)),hud.BOSS_ACCENTS.get(spec.id,hud.GOLD),1.85)
+		hud.lobby_toast_t = 0.0
 	refresh(0,true)
 
 func launch(training:bool, pattern_seed:int = randi(),drill:String="",lesson:=false):
@@ -1064,6 +1084,9 @@ func launch(training:bool, pattern_seed:int = randi(),drill:String="",lesson:=fa
 		if hp_sc > 1.01:
 			duel.max_bhp = int(round(float(duel.max_bhp) * hp_sc))
 			duel.bhp = duel.max_bhp
+	elif live_wide_default and not training:
+		duel.max_bhp = int(round(float(duel.max_bhp) * LIVE_HP_SCALE))
+		duel.bhp = duel.max_bhp
 	if live_wide_default and not training and tower_meta.mod_phase2:
 		duel.phase = 2
 	fx.destruction.setup_pillars(duel.radius,live_wide_default and duel.radius > 13.0,duel.encounter.map_theme)
@@ -1102,8 +1125,8 @@ func launch(training:bool, pattern_seed:int = randi(),drill:String="",lesson:=fa
 	finish_delay = 0
 	change("play",true)
 	if duel.fierce_ai and BattleLines.BOSS_INTRO_LINES.has(duel.encounter.id):
-		var b_intro:Array = BattleLines.BOSS_INTRO_LINES[duel.encounter.id]
-		hud.trigger_dialogue(String(b_intro[0]),"UY ÁP KHAI TRẬN",String(b_intro[1]),true,2.4)
+		var b_intro:String = BattleLines.BOSS_INTRO_LINES[duel.encounter.id]
+		hud.trigger_dialogue(duel.encounter.title,"",b_intro,true,4.6)
 		sound.play_voice(true,duel.encounter.id,duel.hero_id,"ult")
 		if hero.star and hero.star.active_avatar:
 			hero.star.active_avatar.trigger_surprise(0.55)
@@ -1111,6 +1134,9 @@ func launch(training:bool, pattern_seed:int = randi(),drill:String="",lesson:=fa
 	refresh(0,true)
 
 func handle(key:int):
+	if hud.epilogue>=0.0:
+		if hud.epilogue>3.0 and key in [KEY_ENTER,KEY_KP_ENTER,KEY_SPACE,KEY_ESCAPE]: close_epilogue()
+		return
 	var lost := mode=="result" and duel.outcome=="lost"
 	if key==KEY_V and (mode=="title" or lost or (duel.training and mode in ["pause","result"])):
 		if profile.unlocked(duel.encounter.id):
@@ -1131,7 +1157,7 @@ func handle(key:int):
 		return
 	if key==KEY_F11 and mode in ["title","pause"]:
 		var cnt := reload_custom_assets()
-		hud.note = "Nạp lại Asset: %d Hero · %d Boss · %d Anim · %d Âm thanh" % [int(cnt.heroes),int(cnt.bosses),int(cnt.animations),int(cnt.audio)]
+		hud.note = "Đã nạp lại %d nhân vật, %d đối thủ, %d chuyển động, %d âm thanh" % [int(cnt.heroes),int(cnt.bosses),int(cnt.animations),int(cnt.audio)]
 		hud.timer = 1.6
 		hud.queue_redraw()
 		return
@@ -1219,7 +1245,7 @@ func handle(key:int):
 		continue_endless_tower()
 		return
 	if mode=="result" and duel.outcome=="won" and live_wide_default and not tower.active and not duel.training and key in [KEY_ENTER,KEY_KP_ENTER]:
-		cycle_encounter(1)
+		select_encounter(Duel.ALL_ENCOUNTERS[next_encounter()])
 		launch(false,randi())
 		return
 	if mode=="result" and tower.active and tower.picking_card and key in [KEY_1,KEY_2,KEY_3]:
@@ -1468,15 +1494,13 @@ func _input(event):
 				hud.lobby_panel = "none"
 				hud.queue_redraw()
 				return
-			if hud.LOBBY_HERO.has_point(pt_m):
-				cycle_hero(1)
-				return
 			var h_pick:int = hud.click_hero_portrait(pt_m)
 			if h_pick >= 0:
 				select_hero(h_pick)
 				return
-			if hud.LOBBY_WEAPON.has_point(pt_m):
-				cycle_weapon(1)
+			var w_pick:int = hud.click_weapon(pt_m)
+			if w_pick >= 0:
+				cycle_weapon(w_pick-active_weapon_id())
 				return
 			if hud.LOBBY_SKILLS.has_point(pt_m):
 				hud.lobby_panel = "none"
@@ -1529,10 +1553,11 @@ func _input(event):
 			return
 		# Default Clean Sảnh Chờ (lobby_panel == "none")
 		if hud.LOBBY_HELP.has_point(pt_m):
-			hud.show_onboarding = true
+			if profile.hours()==Duel.ALL_ENCOUNTERS.size(): hud.epilogue = 0.0
+			else: hud.show_onboarding = true
 			hud.queue_redraw()
 			return
-		if hud.LOBBY_MENU_PILL.has_point(pt_m) or hud.LOBBY_NAV_MENU.has_point(pt_m):
+		if hud.LOBBY_NAV_MENU.has_point(pt_m):
 			hud.lobby_panel = "menu"
 			hud.queue_redraw()
 			return
@@ -1552,6 +1577,10 @@ func _input(event):
 			return
 		if hud.LOBBY_NAV_TRAIN.has_point(pt_m):
 			handle(KEY_T)
+			return
+		var hour:int = hud.click_hour(pt_m)
+		if hour>=0:
+			select_encounter(Duel.ALL_ENCOUNTERS[hour])
 			return
 		if hud.LOBBY_BOSS_PREV.has_point(pt_m):
 			cycle_encounter(-1)
@@ -1574,6 +1603,14 @@ func _input(event):
 		match r_act:
 			"retry": handle(KEY_R); return
 			"next": handle(KEY_ENTER); return
+			"lobby": handle(KEY_M); return
+	if mode=="pause" and not battle_photo_mode and not (menu.visible or practice.visible or hud.skill_bar.open or studio.open) and event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT:
+		match hud.click_pause(event.position):
+			"resume": handle(KEY_ESCAPE); return
+			"again": handle(KEY_R); return
+			"skills": handle(KEY_N); return
+			"controls": handle(KEY_C); return
+			"photo": toggle_battle_photo_mode(); return
 			"lobby": handle(KEY_M); return
 	if mode=="play" and live_wide_default and event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_MIDDLE:
 		perform_squad_swap(squad.next_partner_slot(1))
@@ -1726,8 +1763,8 @@ func drive():
 				sound.play_spatial(cue,e.pos,cam.global_position,cam.global_transform.basis.x,duel.move)
 			else:
 				sound.play(cue,duel.move)
-		if e.id in ["haki_clash","tech_haki","tech_kingslam"] or (e.id=="totality" and duel.hero_id>0):
-			hud.trigger_impact_frame(0.072 if e.id in ["totality","tech_kingslam"] else 0.058)
+		if e.id=="totality" and duel.hero_id>0:
+			hud.trigger_impact_frame(0.072)
 		if live_wide_default and not cam.calm and not cam.reduced:
 			if e.id == "parry":
 				var p_mid:Vector3 = duel.ground(duel.hero).lerp(duel.boss,0.5) + Vector3.UP * 1.2
@@ -1748,15 +1785,14 @@ func drive():
 					fx.spectacle.spawn_ground_arcs(p_mid,Color("ffd052"),Color("fff8e0"),0.52)
 					if not cam.reduced and not cam.calm:
 						post_fx.pulse_impact_frame(0.78,hud.GOLD)
-					hud.push_floater(p_mid + Vector3.UP * 0.55,"LIÊN PHẢN ×3 · PHÁ THẾ!",hud.GOLD,true)
+					hud.push_floater(p_mid + Vector3.UP * 0.55,"phản ba lần, vỡ thế",hud.GOLD,true)
 				elif "×2" in pc_txt:
 					cam.trigger_parry_snap(p_mid,pc_sign)
-					hud.push_floater(p_mid + Vector3.UP * 0.48,"LIÊN PHẢN ×2!",hud.CYAN,true)
+					hud.push_floater(p_mid + Vector3.UP * 0.48,"phản hai lần",hud.CYAN,true)
 				else:
 					cam.trigger_parry_snap(p_mid,pc_sign)
 				sound.duck_bgm(-5.5,0.45)
-				post_fx.pulse_chromatic(0.72,hud.GOLD,0.28)
-				post_fx.pulse_speedlines(0.82,Color("ff9e38"))
+				post_fx.pulse_chromatic(0.46,hud.GOLD,0.22)
 				fx.spectacle.on_event({"id":"parry_spark","pos":p_mid,"dir":duel.toward()},duel)
 			elif e.id == "totality":
 				ult_cam_t = ult_cam_max
@@ -1792,11 +1828,10 @@ func drive():
 			if hero.star and hero.star.active_avatar:
 				hero.star.active_avatar.trigger_hit_recoil(1.15 if raw_dmg >= 14 else 0.72)
 			var big_hit:bool = raw_dmg>=14 or duel.action in ["counter","heavy","plunge","totality","echo"] or duel.TechniqueSpec.is_tech_action(duel.action)
-			var disp_val := raw_dmg*118+((duel.ticks*13)%29)
 			var num_col := hud.CYAN if duel.action=="echo" else (hud.GOLD if big_hit else hud.WHITE)
-			hud.push_floater(duel.boss,str(disp_val)+("!" if raw_dmg>=24 else ""),num_col,big_hit)
+			hud.push_floater(duel.boss,str(raw_dmg),num_col,big_hit)
 			if duel.action=="counter":
-				hud.push_floater(duel.boss+Vector3.UP*0.48,"RIPOSTE",hud.GOLD,true)
+				hud.push_floater(duel.boss+Vector3.UP*0.48,"phản kích",hud.GOLD,false)
 			if live_wide_default:
 				var hit_dir:Vector3 = duel.toward()
 				# Wave-2/3 Bonus Damage: Superconduct Armor Shred + Air/Tower Blessing Multipliers + Style Rank Q Energy!
@@ -1827,16 +1862,16 @@ func drive():
 						total_hit_d += sb_d
 						fx.spectacle.on_event({"id":"tech_thunder","pos":duel.boss,"dir":hit_dir},duel)
 						sound.play("elem_lightning")
-						hud.push_floater(duel.boss + Vector3.UP * 1.15,"⚡ THIÊN LÔI -%d" % sb_d,Color("ffe95c"),true)
+						hud.push_floater(duel.boss + Vector3.UP * 1.15,str(sb_d),Color("ffe95c"),true)
 				training_lab.record_hit(total_hit_d,duel.action.to_upper())
 				var style_e := style_rank.energy_bonus_on_hit()
 				if style_e > 0:
 					duel.energy = mini(100,duel.energy + style_e)
 				var s_tag := "air_" + duel.action if duel.action in ["air1","air2","plunge"] else ("tech_" + str(duel.tech.active_id) if duel.TechniqueSpec.is_tech_action(duel.action) else duel.action)
 				var s_pts := (115.0 if duel.action == "plunge" else (78.0 if duel.action in ["air1","air2"] else (85.0 if big_hit else 42.0))) * tower_meta.modifier_style_mult()
-				if style_rank.add_action(s_tag,s_pts,"KHÔNG KÍCH!" if duel.action in ["air1","air2","plunge"] else ""):
+				if style_rank.add_action(s_tag,s_pts,"đánh trên không" if duel.action in ["air1","air2","plunge"] else ""):
 					sound.play("rank_up")
-				match_max_combo = maxi(match_max_combo,style_rank.combo)
+				match_max_combo = maxi(match_max_combo,duel.combo_hits)
 				match_reactions = maxi(match_reactions,squad.total_reactions)
 				# Apply elemental aura / trigger 4 Elemental Reactions on Boss!
 				var hit_elem := squad.element_for_tech(duel.tech.active_id) if duel.TechniqueSpec.is_tech_action(duel.action) else squad.active_element()
@@ -1861,21 +1896,20 @@ func drive():
 					cam.fov_pulse(7.4 if mega_hit else (4.4 if big_hit else 1.5))
 					if mega_hit:
 						cam.shake = maxf(cam.shake,0.155)
-						hud.trigger_impact_frame(0.080,el_col_hit)
-						post_fx.pulse_chromatic(0.72,el_col_hit,0.24)
-						post_fx.pulse_speedlines(0.86,el_col_hit)
+						if duel.action in ["totality","plunge"]:
+							hud.trigger_impact_frame(0.070,el_col_hit)
+							post_fx.pulse_speedlines(0.60,el_col_hit)
+						post_fx.pulse_chromatic(0.40,el_col_hit,0.12)
 						sound.duck_bgm(-5.0,0.60)
 						sound.play("finisher_impact")
 					elif big_hit:
 						cam.shake = maxf(cam.shake,0.092)
-						hud.trigger_impact_frame(0.052,el_col_hit)
-						post_fx.pulse_chromatic(0.40,el_col_hit,0.15)
 				if mega_hit or big_hit:
 					var kb := duel.boss + hit_dir * (1.12 if mega_hit else 0.72)
 					if kb.length() <= duel.radius - 1.2:
 						duel.boss = kb
 					var cr_kind := "ice" if hit_elem == "ice" else ("void" if hit_elem == "void" else ("thunder" if hit_elem == "thunder" else "fire"))
-					fx.destruction.add_crater(duel.boss,3.5 if mega_hit else 2.2,cr_kind,duel.radius)
+					if mega_hit: fx.destruction.add_crater(duel.boss,3.2,cr_kind,duel.radius)
 					fx.destruction.add_slash_scar(duel.boss,hit_dir,4.6 if mega_hit else 3.2,cr_kind,duel.radius)
 					fx.spectacle.spawn_hero_elem_light(duel.ground(duel.hero),el_col_hit,2.6 if mega_hit else 1.8,0.36)
 					fx.destruction.spawn_debris(duel.boss,11 if mega_hit else 5,1.25 if mega_hit else 0.78)
@@ -1884,31 +1918,30 @@ func drive():
 						sound.play("pillar_break" if bool(ph.broken) else "pillar_crack")
 						if bool(ph.broken):
 							duel.stagger = mini(100,duel.stagger + 22)
-							hud.push_floater(Vector3(ph.pos) + Vector3.UP * 1.4,"SẬP TRỤ ĐÁ!",hud.GOLD,true)
+							hud.push_floater(Vector3(ph.pos) + Vector3.UP * 1.4,"sập cột",hud.GOLD,true)
 		elif e.id=="parry":
-			hud.push_floater(duel.hero.lerp(duel.boss,0.45)+Vector3.UP*0.35,"PARRY",hud.GOLD,true)
+			hud.push_floater(duel.hero.lerp(duel.boss,0.45)+Vector3.UP*0.35,"phản!",hud.GOLD,true)
 			if live_wide_default:
 				synergy.add_gauge(14.0 * tower_meta.relic_synergy_gain_mult())
 				var pe := tower_meta.relic_parry_energy()
 				if pe > 0: duel.energy = mini(100,duel.energy + pe)
 				var ps := tower_meta.relic_parry_stagger()
 				if ps > 0: duel.stagger = mini(100,duel.stagger + ps)
-				if style_rank.add_action("parry",125.0 * tower_meta.modifier_style_mult(),"ĐOẠT ẤN HOÀN HẢO!"): sound.play("rank_up")
+				if style_rank.add_action("parry",125.0 * tower_meta.modifier_style_mult(),"phản chuẩn"): sound.play("rank_up")
 				knight.apply_impact_recoil(duel.toward(),0.85,0.07)
 				if not cam.reduced:
 					hitstop_t = maxf(hitstop_t,0.082)
 					cam.punch(-duel.toward(),0.22)
 			if (duel.hero_id>0 or duel.fierce_ai) and dialogue_cd <= 0.0:
-				hud.trigger_dialogue(duel.HeroSpec.NAMES[duel.hero_id].to_upper(),"ĐOẠT ẤN PHẢN ĐÒN",BattleLines.ART_LINES["parry"],false,1.35)
+				hud.trigger_dialogue("","",BattleLines.ART_LINES["parry"],false,1.35)
 				dialogue_cd = 5.0
 		elif e.id=="perfect":
 			if live_wide_default:
 				spawn_hero_afterimage(squad.element_color(squad.active_element()),0.45)
-				if style_rank.add_action("perfect_dodge",115.0 * tower_meta.modifier_style_mult(),"NÉ TÀN ẢNH!"): sound.play("rank_up")
+				if style_rank.add_action("perfect_dodge",115.0 * tower_meta.modifier_style_mult(),"né chuẩn"): sound.play("rank_up")
 				if synergy.trigger_matrix(tower_meta.relic_matrix_bonus_s()):
 					sound.play("matrix_slow")
 					post_fx.pulse_chromatic(0.75,Color("9a6bff"),0.28)
-					hud.push_floater(duel.hero + Vector3.UP * 1.45,"✦ SIÊU THỜI KHÔNG! ✦",Color("b280ff"),true)
 				# Phase 6D-1 Roguelike Blessing: Băng Ảnh Né Đòn (Perfect Dodge triggers Frost Shatter Burst!)
 				if tower.active and duel.bhp > 1:
 					var fp_d := tower.frost_phantom_damage()
@@ -1917,14 +1950,14 @@ func drive():
 						duel.stagger = mini(100,duel.stagger + 14)
 						fx.spectacle.on_event({"id":"tech_frost","pos":duel.boss,"dir":duel.toward()},duel)
 						sound.play("elem_ice")
-						hud.push_floater(duel.boss + Vector3.UP * 1.05,"❄ BĂNG ẢNH -%d" % fp_d,hud.CYAN,true)
+						hud.push_floater(duel.boss + Vector3.UP * 1.05,str(fp_d),hud.CYAN,true)
 			if (duel.hero_id>0 or duel.fierce_ai) and dialogue_cd <= 0.0:
-				hud.trigger_dialogue(duel.HeroSpec.NAMES[duel.hero_id].to_upper(),"TÀN ẢNH NÉ CHUẨN",BattleLines.ART_LINES["perfect"],false,1.35)
+				hud.trigger_dialogue("","",BattleLines.ART_LINES["perfect"],false,1.35)
 				dialogue_cd = 5.0
 		elif e.id=="boss_step":
-			hud.push_floater(e.pos+Vector3.UP*0.4,"ẢO ẢNH!",hud.RED,false)
+			pass
 		elif e.id=="break" and e.pos==duel.boss:
-			hud.push_floater(duel.boss+Vector3.UP*0.55,"VỠ GIÁP ×1.4",hud.CYAN,true)
+			hud.push_floater(duel.boss+Vector3.UP*0.55,"vỡ giáp",hud.CYAN,true)
 			if live_wide_default:
 				synergy.add_gauge(35.0)
 				knight.apply_impact_recoil(duel.toward(),1.18,0.095)
@@ -1971,59 +2004,51 @@ func drive():
 			# Wave-7D-2: Beat 1 Anticipation Pull (tight FOV dip + speedlines coil before strike releases!)
 			if not cam.reduced:
 				cam.fov_pulse(-4.0)
-				post_fx.pulse_speedlines(0.54,squad.element_color(squad.element_for_tech(int(duel.tech.active_id))))
+				post_fx.pulse_speedlines(0.24,squad.element_color(squad.element_for_tech(int(duel.tech.active_id))))
 		elif live_wide_default and (e.id in ["totality","tech_meteor","tech_inferno","tech_earth","tech_kingslam","tech_blackhole","tech_haki"]):
 			var p_sk:Dictionary = fx.destruction.hit_pillar_near(e.pos,3.4,duel.toward(),false)
 			if bool(p_sk.hit):
 				sound.play("pillar_break" if bool(p_sk.broken) else "pillar_crack")
 		if e.id=="totality":
 			var h_u:int = clampi(duel.hero_id,0,duel.HeroSpec.COUNT-1)
-			hud.trigger_dialogue(duel.HeroSpec.NAMES[h_u].to_upper(),duel.HeroSpec.ULT_TITLES[h_u],BattleLines.HERO_ULT_LINES[h_u],false,2.5)
+			hud.trigger_dialogue(duel.HeroSpec.NAMES[h_u],"",BattleLines.HERO_ULT_LINES[h_u],false,2.2)
 			if duel.hero_id>0 or duel.fierce_ai: sound.play_voice(false,"",h_u,"ult")
 			if live_wide_default and tower.active:
 				var ref_e := tower.ult_refund_energy()
 				if ref_e > 0:
 					duel.energy = mini(100,duel.energy + ref_e)
-					hud.push_floater(duel.hero + Vector3.UP * 1.45,"✦ HOÀN +%d%% Q" % ref_e,hud.GOLD,false)
+					hud.push_floater(duel.hero + Vector3.UP * 1.45,"+%d năng lượng" % ref_e,hud.GOLD,false)
 		elif e.id=="skill" and e.action in duel.WeaponSpec.ARTS and (duel.hero_id>0 or duel.fierce_ai) and dialogue_cd <= 0.0:
-			hud.trigger_dialogue(duel.HeroSpec.NAMES[duel.hero_id].to_upper(),duel.art_name(e.action),BattleLines.ART_LINES.get(e.action,""),false,1.65)
 			dialogue_cd = 5.0
 			sound.play_voice(false,"",duel.hero_id,"attack")
 		elif e.id=="shift" and BattleLines.BOSS_SHIFT_LINES.has(duel.encounter.id):
-			hud.trigger_dialogue(duel.encounter.title,"THỨC TỈNH PHA II",BattleLines.BOSS_SHIFT_LINES[duel.encounter.id],true,2.4)
+			hud.trigger_dialogue(duel.encounter.title,"",BattleLines.BOSS_SHIFT_LINES[duel.encounter.id],true,2.4)
 			if duel.hero_id>0 or duel.fierce_ai: sound.play_voice(true,duel.encounter.id,duel.hero_id,"ult")
 		elif duel.TechniqueSpec.is_tech_action(duel.action) and duel.age<=1 and e.id not in ["hit","hint","hurt","boss_step"] and dialogue_cd <= 0.0:
-			var sk_i:int = clampi(duel.tech.active_id,1,duel.TechniqueSpec.COUNT)
-			hud.trigger_dialogue(duel.HeroSpec.NAMES[duel.hero_id].to_upper(),duel.TechniqueSpec.NAMES[sk_i],BattleLines.TECH_LINES.get(sk_i,""),false,1.75)
 			dialogue_cd = 5.0
+			if duel.hero_id>0 or duel.fierce_ai: sound.play_voice(false,"",duel.hero_id,"attack")
 		if e.id=="hurt": hud.record_damage(duel,e.text,contact)
 		elif e.id=="echo":
-			echo = "Dư Ảnh · "+e.text
+			echo = "Trả "+e.text.to_lower()
 			if hud.lesson: hud.returned = true
-		elif e.id=="heal": healing = e.text+" HP"
+		elif e.id=="heal": healing = e.text+" máu"
 		elif e.text!="" and e.id not in ["warn","hit"]: notice = e.text
 	if echo!="" or notice!="":
 		hud.note = echo
-		if notice!="": hud.note += ("  •  " if echo!="" else "")+notice
-		if healing!="": hud.note += "  •  "+healing
+		if notice!="": hud.note += (", " if echo!="" else "")+(notice.to_lower() if echo!="" else notice)
+		if healing!="": hud.note += (", " if hud.note!="" else "")+healing
 		hud.timer = 0.81
 	if duel.outcome!="":
-		if duel.outcome=="won" and not duel.training:
-			var previous := profile.cleared()
-			if profile.record(duel.encounter.id,duel.assist,duel.ticks):
-				if profile.cleared()>previous: reward = Profile.REWARDS[previous]
-				save_error = not profile.store()
-			if live_wide_default:
-				last_boss_medals = tower_meta.record_boss_victory(duel.encounter.id,duel.ticks,style_rank.peak_rank_idx,duel.hits,duel.parries)
+		if duel.outcome=="won" and not duel.training: _record_win()
 		_begin_ending_cinematic()
-	elif live_wide_default and duel.fierce_ai:
+	elif live_wide_default:
 		# Wave-2 Direction H: Air-Combo Hang Suspension + Dash/Air VRM Ghost Afterimages!
 		if duel.action != last_hero_action:
 			if duel.action in ["dash","air1","air2","plunge","totality"] or duel.TechniqueSpec.is_tech_action(duel.action):
 				var el_c:Color = squad.element_color(squad.active_element())
 				spawn_hero_afterimage(el_c,0.36)
 				if duel.action in ["dash","plunge"]:
-					post_fx.pulse_speedlines(0.72 if duel.action == "dash" else 0.92,el_c)
+					post_fx.pulse_speedlines(0.30 if duel.action == "dash" else 0.62,el_c)
 				if live_wide_default and duel.action in ["light3","heavy","plunge","counter"]:
 					cam.punch(duel.toward(),0.22 if duel.action in ["heavy","plunge"] else 0.14)
 					if duel.action in ["heavy","plunge","counter"]:
@@ -2070,7 +2095,7 @@ func drive():
 				if not cam.reduced: hitstop_t = maxf(hitstop_t,0.088)
 				cam.shake = maxf(cam.shake,0.165)
 				hud.trigger_impact_frame(0.065)
-				hud.push_floater(Vector3(pb.pos) + Vector3.UP * 1.45,"SẬP TRỤ ĐÁ! BOSS CHOÁNG -35",hud.GOLD,true)
+				hud.push_floater(Vector3(pb.pos) + Vector3.UP * 1.45,"sập cột, nó choáng rồi",hud.GOLD,true)
 		# Trigger Interactive Shonen Sword Clash when Hero & Boss blades collide in active wind-up!
 		if clash_cooldown <= 0.0 and clash_timer <= 0.0 and knight.visible and dist_hb <= 4.6 and duel.state == "wind" and duel.left <= 10 and duel.action in ["light1","light2","light3","heavy","counter"] and duel.age <= 5:
 			start_sword_clash()
@@ -2098,7 +2123,7 @@ func drive():
 			fx.spectacle.on_event({"id":"soru_warp","pos":duel.boss,"dir":r_dir},duel)
 			duel.boss = r_dest
 			sound.play("dash")
-			hud.push_floater(duel.boss + Vector3.UP * 1.2,"ÁP SÁT PHA II!",hud.RED,false)
+			hud.push_floater(duel.boss + Vector3.UP * 1.2,"nó lao tới",hud.RED,false)
 			boss_rush_cd = 4.5
 
 func refresh(dt:float,snap:=false):
@@ -2304,7 +2329,7 @@ func _physics_process(dt):
 			var w_dmg := int(round(38.0 * tower.damage_bonus_mult() * tower.swap_dmg_mult() * tower_meta.relic_burst_dmg_mult()))
 			if squad.is_shredded(): w_dmg = int(round(float(w_dmg) * 1.25))
 			duel.bhp = maxi(1,duel.bhp - w_dmg)
-			training_lab.record_hit(w_dmg,"HỢP KÍCH 3 VRM")
+			training_lab.record_hit(w_dmg,"Cả ba")
 			duel.stagger = mini(100,duel.stagger + 16 + tower.stagger_bonus())
 			duel.boss_flash = 5
 			var pid_w:int = clampi(int(syn_evt.partner_id),0,duel.HeroSpec.COUNT - 1)
@@ -2313,7 +2338,7 @@ func _physics_process(dt):
 			sound.play("sword_heavy")
 			knight.apply_impact_recoil(duel.toward(),0.95,0.07)
 			cam.shake = maxf(cam.shake,0.12)
-			hud.push_floater(duel.boss + Vector3.UP * (0.75 + 0.35 * float(syn_evt.wave)),"HỢP KÍCH %s! -%d" % [duel.HeroSpec.NAMES[pid_w].to_upper(),w_dmg],w_col,true)
+			hud.push_floater(duel.boss + Vector3.UP * (0.75 + 0.35 * float(syn_evt.wave)),str(w_dmg),w_col,true)
 			_apply_boss_element(String(syn_evt.elem))
 		if live_wide_default and synergy.should_slow_boss_tick() and duel.state in ["wind","recover","approach"] and duel.left > 1:
 			duel.left += 1

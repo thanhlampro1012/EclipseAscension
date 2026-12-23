@@ -26,6 +26,7 @@ func vec(v):
 
 func inspect():
 	var scene = load("res://game/arena.tscn").instantiate()
+	scene.profile.path = "user://geometry-%d.cfg"%OS.get_process_id()
 	root.add_child(scene)
 	scene.set_physics_process(false)
 	scene.launch(true)

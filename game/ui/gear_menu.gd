@@ -1,6 +1,6 @@
 extends RefCounted
 
-const SLOTS = ["Vũ khí","Chủ động I","Chủ động II","Nội tại I","Nội tại II"]
+const SLOTS = ["Vũ khí","Kỹ năng bấm 1","Kỹ năng bấm 2","Luôn có 1","Luôn có 2"]
 const SkillSpec = preload("res://game/core/skill_spec.gd")
 const Profile = preload("res://game/core/profile.gd")
 const WEAPONS = preload("res://game/core/weapon_spec.gd").NAMES
@@ -15,10 +15,10 @@ const DETAILS = [
 	["Bổ xuống gần trụ để phá gương.","Không làm choáng Nữ Hoàng."],
 	["Thêm thời gian để phản kích.","Túi ấn chỉ còn hai chỗ."],
 	["Khi túi đầy, ấn tràn nạp thêm","năng lượng một lần mỗi chuỗi."],
-	["Bổ trúng sau hai nhát trên không","rút hồi né, vẫn còn ít nhất 12 tick."],
-	["Tận nhật phá thêm thế khi đứng","sát boss lúc đòn chạm."],
+	["Bổ trúng sau hai nhát trên không","thì né lại được sớm hơn."],
+	["Chiêu cuối làm lung lay thêm khi đứng","sát đối thủ lúc đòn chạm."],
 	["Vào Điện Gương với một ấn lửa.","Trả khi Dấu băng đang báo","để lùi vụ nổ 0,4 giây."],
-	["Tránh cả hai nhát của Kỵ Sĩ.","Lần trả ấn kế hồi máu một lần mỗi pha."]
+	["Tránh cả hai nhát của Kỵ Sĩ.","Lần trả ấn kế sẽ hồi máu."]
 ]
 const PAD_KEYS = {JOY_BUTTON_DPAD_UP:KEY_UP,JOY_BUTTON_DPAD_DOWN:KEY_DOWN,
 	JOY_BUTTON_DPAD_LEFT:KEY_LEFT,JOY_BUTTON_DPAD_RIGHT:KEY_RIGHT,
@@ -86,58 +86,33 @@ func input(event) -> bool:
 func draw(hud,d):
 	var pad:bool = hud.pad_hints
 	var progress := profile.cleared()
-	hud.draw_rect(Rect2(0,0,1280,720),Color("05091948"))
-	for rect in [Rect2(40,76,462,509),Rect2(842,76,398,509)]:
-		hud.draw_rect(rect,Color("081324f2"))
-		hud.draw_line(rect.position,rect.position+Vector2(rect.size.x,0),hud.GOLD,2)
-	hud.label(68,127,"TRANG BỊ",28,hud.GOLD)
-	hud.draw_rect(Rect2(315,99,163,42),Color("19414d"))
-	hud.label(396,126,("RB" if pad else "Tab")+"   Bộ "+str(editing+1)+" / 2",17,hud.CYAN,true)
+	hud.veil(0.9)
+	hud.ink(Vector2(64,72),"Trang bị",48,hud.WHITE,0,hud.gothic)
+	hud.plain_button("gm_set",Rect2(315,91,163,50),"Bộ %d"%(editing+1),"RB" if pad else "Tab",true)
 	for i in SLOTS.size():
-		var y := 166+58*i
-		var selected:bool = row==i
+		var r := Rect2(64,166+58*i,414,54)
+		var on:bool = row==i
+		var h:float = hud.slab("gm_%d"%i,r,on)
 		var id:int = draft[i]
-		var color:Color = hud.CYAN if selected else hud.WHITE
-		if selected: hud.draw_rect(Rect2(64,y,414,54),Color("174155"))
-		hud.label(79,y+33,SLOTS[i],17,color)
-		hud.label(331,y+33,WEAPONS[id] if i==0 else NAMES[id],19,color,true)
-		if selected and (i>0 or progress>=2):
-			hud.label(216,y+34,"‹",24,color,true)
-			hud.label(454,y+34,"›",24,color,true)
-		if i>0 and SkillSpec.unavailable(id,d.encounter.id)!="": hud.diamond(199,y+26,5,hud.GOLD)
-	var priority := "Ấn cũ nhất" if orders[editing] else "Ấn mới nhất"
-	if progress==0: hud.label(271,480,"Thắng Kỵ Sĩ để đổi thứ tự trả ấn",16,hud.GOLD,true)
-	else: hud.label(271,480,("Y" if pad else "F")+"    Ưu tiên    "+priority,17,hud.CYAN,true)
-	hud.draw_rect(Rect2(64,494,414,52),Color("19414d"))
-	hud.label(271,527,("A" if pad else "Enter")+"    Dùng bộ "+str(editing+1),19,hud.CYAN,true)
-	hud.label(867,121,d.encounter.arena.to_upper(),16,hud.GOLD)
+		var y := r.position.y+34
+		var off:bool = i>0 and SkillSpec.unavailable(id,d.encounter.id)!=""
+		hud.ink(Vector2(80,y),SLOTS[i],17,hud.DIM)
+		hud.ink(Vector2(331,y),WEAPONS[id] if i==0 else NAMES[id],21,hud.RED if off else (hud.GOLD if on else hud.WHITE.lerp(hud.GOLD,h)),1)
+		if on and (i>0 or progress>=2):
+			hud.ink(Vector2(216,y),"‹",26,hud.GOLD,1)
+			hud.ink(Vector2(454,y),"›",26,hud.GOLD,1)
+	if progress==0: hud.ink(Vector2(68,480),"Thắng Kỵ Sĩ rồi mới đổi được thứ tự trả ấn.",17,hud.DIM)
+	else: hud.ink(Vector2(68,480),("Y" if pad else "F")+"  Trả ấn %s trước"%("cũ nhất" if orders[editing] else "mới nhất"),18,hud.WHITE)
+	hud.main_button("gm_ok",Rect2(64,502,414,52),"Dùng bộ này","A" if pad else "Enter")
 	var choice:int = draft[row]
-	var title:String = WEAPONS[choice] if row==0 else NAMES[choice]
-	hud.label(867,176,title,26)
+	hud.ink(Vector2(600,206),WEAPONS[choice] if row==0 else NAMES[choice],44,hud.WHITE,0,hud.gothic)
 	var lines:Array = DETAILS[choice]
-	if row==0:
-		lines = ["Nhịp kiếm quen thuộc, tầm xa hơn.","Phản, giữ ấn và chờ sơ hở."] if choice==0 else ["Đổi tay khi chém trên không.","Giữ hướng ngang ở nhát thứ hai","để đổi sườn một lần mỗi chuỗi."]
-	for i in lines.size(): hud.label(867,218+i*28,lines[i],16)
+	if row==0: lines = ["Nhịp quen thuộc, tầm xa hơn. Phản, giữ ấn và chờ sơ hở."] if choice==0 else ["Đổi tay khi chém trên không. Giữ hướng ngang ở nhát thứ hai để đổi sườn."]
+	var y:float = hud.para(Vector2(600,246)," ".join(lines),21,hud.WHITE,560)
 	var warning := SkillSpec.unavailable(choice,d.encounter.id) if row else ""
-	if row==0 and progress<2: warning = "Thắng Rồng Lửa để mở Song Nhận"
-	if warning!="": hud.label(867,317,warning,16,hud.GOLD)
-	hud.draw_line(Vector2(867,343),Vector2(1215,343),hud.BOSS_RAIL)
-	hud.label(867,383,"BỘ "+str(editing+1)+"     /     ĐÃ MỞ "+str([4,7,10,12][progress])+" / 12 KỸ NĂNG",15,hud.GOLD)
-	for i in range(1,5):
-		var id:int = draft[i]
-		var name:String = NAMES[id] if id else "—"
-		var tint:Color = hud.GOLD if SkillSpec.unavailable(id,d.encounter.id)!="" else hud.WHITE
-		var slot:String = SLOTS[i]
-		if i<=2: slot = hud.host.controls.bindings.skill_label(pad,i-1)+"   "+slot
-		hud.label(867,387+36*i,slot,16,hud.CYAN)
-		hud.label(1028,387+36*i,name,17,tint)
-	hud.draw_rect(Rect2(0,608,1280,112),hud.INK)
-	for s_i in 4:
-		var sr := Rect2(548+s_i*46,102,40,40)
-		hud.skill_bar.draw_skill_art(hud,sr,profile.deck[s_i])
-		hud.skill_bar.square_border(hud,sr,hud.GOLD,Color(hud.CYAN,0.35),1.5)
-		hud.skill_bar.keycap(hud,sr.position.x+1,sr.position.y+1,str(s_i+1),true)
-	hud.label(640,162,"N   Đổi 4 ô chiêu thức chiến đấu (8 chiêu)",14,hud.CYAN,true)
-	hud.label(640,650,"↑ ↓   Chọn ô      ← →   Đổi trang bị      N   Bảng 8 Chiêu      "+("A   Áp dụng      B   Hủy" if pad else "Enter   Áp dụng      Esc   Hủy"),18,hud.WHITE,true)
-	var hint := "Chỉ áp dụng trong phiên này." if profile.read_only else "Lưu cả hai bộ khi áp dụng."
-	hud.label(640,688,hint+" Dấu vàng báo kỹ năng không dùng được trong trận này.",16,hud.GOLD,true)
+	if row==0 and progress<2: warning = "Thắng Rồng Lửa để có song kiếm"
+	if warning!="": hud.ink(Vector2(600,y+12),warning+".",19,hud.RED)
+	hud.ink(Vector2(600,430),"Đã có %d trên 12 kỹ năng."%[4,7,10,12][progress],18,hud.DIM)
+	hud.ink(Vector2(600,458),"Hai kỹ năng đầu bấm %s và %s giữa trận. Hai ô sau tự có tác dụng."%[hud.host.controls.bindings.skill_label(pad,0),hud.host.controls.bindings.skill_label(pad,1)],18,hud.DIM)
+	hud.ink(Vector2(64,640),"↑ ↓  chọn ô      ← →  đổi      N  bốn chiêu lớn      %s  bỏ qua"%("B" if pad else "Esc"),17,hud.DIM)
+	hud.ink(Vector2(64,670),"Hồ sơ này chỉ đọc, thay đổi mất khi thoát." if profile.read_only else "Chữ đỏ là kỹ năng không dùng được với đối thủ này.",16,hud.DIM)

@@ -6,8 +6,8 @@
 [resource]
 script = ExtResource("1")
 id = "construct"
-title = "KIM GIÁP THẦN CƠ"
-arena = "Thánh Địa Phong Đỏ"
+title = "Cỗ Máy Vàng"
+arena = "Thánh Địa Lá Đỏ"
 shift = "Thần cơ quá tải"
 selector = ExtResource("2")
 arena_radius = 22.0

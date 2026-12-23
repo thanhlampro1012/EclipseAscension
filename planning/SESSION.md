@@ -4,6 +4,7 @@
 
 ## Đã tự kiểm
 
+- **0.3.0, 23/12/2026** · tự kiểm bởi Claude, chưa có người chơi thử. Mười lăm giờ và đoạn kết, viết lại giao diện và lời, sửa đường tính sát thương, thu nhỏ hiệu ứng. Suite 846/846, journey 172, pipeline 451, expansion 94, đều 0 lỗi. Bot phản 95% thắng 12/15 đối thủ trong 60 giây, bot 60% thắng 4/15. Bản EXE mở được trên RTX 4050 Laptop, khoảng 7 giây tới sảnh. Chưa kiểm tay cầm thật, nghe âm thanh bằng tai, máy yếu và máy sạch. Chi tiết ở [CHANGELOG](../CHANGELOG.md).
 - [S02 · AttackSpec](reports/S02-0.1.1.md) · Codex (GPT-6) chuyển sáu chiêu sang Resource và giữ nhát nối 9 tick. Đạt 267/267. Cả tám CSV đều khớp với `8836580d1127`, gồm 352 ca marker và 20.720 tick. Đã thử 11 ca dữ liệu sai. Bằng chứng tại `%LOCALAPPDATA%/EclipseAscension/review/S02-spec-8836580d1127/`.
 - [S02 · Xuyên nhật](reports/S02-0.1.1.md) · Codex (GPT-6) tự kiểm đạt 248/248. Ở 15 m, boss lao tám bước 1,625 m, vẫn phản được ở tick 50 và né ngang từ tick 47. Q hủy đòn khi chuyển pha. Clip và 55 tệp nguồn ở `%LOCALAPPDATA%/EclipseAscension/review/S02-89ab85e39eb2/`. Cần theo dõi lỗi khởi động Vulkan và cảm giác khi đi ngang sát rìa.
 - [S01](reports/S01-0.1.1.md) · Nhấn C hoặc X ở sảnh hoặc khi tạm dừng để đổi nút và vùng chết từng cần. Đạt 228/228, 30 lần đấu lại, kiểm mất focus, ngắt và thay tay cầm giả lập, nạp cấu hình ở tiến trình mới. Khớp 31.584 tick với P05. Clip `%LOCALAPPDATA%/EclipseAscension/review/S01-532d8fe197ac/clip/S01.avi` và bản sao `release/` gồm 55 tệp. Còn thiếu tay cầm thật.

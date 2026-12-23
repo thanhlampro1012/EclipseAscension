@@ -32,9 +32,9 @@ const WEAPON_ALIASES := {
 }
 
 const PRESET_NAMES := [
-	"Honkai / Genshin Cel-Toon",
-	"Wuthering Cinematic",
-	"Dark Fantasy Rim"
+	"Tươi sáng",
+	"Mềm",
+	"Tối, viền sáng"
 ]
 
 var shader_preset := 1 # Wave-8E: Default to Wuthering Cinematic soft-ramp shading

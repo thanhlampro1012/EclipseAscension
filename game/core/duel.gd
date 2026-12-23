@@ -292,8 +292,8 @@ func strike():
 			invul = 16
 			begin("link",12)
 			parry_open = true
-			effect("parry",hero,"LIÊN PHẢN ×%d!" % parry_chain)
-			effect("haki_clash",hero.lerp(boss,0.5),"KENG ×%d" % parry_chain,facing)
+			effect("parry",hero,"Phản liền ×%d" % parry_chain)
+			effect("haki_clash",hero.lerp(boss,0.5),"",facing)
 		elif is_chain_boss and parry_chain >= 3:
 			parry_chain = 0
 			parry_chain_ticks = 0
@@ -303,8 +303,8 @@ func strike():
 			invul = 22
 			begin("recover",74 + opening)
 			parry_open = true
-			effect("parry",hero,"LIÊN PHẢN ×3 · PHÁ THẾ!")
-			effect("haki_clash",hero.lerp(boss,0.5),"PHÁ THẾ ×3!",facing)
+			effect("parry",hero,"Phản liền ×3, vỡ thế")
+			effect("haki_clash",hero.lerp(boss,0.5),"",facing)
 		else:
 			freeze = 6
 			invul = 15
@@ -312,7 +312,7 @@ func strike():
 			parry_open = true
 			effect("parry",hero,"Đoạt ấn")
 			if agile_combat or hero_id > 0 or fierce_ai:
-				effect("haki_clash",hero.lerp(boss,0.5),"BÁ VƯƠNG SẮC!",facing)
+				effect("haki_clash",hero.lerp(boss,0.5),"",facing)
 		return
 	var blocked:bool = guard and data.kind != "circle"
 	hurt(data.power,blocked)
@@ -347,9 +347,9 @@ func hurt(power:int,blocked:bool):
 	var push := (ground(hero) - boss).normalized()
 	hero += push*(0.25 if (blocked or gs_armor) else 0.85)
 	constrain()
-	var notice := "SIÊU GIÁP  " if gs_armor else ("Đỡ  " if blocked else "")
+	var notice := "Gồng " if gs_armor else ("Đỡ " if blocked else "")
 	if before>hp: notice += "−"+str(before-hp)
-	if rescued: notice += ("  •  " if before>hp else "")+"Luyện tập giữ 1 HP"
+	if rescued: notice += (", " if before>hp else "")+"giữ lại 1 máu"
 	effect("hurt",hero,notice)
 	if not blocked and not gs_armor:
 		start("hurt")
@@ -472,7 +472,7 @@ func consume(axis:Vector3):
 					vy = 0.0
 					air_count = 0
 					hero.y = clampf(maxf(hero.y,1.55),1.55,2.30)
-					effect("flight",hero,"Ngự Không")
+					effect("flight",hero,"Bay lên")
 				else:
 					return
 			else:
@@ -609,7 +609,7 @@ func resolve_attack():
 		if action=="totality" and gap.length()<=2.5 and SkillSpec.HEART in skills.passive:
 			poise += 30
 		if agile_combat and action in ["heavy","plunge","counter","light3"]:
-			effect("haki_clash" if action in ["heavy","counter"] else "soru_burst",boss,"BÁ VƯƠNG PHÁ" if action=="heavy" else "",facing)
+			effect("haki_clash" if action in ["heavy","counter"] else "soru_burst",boss,"",facing)
 		damage_boss(data[3],poise)
 
 func constrain():
@@ -732,7 +732,7 @@ func advance_boss():
 			var side_step := Vector3(-face.z,0,face.x)*boss_strafe_dir*2.65 - face*1.10
 			boss = (boss+side_step).limit_length(maxf(4.0,radius-1.20))
 			face = -toward()
-			effect("boss_step",prev_b,"Ảo ảnh bộ",(boss-prev_b).normalized())
+			effect("boss_step",prev_b,"Lách",(boss-prev_b).normalized())
 			left = mini(left,5)
 	if left <= 0:
 		if state == "link": telegraph(moves[move].follow_up)

@@ -94,7 +94,7 @@ func _ready():
 	kirin_mane = joint(chest,Vector3(0,0.34,0.18))
 	for m_i in 7:
 		var ang := -0.9+float(m_i)*0.3
-		var fur := shard(kirin_mane,Vector3(sin(ang)*0.68,0.26+0.12*(m_i%2),cos(ang)*0.45),0.24,0.78,"8f1628" if m_i%2==0 else "b51e32")
+		var fur := shard(kirin_mane,Vector3(sin(ang)*0.68,0.26+0.12*(m_i%2),cos(ang)*0.45),0.24,0.78,"dfe9f2" if m_i%2==0 else "9fb8cc")
 		fur.rotation = Vector3(0.48,ang*0.5,sin(ang)*0.42)
 	for s in [-1.0,1.0]:
 		shard(kirin_mane,Vector3(s*0.58,0.52,-0.12),0.07,0.64,"+e2f2ff").rotation.z = -s*0.45
@@ -255,12 +255,13 @@ func pose(d,time:float,victory:=0.0):
 		last_flash = flashing
 		var is_storm := b_id=="storm"
 		var is_kirin := b_id=="kirin"
-		scale = Vector3.ONE*(1.35 if is_kirin else (1.14 if is_storm else 1.0))
+		scale = Vector3.ONE*(1.18 if is_kirin else (1.14 if is_storm else 1.0))
 		if storm_horns: storm_horns.visible = is_storm
 		if kirin_antlers: kirin_antlers.visible = is_kirin
 		if kirin_mane: kirin_mane.visible = is_kirin
 		flame.set_shader_parameter("storm_mode",is_storm or is_kirin)
-		var dr_tint := Vector3(1.25,0.42,0.52) if is_kirin else (Vector3(0.68,0.56,1.38) if is_storm else Vector3.ONE)
+		StarSkin.dye(skin.materials,b_id)
+		var dr_tint := Vector3.ONE
 		if flashing: dr_tint = dr_tint.lerp(Vector3(2.35,2.15,2.28),0.72)
 		for k in skin.materials:
 			var m = skin.materials[k]

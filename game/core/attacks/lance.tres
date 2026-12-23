@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1")
 id = "lance"
-title = "Xuyên nhật"
+title = "Lao kiếm"
 kind = "line"
 contact_tick = 50
 recover = 48

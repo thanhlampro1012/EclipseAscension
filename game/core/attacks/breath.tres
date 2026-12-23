@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1")
 id = "breath"
-title = "Hỏa tức"
+title = "Phun lửa"
 kind = "cone"
 contact_tick = 98
 recover = 72

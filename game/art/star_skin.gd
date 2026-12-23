@@ -35,6 +35,36 @@ static func surface(face:bool,palette:Dictionary) -> Shader:
 	shader.code = code
 	return shader
 
+# Màu riêng của từng đối thủ dùng chung một bộ mẫu: [độ nhuộm, sắc tối, sắc sáng].
+const DYES := {
+	"shogun":[0.45,Vector3(0.46,0.03,0.05),Vector3(1.0,0.62,0.34)],
+	"construct":[0.86,Vector3(0.34,0.20,0.07),Vector3(1.0,0.78,0.36)],
+	"titan":[0.80,Vector3(0.06,0.20,0.19),Vector3(0.62,0.86,0.70)],
+	"archon":[0.82,Vector3(0.42,0.27,0.16),Vector3(1.0,0.92,0.76)],
+	"behemoth":[0.86,Vector3(0.05,0.13,0.17),Vector3(0.42,0.60,0.62)],
+	"storm":[0.88,Vector3(0.17,0.10,0.42),Vector3(0.72,0.66,1.0)],
+	"kirin":[0.90,Vector3(0.13,0.26,0.42),Vector3(0.93,0.97,1.0)]
+}
+const WEBS := {
+	"storm":[Vector3(0.07,0.03,0.24),Vector3(0.26,0.13,0.66),Vector3(0.52,0.36,1.0)],
+	"kirin":[Vector3(0.05,0.14,0.26),Vector3(0.36,0.58,0.72),Vector3(0.62,0.84,1.0)]
+}
+
+static func dye(mats:Dictionary,boss_id:String):
+	var spec:Array = DYES.get(boss_id,[0.0,Vector3.ONE,Vector3.ONE])
+	for k in mats:
+		var m = mats[k]
+		if not (m is ShaderMaterial) or k=="face": continue
+		if k=="web":
+			var web:Array = WEBS.get(boss_id,[Vector3(0.22,0.012,0.041),Vector3(0.58,0.065,0.017),Vector3(1.0,0.108,0.015)])
+			m.set_shader_parameter("web_low",web[0])
+			m.set_shader_parameter("web_high",web[1])
+			m.set_shader_parameter("web_glow",web[2])
+			continue
+		m.set_shader_parameter("dye",spec[0])
+		m.set_shader_parameter("dye_low",spec[1])
+		m.set_shader_parameter("dye_high",spec[2])
+
 func _init(actor:Node3D,id:String):
 	var path := "res://game/assets/"+id.to_lower()+"/Star"+id
 	var source:Node3D = load(path+".glb").instantiate()

@@ -6,8 +6,8 @@
 [resource]
 script = ExtResource("1")
 id = "fox"
-title = "ẢNH VŨ LINH HỒ"
-arena = "Đình Huyết Anh Đào"
+title = "Hồ Ly Chín Đuôi"
+arena = "Đình Anh Đào"
 shift = "Cửu vĩ huyễn ảnh khai"
 selector = ExtResource("2")
 arena_radius = 19.0

@@ -28,13 +28,13 @@ static func make_move(m_id:String,m_title:String,m_kind:String,ct:int,rec:int,cl
 
 static func build_moves() -> Dictionary:
 	return {
-		"cleave": make_move("cleave","Thái cổ khai thiên kích","line",48,34,80,32,2.10,1.85,5.10,8),
-		"lance":  make_move("lance","Nhật thực thần xung","line",46,36,82,34,1.65,22.5,3.80,10),
-		"fall":   make_move("fall","Thiên trụ diệt thế","seal",50,36,84,33,3.85,0.0,0.0,1),
-		"ring":   make_move("ring","Đại chấn động thái cổ","circle",52,38,86,30,19.5,0.0,0.0,1),
-		"twin":   make_move("twin","Song kích nhật nguyệt","line",44,16,74,28,1.95,1.65,4.90,7,"return"),
-		"return": make_move("return","Phán quyết thần vương","line",34,36,68,35,2.15,1.80,5.20,7),
-		"cataclysm": make_move("cataclysm","Thiên băng địa liệt","seal",48,16,78,33,4.10,0.0,0.0,1,"ring")
+		"cleave": make_move("cleave","Bổ núi","line",48,34,80,32,2.10,1.85,5.10,8),
+		"lance":  make_move("lance","Húc tới","line",46,36,82,34,1.65,22.5,3.80,10),
+		"fall":   make_move("fall","Cột đổ","seal",50,36,84,33,3.85,0.0,0.0,1),
+		"ring":   make_move("ring","Giậm đất","circle",52,38,86,30,19.5,0.0,0.0,1),
+		"twin":   make_move("twin","Hai tay","line",44,16,74,28,1.95,1.65,4.90,7,"return"),
+		"return": make_move("return","Quật ngược","line",34,36,68,35,2.15,1.80,5.20,7),
+		"cataclysm": make_move("cataclysm","Sập trời","seal",48,16,78,33,4.10,0.0,0.0,1,"ring")
 	}
 
 static func _static_init():

@@ -6,8 +6,8 @@
 [resource]
 script = ExtResource("1")
 id = "duelist"
-title = "SONG TUYỆT KIẾM CƠ"
-arena = "Tháp Tinh Cầu Vô Cực"
+title = "Nữ Kiếm Khách"
+arena = "Tháp Tinh Cầu"
 shift = "Song tuyệt kiếm vũ thức tỉnh"
 selector = ExtResource("2")
 arena_radius = 20.0

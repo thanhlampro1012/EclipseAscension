@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1")
 id = "swoop"
-title = "Long kích"
+title = "Bổ nhào"
 kind = "line"
 contact_tick = 62
 recover = 50

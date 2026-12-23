@@ -44,144 +44,109 @@ const DEFAULT_DECK := [1,2,3,4]
 const SHONEN_DECK := [29,30,31,32]
 const NAMES := [
 	"Trống",
-	"Nguyệt Trảm",
-	"Ảnh Kích",
-	"Thiên Ấn",
-	"Nhật Giáp",
-	"Liên Vũ",
-	"Phá Không",
-	"Huyết Nhật",
-	"Tinh Lưu",
-	"Vạn Kiếm",
-	"Thiên Thạch",
-	"Thời Không",
-	"Long Hồn",
-	"Băng Hà",
-	"Lôi Ngục",
-	"Viêm Quyển",
-	"Tinh Đồ",
-	"Ngự Không",
-	"Hư Không",
+	"Trăng Khuyết",
+	"Sau Lưng",
+	"Cột Sao",
+	"Khiên Nắng",
+	"Ba Vòng Kiếm",
+	"Chém Lên Trời",
+	"Đâm Thủng",
+	"Lùi Bước",
+	"Mưa Kiếm",
+	"Sao Rơi",
+	"Đứng Lại",
+	"Đôi Rồng",
+	"Gai Băng",
+	"Lồng Sét",
+	"Lốc Lửa",
+	"Cánh Sao",
+	"Bay",
+	"Vết Nứt",
 	"Hố Đen",
-	"Thiên Phạt",
-	"Thủy Long Toàn",
-	"Nhật Thực Bạo Phá",
-	"Cửu Thiên Thần Lôi",
-	"Ảnh Nguyệt Liên Trảm",
-	"Địa Chấn Nham Thạch",
-	"Cuồng Phong Liệt Nhận",
-	"Huyền Mộc Hoa Vũ",
-	"Băng Hỏa Lưỡng Nghi",
-	"Liên Hoàn Bộc Phá",
-	"Bá Vương Chấn Thiên",
-	"Thiên Tuyến Đoạn Không",
-	"Đại Địa Phá Toái"
+	"Sáu Ngọn Thương",
+	"Xoáy Nước",
+	"Mặt Trời Nổ",
+	"Cột Sét",
+	"Năm Cái Bóng",
+	"Đá Trồi",
+	"Lốc Xoáy",
+	"Cây Đào",
+	"Băng và Lửa",
+	"Bảy Nhát",
+	"Tiếng Gầm",
+	"Lưới Tơ",
+	"Giáng Xuống"
 ]
 # Wave-8B: Tactical Role tags (33 entries, index 0 = empty) for LoL-style Deck Picker readability!
 const ROLES := [
 	"",
-	"TẦM XA",      # 1 MOON
-	"ÁP SÁT",      # 2 BLINK
-	"PHÁ THẾ",     # 3 STAR
-	"HỒI/KHIÊN",   # 4 AEGIS
-	"LIÊN HOÀN",   # 5 FLURRY
-	"KHÔNG CHIẾN", # 6 UPPER
-	"KẾT LIỄU",    # 7 PIERCE
-	"NẠP Q",       # 8 SLIP
-	"TẦM XA",      # 9 RAIN
-	"PHÁ THẾ",     # 10 METEOR
-	"KHỐNG CHẾ",   # 11 CHRONO
-	"TẦM XA",      # 12 DRAGON
-	"KHỐNG CHẾ",   # 13 FROST_NOVA
-	"KHỐNG CHẾ",   # 14 THUNDER_CAGE
-	"BÙNG NỔ",     # 15 FIRE_TORNADO
-	"HỒI/NẠP Q",   # 16 CONSTELLATION
-	"KHÔNG CHIẾN", # 17 SKY_SOAR
-	"KẾT LIỄU",    # 18 DIM_SLASH (blink behind + shatter!)
-	"KHỐNG CHẾ",   # 19 SINGULARITY
-	"TẦM XA",      # 20 GATE_LANCES
-	"HỒI/GOM",     # 21 WATER_VORTEX (pull boss inward + heal!)
-	"BÙNG NỔ",     # 22 SOLAR_NOVA
-	"PHÁ THẾ",     # 23 HEAVEN_SMITE
-	"LIÊN HOÀN",   # 24 PHANTOM_BLOSSOM
-	"PHÁ THẾ",     # 25 EARTH_QUAKE
-	"LIÊN HOÀN",   # 26 WIND_TEMPEST
-	"HỒI/KHIÊN",   # 27 NATURE_BLOOM
-	"BÙNG NỔ",     # 28 DUAL_ECLIPSE
-	"ÁP SÁT",      # 29 GATLING_RUSH
-	"PHÁ ĐÒN",     # 30 HAKI_CONQUEROR (knockback + delay wind!)
-	"TẠO KHOẢNG",  # 31 STRING_TEMPEST (backstep evade + mid-range web!)
-	"KẾT LIỄU"     # 32 KING_SLAM
-]
-const TAGS := [
-	"",
-	"Sóng kiếm tầm xa",
-	"Biến ảnh cắt chéo",
-	"Trụ sao giáng trần",
-	"Khiên nhật · Hồi HP",
-	"Xoáy kiếm 3 nhát",
-	"Thăng thiên nối không",
-	"Đâm xuyên phá thế",
-	"Lùi sao · Nạp Q",
-	"Mưa 9 kiếm 3D",
-	"Thiên thạch nứt sàn",
-	"Vòm ngưng đọng Boss",
-	"Song long xuyên sân",
-	"Bạo băng 16 gai 3D",
-	"Lồng sét 3 nhịp giật",
-	"Bão lửa xoắn ốc 3D",
-	"Cánh sao triệu hồi",
-	"✦ Bay lượn 3,5s · Vũ tiễn",
-	"Toái kính 7 vết cắt 3D",
-	"Kỳ điểm hút & làm chậm",
-	"Cổng vàng 6 thần thương",
-	"Vòm thủy xoáy · Hồi HP",
-	"Siêu tân tinh bạo hỏa",
-	"Thiên trụ thánh lôi 14m",
-	"5 nhát ảo ảnh liên hoàn",
-	"Thổ · 10 trụ đá nứt sàn",
-	"Phong · Lốc ngọc 6 lưỡi gió",
-	"Mộc · Thần thụ hồi +14 HP",
-	"Song hệ Băng + Hỏa cực đại",
-	"7 nhát siêu tốc · 5 phân thân",
-	"Bá Vương Sắc Đỏ-Đen · Vỡ sàn",
-	"12 sợi tơ cắt xé không gian",
-	"Nhảy 7m bổ thiên thạch phá sân"
+	"đánh xa",      # 1 MOON
+	"áp sát",      # 2 BLINK
+	"làm lung lay",     # 3 STAR
+	"hồi máu",   # 4 AEGIS
+	"nhiều nhát",   # 5 FLURRY
+	"trên không", # 6 UPPER
+	"dứt điểm",    # 7 PIERCE
+	"nạp năng lượng",       # 8 SLIP
+	"đánh xa",      # 9 RAIN
+	"làm lung lay",     # 10 METEOR
+	"làm chậm",   # 11 CHRONO
+	"đánh xa",      # 12 DRAGON
+	"làm chậm",   # 13 FROST_NOVA
+	"làm chậm",   # 14 THUNDER_CAGE
+	"nổ lớn",     # 15 FIRE_TORNADO
+	"hồi máu và năng lượng",   # 16 CONSTELLATION
+	"trên không", # 17 SKY_SOAR
+	"dứt điểm",    # 18 DIM_SLASH (blink behind + shatter!)
+	"làm chậm",   # 19 SINGULARITY
+	"đánh xa",      # 20 GATE_LANCES
+	"kéo lại gần",     # 21 WATER_VORTEX (pull boss inward + heal!)
+	"nổ lớn",     # 22 SOLAR_NOVA
+	"làm lung lay",     # 23 HEAVEN_SMITE
+	"nhiều nhát",   # 24 PHANTOM_BLOSSOM
+	"làm lung lay",     # 25 EARTH_QUAKE
+	"nhiều nhát",   # 26 WIND_TEMPEST
+	"hồi máu",   # 27 NATURE_BLOOM
+	"nổ lớn",     # 28 DUAL_ECLIPSE
+	"áp sát",      # 29 GATLING_RUSH
+	"chặn đòn",     # 30 HAKI_CONQUEROR (knockback + delay wind!)
+	"giữ khoảng cách",  # 31 STRING_TEMPEST (backstep evade + mid-range web!)
+	"dứt điểm"     # 32 KING_SLAM
 ]
 const DESC := [
-	["Chưa gắn chiêu thức.",""],
-	["Chém vầng trăng khuyết bay xuyên sân (14 m),","gây 14 sát thương, 16 phá thế và nạp 8% Q."],
-	["Biến ảnh vô hình ra sườn/sau lưng mục tiêu,","cắt chữ X gây 16 sát thương và 18 phá thế."],
-	["Triệu hồi cột sáng thiên văn giáng xuống Boss,","gây 19 sát thương diện rộng và 26 phá thế."],
-	["Tạo 3 khiên sao xoay 4 giây (giảm 50% đòn kế),","hồi ngay 10 HP và chấn xung quanh (20 phá thế)."],
-	["Xoáy thân 360° chém 3 nhịp liên hoàn,","tổng 21 sát thương và 22 phá thế cận chiến."],
-	["Chém rồng vút lên không trung (15 sát thương),","nối thẳng vào chuỗi chém trên không + bổ xuống."],
-	["Lướt đâm mũi kiếm nhật thực 3,6 m (22 sát thương,","tăng lên 28 sát thương khi Boss Pha II / Vỡ giáp)."],
-	["Lướt lùi bất tử 0,23 giây, xóa hồi Né & Phản,","đồng thời nạp tức thì +28% năng lượng Tận nhật."],
-	["Dựng vòm 9 thanh kiếm ánh sáng 3D sau lưng,","phóng vút xuống mục tiêu gây 23 sát thương, 24 phá thế."],
-	["Bật lên không trung giáng cầu thiên thạch 3D nổ tung","mặt đá vỡ 3D, gây 26 sát thương và 32 phá thế cực mạnh."],
-	["Bung vòm cầu không-thời gian 3D quanh Boss, làm chậm","đòn Boss đang báo +0,5 giây và gây 14 sát thương, 20 thế."],
-	["Chém phóng cặp rồng ánh sáng xoắn kép 3D bay xa 16 m,","nổ tung gây 25 sát thương, 24 phá thế và nạp +10% Q."],
-	["Phát nổ 16 gai băng tinh thể 3D quanh mục tiêu,","gây 22 sát thương, 28 phá thế và đóng băng đà Boss +0,3s."],
-	["Giăng lồng điện plasma 3D giật 3 nhịp liên hoàn (3×9),","tổng 27 sát thương, 24 phá thế và nạp +9% Q."],
-	["Cuốn cột bão lửa xoắn ốc cao 6 m thiêu đốt mục tiêu,","gây 29 sát thương cực đại, 26 phá thế và nứt sàn lửa."],
-	["Mở đôi cánh chòm sao 3D trên lưng, hồi ngay +8 HP,","nạp +14% Q và bắn chùm phán quyết 24 sát thương, 26 thế."],
-	["Tung cánh ánh sao BAY LƯỢN TỰ DO 3,5 giây trên không,","phóng 6 lông vũ sao tự tìm mục tiêu (21 ST, 22 thế, +10% Q)."],
-	["Ngưng đọng không gian, khắc 7 vết nứt hư không 3D rồi","bóp vỡ như gương (31 ST, tăng lên 38 ST khi Boss Pha II)."],
-	["Triệu hồi Hố Đen Kỳ Điểm 3D xoắn đĩa bồi tụ hút mục tiêu,","nổ siêu tân tinh 28 sát thương, 34 phá thế & trễ Boss +0,37s."],
-	["Khai mở 6 cổng hào quang vàng trên trời phóng 6 thần thương","liên hoàn (3×10 = 30 sát thương, 27 phá thế, nạp +12% Q)."],
-	["Bung vòm cầu thủy long xoáy nước 3D hồi ngay +8 HP, làm chậm","đà Boss +0,35s và cuốn phăng 25 sát thương, 26 phá thế."],
-	["Kích nổ siêu tân tinh 8 cánh hỏa diễm bạo phát khắp sân đấu,","gây 34 sát thương cực đại, 36 phá thế và nứt sàn dung nham."],
-	["Triệu hồi cột thánh quang cửu thiên cao 14 m kèm 6 tia thiên lôi","đánh thẳng xuống mục tiêu (32 sát thương, 32 phá thế, +12% Q)."],
-	["Biến hóa 4 tàn ảnh vây quanh Boss tung 5 nhát chém liên hoàn 360°","xé nát không gian (5×7 = 35 sát thương, 30 phá thế, +11% Q)."],
-	["Nguyên tố Thổ: Đập nứt sàn đấu trồi lên 10 trụ đá nham thạch 3D","để lại hố vỡ vĩnh viễn, gây 30 sát thương, 38 phá thế cực nặng."],
-	["Nguyên tố Phong: Cuốn lốc xoáy lục bảo 6,5 m kèm 6 lưỡi gió cắt","liên hoàn 3 nhịp (3×10 = 30 sát thương, 27 phá thế, +11% Q)."],
-	["Nguyên tố Mộc: Nở rộ Thần Thụ Anh Đào tỏa mưa cánh hoa hồi ngay","+14 HP, nạp +12% Q và phóng tinh hoa 26 sát thương, 24 phá thế."],
-	["Song hệ Băng–Hỏa: Triệu hồi Song Trụ Băng Tuyết & Liệt Hỏa va chạm","đóng băng đà Boss +0,4s, nứt sàn 3D và nổ 38 sát thương, 36 thế."],
-	["Siêu tốc Gatling Shonen: Biến ảnh 5 phân thân đánh túi bụi 7 nhịp","liên hoàn quanh Boss (7×6 = 42 ST, 35 phá thế, nạp +15% Q)."],
-	["Bá Vương Sắc: Bùng nổ vòm sét Đỏ-Đen bán kính 12 m chấn nát mặt sàn,","làm chậm đà Boss +0,5s, gây 36 sát thương và 46 phá thế cực mạnh."],
-	["Thiên Tuyến: Giăng 12 sợi tơ năng lượng đỏ-vàng cắt chéo khắp bầu trời","4 nhịp liên hoàn (4×9 = 36 sát thương, 32 phá thế, nạp +12% Q)."],
-	["Đại Địa Phá Toái: Vọt cao 7 m bật hào quang Bá Vương rồi lao bổ thiên","thạch phá tan mặt sân 3D (44 sát thương cực đại, 48 phá thế)."]
+	["Chưa gắn chiêu.",""],
+	["Ném một vầng trăng khuyết bay hết sân.","14 sát thương."],
+	["Biến ra sau lưng đối thủ rồi chém chéo.","16 sát thương."],
+	["Kéo một cột sáng rơi xuống đầu đối thủ.","19 sát thương, làm nó lung lay nhiều."],
+	["Ba tấm khiên xoay quanh người bốn giây, đỡ một nửa đòn kế.","Hồi ngay 10 máu."],
+	["Xoay người chém ba vòng ở cự ly gần.","21 sát thương."],
+	["Chém hất lên trời, nối luôn được chuỗi đánh trên không.","15 sát thương."],
+	["Lao tới đâm một nhát.","22 sát thương, 28 nếu đối thủ đang giận hoặc đã vỡ giáp."],
+	["Lùi lại một bước, không trúng đòn trong lúc lùi.","Nạp 28 năng lượng, né và phản dùng lại được ngay."],
+	["Chín thanh kiếm sáng dựng sau lưng rồi phóng xuống.","23 sát thương."],
+	["Nhảy lên, ném một ngôi sao xuống.","26 sát thương, vỡ cả mặt sân."],
+	["Đối thủ đang ra đòn sẽ chậm lại nửa giây.","14 sát thương."],
+	["Hai con rồng sáng xoắn nhau bay hết sân.","25 sát thương, nạp 10 năng lượng."],
+	["Mười sáu gai băng mọc quanh đối thủ, làm nó chậm lại.","22 sát thương."],
+	["Nhốt đối thủ trong lồng sét, giật ba lần.","27 sát thương, nạp 9 năng lượng."],
+	["Cuốn một cơn lốc lửa cao sáu mét.","29 sát thương."],
+	["Mở đôi cánh sao, bắn một chùm sáng.","24 sát thương, hồi 8 máu, nạp 14 năng lượng."],
+	["Bay ba giây rưỡi, bắn sáu chiếc lông tự tìm đối thủ.","21 sát thương."],
+	["Rạch bảy vết vào không khí rồi bóp vỡ như gương.","31 sát thương, 38 khi đối thủ giận."],
+	["Một hố đen hút đối thủ lại rồi nổ.","28 sát thương, làm nó chậm đi một nhịp."],
+	["Sáu ngọn thương vàng rơi thành ba đợt.","30 sát thương, nạp 12 năng lượng."],
+	["Dựng vòm nước cuốn đối thủ lại gần.","25 sát thương, hồi 8 máu."],
+	["Một mặt trời nhỏ nổ giữa sân.","34 sát thương, làm nó lung lay nhiều."],
+	["Cột sét cao mười bốn mét đánh thẳng xuống.","32 sát thương, nạp 12 năng lượng."],
+	["Bốn cái bóng của bạn cùng vây lại chém.","35 sát thương, nạp 11 năng lượng."],
+	["Mười trụ đá trồi lên từ sàn.","30 sát thương, làm nó lung lay rất nhiều."],
+	["Lốc xoáy xanh mang theo sáu lưỡi gió.","30 sát thương, nạp 11 năng lượng."],
+	["Một cây đào mọc lên giữa sân, hoa rơi khắp nơi.","26 sát thương, hồi 14 máu, nạp 12 năng lượng."],
+	["Một trụ băng và một trụ lửa đâm vào nhau.","38 sát thương, đối thủ chậm lại."],
+	["Lao vào đánh bảy nhát liền, nhanh tới mức thấy bóng.","42 sát thương, nạp 15 năng lượng."],
+	["Gầm một tiếng, đối thủ đang ra đòn cũng khựng lại.","36 sát thương."],
+	["Lùi một bước, giăng mười hai sợi tơ cắt chéo sân.","36 sát thương, nạp 12 năng lượng."],
+	["Nhảy cao bảy mét rồi bổ thẳng xuống.","44 sát thương, vỡ sân."]
 ]
 # [contact_tick, total_ticks, cooldown_ticks, damage, poise]
 const SPECS := {
@@ -517,7 +482,7 @@ func absorb_damage(d,damage:int) -> int:
 	if aegis_ticks<=0 or damage<=0: return damage
 	aegis_ticks = 0
 	d.energy = mini(100,d.energy+12)
-	d.effect("parry",d.hero,"Nhật giáp hộ thể")
+	d.effect("parry",d.hero,"Khiên nắng")
 	return maxi(1,int(floor(float(damage)*0.5)))
 
 func try_cast(d,slot_idx:int,_axis:Vector3) -> bool:
@@ -527,7 +492,7 @@ func try_cast(d,slot_idx:int,_axis:Vector3) -> bool:
 		d.effect("hint",d.hero,"Chờ chuyển pha")
 		return false
 	if cd[slot_idx]>0:
-		d.effect("hint",d.hero,"%s hồi %.1f s"%[NAMES[id],float(cd[slot_idx])/60.0])
+		d.effect("hint",d.hero,"%s còn %.1f giây"%[NAMES[id],float(cd[slot_idx])/60.0])
 		return false
 	if d.hero.y>0.05 and id in [UPPER,AEGIS,PIERCE]:
 		d.effect("hint",d.hero,"Cần đứng trên mặt đất")
@@ -799,7 +764,7 @@ func advance(d):
 				ghost_to = d.hero
 				ghost_ticks = 14
 			if d.age==hit_tick:
-				d.effect("tech_slip",d.hero,"Tinh lưu  +28% Q",-d.facing)
+				d.effect("tech_slip",d.hero,"+28 năng lượng",-d.facing)
 		RAIN:
 			rain_pos = d.boss
 			if d.age==hit_tick:
@@ -820,7 +785,7 @@ func advance(d):
 				if d.state=="wind":
 					d.left += 30
 					d.duration += 30
-				d.effect("tech_chrono",d.boss,"Thời không ngưng trệ",d.facing)
+				d.effect("tech_chrono",d.boss,"Đứng lại",d.facing)
 				d.damage_boss(spec[3],spec[4])
 		FROST_NOVA:
 			frost_pos = d.boss
@@ -856,7 +821,7 @@ func advance(d):
 			rain_pos = d.boss
 			if d.age==hit_tick:
 				d.energy = mini(100,d.energy+10)
-				d.effect("tech_soar",d.boss,"Ngự Không Vũ",d.facing)
+				d.effect("tech_soar",d.boss,"",d.facing)
 				d.damage_boss(spec[3],spec[4])
 		DIM_SLASH:
 			dim_pos = d.boss
@@ -980,7 +945,7 @@ func advance(d):
 				d.boss = pushed.limit_length(maxf(4.0,d.radius - 1.2))
 				d.energy = mini(100,d.energy+14)
 				d.effect("tech_haki",haki_pos,NAMES[HAKI_CONQUEROR],d.facing)
-				d.effect("haki_clash",haki_pos,"BÁ VƯƠNG CHẤN THIÊN!",d.facing)
+				d.effect("haki_clash",haki_pos,"",d.facing)
 				d.damage_boss(spec[3],spec[4])
 		STRING_TEMPEST:
 			strings_pos = d.boss
@@ -1002,7 +967,7 @@ func advance(d):
 				d.vy = 0.0
 				d.energy = mini(100,d.energy+16)
 				d.effect("tech_kingslam",d.boss,NAMES[KING_SLAM],d.facing)
-				d.effect("haki_clash",d.boss,"ĐẠI ĐỊA PHÁ TOÁI!",d.facing)
+				d.effect("haki_clash",d.boss,"",d.facing)
 				d.damage_boss(spec[3],spec[4])
 	if d.age>=end_tick:
 		active_slot = -1

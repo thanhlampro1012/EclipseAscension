@@ -2,7 +2,7 @@ extends RefCounted
 
 enum { SINGLE, DUAL, GREATSWORD, SPEAR, SCYTHE, STAFF, CHAKRAM }
 const COUNT := 7
-const NAMES = ["Kiếm Đơn","Song Nhận","Đại Kiếm","Trường Thương","Liềm Trăng","Thiết Bổng","Nguyệt Luân"]
+const NAMES = ["Kiếm đơn","Song kiếm","Đại kiếm","Thương","Liềm","Gậy sắt","Vòng trăng"]
 const ARTS = ["comet","tide"]
 const ART_NAMES = [
 	["Lưu Tinh","Triều Nguyệt"],

@@ -36,3 +36,11 @@ A34,Rồng Lửa · nguồn Blender 4.3.2,in_source,art_source/StarDrake.blend,P
 A35,Nữ Hoàng Băng · skin và rig,in_source,game/assets/empress/StarEmpress.glb,Project internal,Nguyên bản · art_source/atelier.py · LOD0 tris body 36510 · 4 vật liệu · SHA-256 45522efaa712b4eb6f6d83f37fafba88333af1a6f2393a35c4b9e6ad821c55d7
 A36,Nữ Hoàng Băng · atlas 2K normal XY + AO + roughness,in_source,game/assets/empress/StarEmpress.png,Project internal,Cycles 4.3.2 · art_source/star_blend.py --craft · SHA-256 3ebb3c195eaec37db79b88b08180a51ac8c36b7ce4a6144d2b9d6820c79bb698
 A37,Nữ Hoàng Băng · nguồn Blender 4.3.2,in_source,art_source/StarEmpress.blend,Project internal,Nguyên bản · art_source/atelier.py · art_source/star_blend.py --craft · SHA-256 9e6df80a62c5767c1336a7fd6ca7dd4efc5ba98b7750321d888842a7b02bdf77
+A38,Chữ tiêu đề Grenze Gotisch,in_source,game/assets/fonts/GrenzeGotisch.ttf,SIL OFL 1.1,Google Fonts · mức đậm 520 cắt từ font biến thiên · SHA-256 701b299d8dc002a2b4bea2ff0f1272c0e4081a2835914354804565c410d0c637
+A39,Chữ thường Alegreya Sans Medium,in_source,game/assets/fonts/AlegreyaSans-Medium.ttf,SIL OFL 1.1,Google Fonts · SHA-256 4b89fe7804fd1485ec2757795a53ffdb66e1206dd56f844c2d72b3c944815b43
+A40,Chữ đậm Alegreya Sans Bold,in_source,game/assets/fonts/AlegreyaSans-Bold.ttf,SIL OFL 1.1,Google Fonts · SHA-256 a3055a1893759bdbd7504bb22abc583769e7974c49353176eac0b03792c9fb8e
+A41,Chữ nghiêng Alegreya Sans Italic,in_source,game/assets/fonts/AlegreyaSans-Italic.ttf,SIL OFL 1.1,Google Fonts · SHA-256 f49f6f2bdd84df850b25b0f8185d8a051e1d1eb2dd08e2f91b8c7b86d9a9e1a6
+A42,Chân dung tám nhân vật,in_source,game/assets/portraits/heroes.png,Theo mô hình gốc CC0,Chụp trong game từ custom_assets/heroes · SHA-256 1105e9661ae3db1c8c04a0b754e63136ad903998d2a067b590ba719896880e21
+A43,Chân dung mười lăm đối thủ,in_source,game/assets/portraits/bosses.png,Project internal,Chụp trong game từ mô hình của dự án · SHA-256 da9853a587be110380fbc4cbb6a447589e82f1fad62dca910a2f114492bbd2f1
+A44,Biểu tượng game,in_source,game/assets/brand/icon.png,Project internal,Vẽ bằng mã trong dự án · SHA-256 7026a203a6f158db95e239db263410e7e250cc7d80e295ce5cbba3071fdab6ba
+A45,Màn mở đầu,in_source,game/assets/brand/splash.png,Project internal,Vẽ bằng mã trong dự án · SHA-256 8ba844645f721dcc73eee0ecfe50430cb6cbb6e2c46b07378d7da8e45c9806f6

@@ -6,8 +6,8 @@
 [resource]
 script = ExtResource("1")
 id = "behemoth"
-title = "TINH KHÔNG CỔ THẦN"
-arena = "Phế Tích Hành Tinh Vỡ"
+title = "Bà Chúa Đá Xanh"
+arena = "Hành Tinh Vỡ"
 shift = "Thiên thể phân rã"
 selector = ExtResource("2")
 arena_radius = 24.0

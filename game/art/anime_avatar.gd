@@ -804,6 +804,8 @@ func _setup_weapon_attachments():
 			hero_crest_rig = _build_sovereign_halo_rig(back_piv,false)
 			hero_crest_rig.visible = false
 			hero_dark_mantle = _build_hero_dark_mantle(back_piv)
+			# Tấm choàng cứng che mất dáng và trang phục riêng của từng nhân vật nên để ẩn.
+			hero_dark_mantle.visible = false
 		else:
 			boss_p2_crown = _build_sovereign_halo_rig(back_piv,true)
 			boss_p2_crown.scale = Vector3.ONE * 0.01
@@ -1620,7 +1622,7 @@ func _pick_combat_state(actor,d) -> String:
 			if d.move in ["fall","ring"]:
 				return "boss_wind_heavy" if anim_clips.has("boss_wind_heavy") else "heavy"
 			return "boss_slash_sweep" if anim_clips.has("boss_slash_sweep") else "attack_1"
-		if d.state == "approach":
+		if d.state == "approach" and d.ticks > 0:
 			return "boss_march" if anim_clips.has("boss_march") else ("run_fwd" if anim_clips.has("run_fwd") else "run")
 		return "boss_idle" if anim_clips.has("boss_idle") else "idle"
 
@@ -1911,22 +1913,15 @@ func update_avatar(actor,d,live_time:float,outline_enabled:bool):
 				pn.rotation.x = billow + sway
 		if flight_wings:
 			var is_flying_now:bool = d.flight_ticks > 0 and d.outcome == ""
-			var is_lobby_showcase:bool = d.ticks <= 2 and d.outcome == "" and HeroSpec.can_fly(d.hero_id)
-			var show_fw:bool = is_flying_now or is_lobby_showcase
-			flight_wings.visible = show_fw
+			flight_wings.visible = is_flying_now
 			if is_flying_now:
 				flight_wings.scale = Vector3.ONE
 				var flap := 0.36 * sin(anim_t * 13.0)
 				if wing_l_node: wing_l_node.rotation.y = -0.25 - flap
 				if wing_r_node: wing_r_node.rotation.y = 0.25 + flap
-			elif is_lobby_showcase:
-				flight_wings.scale = Vector3(0.76,0.72,0.76)
-				var flap_l := 0.075 * sin(anim_t * 2.4)
-				if wing_l_node: wing_l_node.rotation.y = -0.34 - flap_l
-				if wing_r_node: wing_r_node.rotation.y = 0.34 + flap_l
 		if hero_crest_rig:
 			# Distinct elemental halo silhouette for heroes 4 (Băng Nguyệt), 6 (Thiên Dực), 7 (Ma Hoàng)!
-			var show_crest:bool = d.hero_id in [4,6,7]
+			var show_crest:bool = d.hero_id in [4,6,7] and d.action == "totality"
 			hero_crest_rig.visible = show_crest
 			if show_crest:
 				hero_crest_rig.rotation.z = anim_t * (0.95 if d.hero_id == 7 else -0.65)

@@ -6,8 +6,8 @@
 [resource]
 script = ExtResource("1")
 id = "arachnid"
-title = "HẮC NHỆN VỰC THẲM"
-arena = "Vực Hắc Lôi Cổ Thành"
+title = "Nhện Đen"
+arena = "Vực Hắc Lôi"
 shift = "Hắc nhện cuồng độc thức tỉnh"
 selector = ExtResource("2")
 arena_radius = 24.0

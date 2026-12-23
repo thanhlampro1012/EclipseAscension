@@ -105,6 +105,7 @@ func run():
 
 	# 5. Live Arena Integration + Studio UI + SpringBone Motion + Clean Fallback
 	var arena := ArenaScene.instantiate()
+	arena.profile.path = "user://pipeline-%d.cfg"%OS.get_process_id() # hồ sơ riêng, không đọc tùy chọn của người chơi
 	self.root.add_child(arena)
 	arena.assets.use_demo_humanoid = true
 	arena.assets.revision += 1
@@ -575,7 +576,7 @@ func run():
 	# Verify Storm bespoke dragon loads cleanly inside drake.gd
 	arena.select_encounter(arena.Duel.STORM)
 	arena.refresh(0,true)
-	expect(arena.dragon != null and arena.dragon.custom_rigs.has("storm"),"Wave-7B Storm Dragon routes to bespoke storm.glb instead of fallback Drake")
+	expect(arena.dragon != null and arena.dragon.visible and (arena.dragon.custom_rigs.has("storm") or arena.dragon.skin.materials.values().any(func(m): return m is ShaderMaterial and float(m.get_shader_parameter("dye") if m.get_shader_parameter("dye")!=null else 0.0)>0.0)),"Storm Dragon shows its own model or its own dye, never the plain Fire Dragon")
 	# Verify 7A 8-way locomotion & 7D 8 skill cast animations ingested on VRM avatar
 	for st_7a in ["run_fwd","run_back","strafe_l","strafe_r","jog_combat","w2_run_fwd"]:
 		expect(vrm_av.anim_clips.has(st_7a),"Wave-7A combat locomotion clip ingested: " + st_7a)
@@ -911,7 +912,11 @@ func run():
 	var d_fly_l = arena.Duel.new(2088,arena.Duel.KNIGHT)
 	d_fly_l.hero_id = arena.Duel.HeroSpec.SERAPH; d_fly_l.ticks = 0; d_fly_l.flight_ticks = 0; d_fly_l.outcome = ""
 	vrm_av.update_avatar(arena.hero,d_fly_l,0.1,true)
-	expect(vrm_av.flight_wings != null and vrm_av.flight_wings.visible,"Wave-14A flying hero SERAPH shows demi-spread wings in lobby showcase")
+	expect(vrm_av.flight_wings != null and not vrm_av.flight_wings.visible,"SERAPH keeps wings folded away while standing")
+	d_fly_l.flight_ticks = 60; d_fly_l.hero.y = 2.2; d_fly_l.ticks = 1
+	vrm_av.update_avatar(arena.hero,d_fly_l,0.15,false)
+	expect(vrm_av.flight_wings.visible,"SERAPH opens wings in the air")
+	d_fly_l.hero.y = 0.0
 	d_fly_l.hero_id = arena.Duel.HeroSpec.WARDEN; d_fly_l.ticks = 0; d_fly_l.flight_ticks = 0
 	vrm_av.update_avatar(arena.hero,d_fly_l,0.2,true)
 	expect(vrm_av.flight_wings != null and not vrm_av.flight_wings.visible,"Wave-14A non-flying hero WARDEN keeps wings hidden on ground in lobby")
@@ -1109,6 +1114,7 @@ func run():
 	# Cleanup temporary test files cleanly via deferred teardown
 	DirAccess.remove_absolute(vrm_copy)
 	DirAccess.remove_absolute(wav_path)
+	for ext in ["",".bak",".tmp",".bak.tmp"]: DirAccess.remove_absolute(ProjectSettings.globalize_path("user://pipeline-%d.cfg"%OS.get_process_id())+ext)
 	arena.sound.silence()
 	arena.queue_free()
 	host.queue_free()

@@ -6,7 +6,7 @@
 [resource]
 script = ExtResource("1")
 id = "knight"
-title = "KỴ SĨ SA NGÃ"
+title = "Kỵ Sĩ Sa Ngã"
 arena = "Đài Tàn Nhật"
 shift = "Nhật thực toàn phần"
 selector = ExtResource("2")

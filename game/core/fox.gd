@@ -28,12 +28,12 @@ static func make_move(m_id:String,m_title:String,m_kind:String,ct:int,rec:int,cl
 
 static func build_moves() -> Dictionary:
 	return {
-		"cleave": make_move("cleave","Hồ ảnh tốc trảm","line",36,26,64,22,1.18,1.65,3.20,6),
-		"lance":  make_move("lance","Cửu vĩ xung ảnh","line",38,30,68,25,1.02,18.5,2.40,8),
-		"fall":   make_move("fall","Huyễn hồ diệt ấn","seal",44,30,74,24,2.45,0.0,0.0,1),
-		"ring":   make_move("ring","Sóng yêu hỏa","circle",46,32,76,21,13.5,0.0,0.0,1),
-		"twin":   make_move("twin","Song trảo linh hồ","line",34,14,60,19,1.16,1.55,3.15,5,"return"),
-		"return": make_move("return","Đoạt hồn cước","line",28,32,58,24,1.22,1.60,3.25,5)
+		"cleave": make_move("cleave","Cào nhanh","line",36,26,64,22,1.18,1.65,3.20,6),
+		"lance":  make_move("lance","Vọt tới","line",38,30,68,25,1.02,18.5,2.40,8),
+		"fall":   make_move("fall","Lửa ma","seal",44,30,74,24,2.45,0.0,0.0,1),
+		"ring":   make_move("ring","Vòng lửa ma","circle",46,32,76,21,13.5,0.0,0.0,1),
+		"twin":   make_move("twin","Hai vuốt","line",34,14,60,19,1.16,1.55,3.15,5,"return"),
+		"return": make_move("return","Đá hồi","line",28,32,58,24,1.22,1.60,3.25,5)
 	}
 
 static func _static_init():

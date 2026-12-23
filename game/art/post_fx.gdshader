@@ -52,7 +52,7 @@ void fragment() {
 
 	// 2. Radial Chromatic Aberration Split on Heavy Impact / Parry / Ult
 	if (chromatic > 0.005) {
-		float ca_amt = chromatic * 0.014 * smoothstep(0.08, 0.72, dist);
+		float ca_amt = chromatic * 0.007 * smoothstep(0.08, 0.72, dist);
 		float r_ch = texture(screen_tex, uv + dir * ca_amt).r;
 		float b_ch = texture(screen_tex, uv - dir * ca_amt).b;
 		col.r = mix(col.r, r_ch, clamp(chromatic * 1.1, 0.0, 1.0));
@@ -69,7 +69,7 @@ void fragment() {
 		float radial_gate = smoothstep(0.30 + 0.14 * jitter, 0.68, dist);
 		float streak = sharp_line * radial_gate * step(0.46, jitter) * speedlines;
 		vec3 line_rgb = mix(vec3(0.96, 0.98, 1.0), speed_tint, 0.55);
-		col = mix(col, line_rgb, clamp(streak * 0.72, 0.0, 0.78));
+		col = mix(col, line_rgb, clamp(streak * 0.40, 0.0, 0.46));
 	}
 
 	// 4. Subtle Rim Flash Tint & Matrix Witch-Time Peripheral Violet-Cyan Wash
@@ -91,7 +91,7 @@ void fragment() {
 		float center_keep = smoothstep(0.16, 0.62, dist);
 		// Deepen shadows toward ink-indigo and punch mid-tone contrast for peak kinetic snap
 		vec3 inked = mix(vec3(0.03, 0.02, 0.08), impact_tint * 1.18, smoothstep(0.18, 0.68, lum_i));
-		float blend_i = impact_frame * mix(0.22, 0.62, center_keep);
+		float blend_i = impact_frame * mix(0.10, 0.48, center_keep);
 		col = mix(col, inked, clamp(blend_i, 0.0, 0.68));
 		float rim_i = smoothstep(0.36, 0.84, dist) * impact_frame * 0.24;
 		col += impact_tint * rim_i;

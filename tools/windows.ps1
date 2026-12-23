@@ -26,8 +26,10 @@ try {
       if ($LASTEXITCODE -ne 0) { throw 'Export failed. Check matching templates.' }
       & $Godot --headless --script tools/notices.gd
       if ($LASTEXITCODE -ne 0) { throw "Notices failed" }
-      Copy-Item LICENSE,docs/NOTICES.md build/windows/
-      Get-FileHash build/windows/* -Algorithm SHA256
+      Copy-Item LICENSE,docs/NOTICES.md,game/assets/fonts/OFL-GrenzeGotisch.txt,game/assets/fonts/OFL-AlegreyaSans.txt build/windows/
+      # Models and sounds load from this folder next to the EXE.
+      Copy-Item custom_assets build/windows/ -Recurse -Force
+      Get-ChildItem build/windows -File | Get-FileHash -Algorithm SHA256
     }
   }
   if ($LASTEXITCODE -ne 0) { throw "Task failed ($LASTEXITCODE)" }

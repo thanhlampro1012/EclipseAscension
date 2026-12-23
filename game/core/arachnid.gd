@@ -28,13 +28,13 @@ static func make_move(m_id:String,m_title:String,m_kind:String,ct:int,rec:int,cl
 
 static func build_moves() -> Dictionary:
 	return {
-		"cleave": make_move("cleave","Bát trảo xé thịt","line",40,28,68,25,1.85,1.8,4.1,6),
-		"lance":  make_move("lance","Hắc nhện phốc kích","line",40,32,72,27,1.45,20.0,3.2,8),
-		"fall":   make_move("fall","Độc kén vực thẳm","seal",46,30,76,26,3.1,0.0,0.0,1),
-		"ring":   make_move("ring","Mạng tơ tử thần","circle",48,34,80,24,15.5,0.0,0.0,1),
-		"twin":   make_move("twin","Song liêm độc nha","line",36,14,62,21,1.65,1.6,3.8,5,"return"),
-		"return": make_move("return","Cắn xé liên hoàn","line",30,30,60,26,1.75,1.7,4.0,5),
-		"venom_lunge": make_move("venom_lunge","Tử võng đột kích","line",38,15,66,26,1.60,19.5,3.4,8,"twin")
+		"cleave": make_move("cleave","Chân xé","line",40,28,68,25,1.85,1.8,4.1,6),
+		"lance":  make_move("lance","Vồ mồi","line",40,32,72,27,1.45,20.0,3.2,8),
+		"fall":   make_move("fall","Kén độc","seal",46,30,76,26,3.1,0.0,0.0,1),
+		"ring":   make_move("ring","Lưới tơ","circle",48,34,80,24,15.5,0.0,0.0,1),
+		"twin":   make_move("twin","Hai nanh","line",36,14,62,21,1.65,1.6,3.8,5,"return"),
+		"return": make_move("return","Cắn thêm","line",30,30,60,26,1.75,1.7,4.0,5),
+		"venom_lunge": make_move("venom_lunge","Lao nọc","line",38,15,66,26,1.60,19.5,3.4,8,"twin")
 	}
 
 static func _static_init():

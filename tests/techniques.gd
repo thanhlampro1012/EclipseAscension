@@ -154,7 +154,7 @@ func run():
 	arena.sound.silence()
 	arena.queue_free()
 	arena = null
-	await create_timer(0.06).timeout
+	await create_timer(0.4).timeout
 	await process_frame
 	await process_frame
 

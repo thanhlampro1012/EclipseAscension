@@ -30,7 +30,7 @@ func advance(dt:float):
 	if cur > peak_dps:
 		peak_dps = cur
 
-func record_hit(dmg:int,src_label:="ĐÒN ĐÁNH"):
+func record_hit(dmg:int,src_label:="Đòn đánh"):
 	if dmg <= 0: return
 	total_damage += dmg
 	if dmg > max_hit:

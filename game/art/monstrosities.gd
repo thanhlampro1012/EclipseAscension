@@ -161,6 +161,11 @@ func _ensure_custom_rig(id:String) -> Dictionary:
 				var mn := String(mat.resource_name).to_lower()
 				if sm.emission_enabled or "glow" in mn or "web" in mn or "iris" in mn or "void" in mn:
 					sm.emission_enabled = true
+					if "web" in mn:
+						sm.emission = sm.emission.darkened(0.80)
+						sm.cull_mode = BaseMaterial3D.CULL_DISABLED
+					elif "glow" in mn or "iris" in mn: sm.emission = sm.emission.darkened(0.42)
+					elif "scale" in mn or "chitin" in mn or "body" in mn: sm.emission = Color(0.30,0.30,0.30)
 					sm.set_meta("base_em",sm.emission)
 					sm.set_meta("base_en",clampf(sm.emission_energy_multiplier,0.65,1.25))
 					glow_mats.append(sm)

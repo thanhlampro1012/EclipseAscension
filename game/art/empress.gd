@@ -66,8 +66,8 @@ func _ready():
 		var ang := TAU*float(m_i)/6.0
 		var piv := joint(behemoth_shields,Vector3(cos(ang)*1.38,0.18*sin(m_i*2.0),sin(ang)*1.38))
 		piv.rotation.y = -ang
-		block(piv,Vector3.ZERO,Vector3(0.32,1.08,0.14),"1a3d4d")
-		shard(piv,Vector3(0,0,0.09),0.09,0.68,"+3ef5ff")
+		var rock := shard(piv,Vector3.ZERO,0.24+0.05*(m_i%3),0.86+0.14*(m_i%2),"4a5a5e")
+		rock.rotation.z = 0.22*sin(m_i*1.7)
 	shard(behemoth_shields,Vector3(0,0.15,-0.44),0.32,0.74,"+42f7ff")
 	behemoth_shields.hide()
 
@@ -204,7 +204,8 @@ func pose(d,time:float,victory:=0.0):
 		scale = Vector3.ONE*(1.38 if is_behemoth else (1.14 if is_archon else 1.0))
 		if archon_rings: archon_rings.visible = is_archon
 		if behemoth_shields: behemoth_shields.visible = is_behemoth
-		var ar_tint := Vector3(0.46,1.38,1.58) if is_behemoth else (Vector3(1.32,1.18,0.82) if is_archon else Vector3.ONE)
+		StarSkin.dye(skin.materials,b_id)
+		var ar_tint := Vector3.ONE
 		if flashing: ar_tint = ar_tint.lerp(Vector3(2.35,2.15,2.30),0.72)
 		for k in skin.materials:
 			var m = skin.materials[k]

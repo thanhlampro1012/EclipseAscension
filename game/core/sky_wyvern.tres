@@ -6,8 +6,8 @@
 [resource]
 script = ExtResource("1")
 id = "sky_wyvern"
-title = "THIÊN LONG BÃO TỐ"
-arena = "Đỉnh Tuyết Lôi Cổ Thần"
+title = "Thiên Long"
+arena = "Đỉnh Tuyết"
 shift = "Thiên long giang cánh bão tố"
 selector = ExtResource("2")
 arena_radius = 25.0

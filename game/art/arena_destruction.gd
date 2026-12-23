@@ -11,6 +11,9 @@ const TEX_ROCK_ARM = preload("res://game/assets/pbr/dark_rock_arm.jpg")
 const POOL_SIZE := 10
 const SCAR_POOL_SIZE := 8
 const DEBRIS_COUNT := 24
+# Sàn tự lành: hố nguội dần rồi lún mất để mặt sàn luôn đọc được vùng nguy hiểm.
+const CRATER_HOLD := 1.5
+const CRATER_FADE := 1.1
 const PILLAR_COUNT := 6
 
 var slots:Array[Dictionary] = []
@@ -475,18 +478,18 @@ func add_slash_scar(pos:Vector3,dir:Vector3,length:=3.8,elem:="fire",arena_r:=24
 	var em_c := Color("ff6218")
 	var rough := 0.78
 	var metal := 0.10
-	var life_s := 24.0
+	var life_s := 3.4
 	match elem:
 		"fire","earth":
-			base_c = Color("231d20"); em_c = Color("ff6218"); rough = 0.85; metal = 0.08; life_s = 24.0
+			base_c = Color("231d20"); em_c = Color("ff6218"); rough = 0.85; metal = 0.08; life_s = 3.4
 		"ice","water":
-			base_c = Color("62c8e8"); em_c = Color("4ef0ff"); rough = 0.14; metal = 0.22; life_s = 20.0
+			base_c = Color("62c8e8"); em_c = Color("4ef0ff"); rough = 0.14; metal = 0.22; life_s = 3.4
 		"void","lightning","thunder":
-			base_c = Color("1f182e"); em_c = Color("c454ff"); rough = 0.48; metal = 0.30; life_s = 22.0
+			base_c = Color("1f182e"); em_c = Color("c454ff"); rough = 0.48; metal = 0.30; life_s = 3.4
 		"light","solar":
-			base_c = Color("3a3324"); em_c = Color("ffd452"); rough = 0.35; metal = 0.42; life_s = 18.0
+			base_c = Color("3a3324"); em_c = Color("ffd452"); rough = 0.35; metal = 0.42; life_s = 3.4
 		"wind","nature":
-			base_c = Color("1f322a"); em_c = Color("4cf7a8"); rough = 0.52; metal = 0.15; life_s = 18.0
+			base_c = Color("1f322a"); em_c = Color("4cf7a8"); rough = 0.52; metal = 0.15; life_s = 3.4
 	sc.col = em_c
 	sc.life = life_s
 	var mat:StandardMaterial3D = sc.mat
@@ -498,7 +501,7 @@ func add_slash_scar(pos:Vector3,dir:Vector3,length:=3.8,elem:="fire",arena_r:=24
 	var n:MeshInstance3D = sc.node
 	n.position = flat
 	n.rotation = Vector3(0.0,yaw,0.0)
-	n.scale = Vector3(clampf(length * 0.24,0.75,1.65),1.0,clampf(length,1.8,6.5))
+	n.scale = Vector3(clampf(length * 0.15,0.45,0.95),1.0,clampf(length * 0.8,1.6,4.6))
 	n.show()
 
 func spawn_debris(pos:Vector3,count:=12,power:=1.0):
@@ -510,7 +513,7 @@ func spawn_debris(pos:Vector3,count:=12,power:=1.0):
 		var spd := randf_range(3.6,8.8)*power
 		slot.age = 0.0
 		slot.max = randf_range(0.85,1.35)
-		slot.sc = randf_range(0.65,1.55)*minf(1.35,power)
+		slot.sc = randf_range(0.35,0.85)*minf(1.2,power)
 		slot.vel = Vector3(cos(ang)*spd,randf_range(5.8,12.2)*power,sin(ang)*spd)
 		slot.spin = Vector3(randf_range(-10,10),randf_range(-10,10),randf_range(-10,10))
 		var n:MeshInstance3D = slot.node
@@ -528,7 +531,7 @@ func add_crater(pos:Vector3,rad:float,elem:="fire",arena_r:=24.0):
 	cursor = (cursor+1)%POOL_SIZE
 	s.active = true
 	s.age = 0.0
-	s.rad = clampf(rad,1.45,4.2)
+	s.rad = clampf(rad * 0.62,1.1,2.5)
 	var root:Node3D = s.root
 	root.position = flat
 	root.rotation.y = randf()*TAU
@@ -556,6 +559,7 @@ func add_crater(pos:Vector3,rad:float,elem:="fire",arena_r:=24.0):
 	s.col = col
 	s.mat.set_shader_parameter("glow_col",Vector3(col.r,col.g,col.b))
 	s.mat.set_shader_parameter("heat",1.0)
+	s.mat.set_shader_parameter("fade",1.0)
 	s.mat.set_shader_parameter("seed_v",float(cursor)*2.73+flat.x*0.37)
 	s.stone.albedo_color = stone_c
 	s.stone.roughness = stone_r
@@ -564,7 +568,7 @@ func add_crater(pos:Vector3,rad:float,elem:="fire",arena_r:=24.0):
 	s.stone.emission_energy_multiplier = 0.04
 	if s.has("vein_mat"):
 		var vm:StandardMaterial3D = s.vein_mat
-		vm.albedo_color = Color(col.r * 1.05,col.g * 1.05,col.b * 1.05,0.62)
+		vm.albedo_color = Color(col.r * 0.9,col.g * 0.9,col.b * 0.9,0.42)
 	root.show()
 	spawn_debris(flat,10,clampf(rad/2.5,0.8,1.35))
 
@@ -576,20 +580,24 @@ func advance(dt:float):
 			s.root.hide()
 			continue
 		s.age = float(s.age)+dt
-		# Explosive 0.16s upheaval pop when created, then stays permanently broken on the arena floor!
+		if float(s.age) >= CRATER_HOLD + CRATER_FADE:
+			s.active = false
+			s.root.hide()
+			continue
 		var pop := smoothstep(0.0,0.16,float(s.age))
 		var rim:Node3D = s.rim
-		rim.position.y = lerpf(-0.35,0.0,pop)
-		var height_s := clampf(float(s.rad)*0.44,0.85,1.55)
+		var sink := smoothstep(CRATER_HOLD,CRATER_HOLD + CRATER_FADE,float(s.age))
+		rim.position.y = lerpf(-0.35,0.0,pop) - sink * 0.62
+		var height_s := clampf(float(s.rad)*0.20,0.28,0.52)
 		rim.scale = Vector3(1.0,lerpf(0.25,height_s,pop),1.0)
-		# Crater heat cools slowly over 24s from blazing magma to glowing scarred fissures
-		var heat := clampf(1.0-float(s.age)/24.0,0.22,1.0)
+		var heat := clampf(1.0-float(s.age)/2.4,0.0,1.0)
+		s.mat.set_shader_parameter("fade",1.0 - sink)
 		s.mat.set_shader_parameter("heat",heat)
 		s.stone.emission_energy_multiplier = 0.01+0.05*heat
 		if s.has("vein_mat"):
 			var vc:Color = s.col
 			var vm:StandardMaterial3D = s.vein_mat
-			vm.albedo_color = Color(vc.r * 1.15,vc.g * 1.15,vc.b * 1.15,0.24 + 0.68 * heat)
+			vm.albedo_color = Color(vc.r * 1.15,vc.g * 1.15,vc.b * 1.15,0.55 * heat)
 	for sc in slash_scars:
 		if not sc.active: continue
 		if reduced:

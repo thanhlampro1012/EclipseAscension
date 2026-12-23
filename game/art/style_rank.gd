@@ -6,13 +6,13 @@ extends RefCounted
 # - Holding S / SS / SSS grants bonus Q Energy regeneration!
 
 const RANKS := [
-	{"code":"D","title":"TẬP SỰ","min":0.0,"col":Color("a0aec8")},
-	{"code":"C","title":"KHỞI THẾ","min":100.0,"col":Color("79d6ff")},
-	{"code":"B","title":"LIÊN KÍCH","min":220.0,"col":Color("58f2c2")},
-	{"code":"A","title":"TUYỆT KỸ","min":360.0,"col":Color("9eff78")},
-	{"code":"S","title":"BÁ VƯƠNG","min":520.0,"col":Color("ffd45e")},
-	{"code":"SS","title":"THẦN SẦU","min":700.0,"col":Color("ff8642")},
-	{"code":"SSS","title":"VÔ SONG!","min":900.0,"col":Color("ff4478")}
+	{"code":"D","title":"mới vào","min":0.0,"col":Color("b9b0ad")},
+	{"code":"C","title":"quen tay","min":100.0,"col":Color("c3d4f2")},
+	{"code":"B","title":"liền mạch","min":220.0,"col":Color("a9d8c4")},
+	{"code":"A","title":"đẹp","min":360.0,"col":Color("d7e08c")},
+	{"code":"S","title":"rất đẹp","min":520.0,"col":Color("ffb43a")},
+	{"code":"SS","title":"không đỡ nổi","min":700.0,"col":Color("ff8a42")},
+	{"code":"SSS","title":"hết chỗ chê","min":900.0,"col":Color("ff6a4d")}
 ]
 
 var score := 0.0
@@ -74,7 +74,7 @@ func on_hurt(blocked:bool):
 		# Drop up to 2 style tiers on clean hit!
 		score = maxf(0.0,score - 245.0)
 		recent_tags.clear()
-		last_bonus_note = "MẤT NHỊP!"
+		last_bonus_note = "đứt mạch"
 		note_timer = 1.0
 	rank_idx = _compute_rank_idx(score)
 

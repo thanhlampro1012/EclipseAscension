@@ -28,10 +28,10 @@ static func make_move(m_id:String,m_title:String,m_kind:String,ct:int,rec:int,cl
 
 static func build_moves() -> Dictionary:
 	return {
-		"breath":  make_move("breath","Thiên long bão hỏa","cone",50,36,84,29,6.4,0.0,15.5,1),
-		"swoop":   make_move("swoop","Không kích long trảo","line",42,32,74,28,1.95,21.0,4.2,9),
-		"landing": make_move("landing","Cuồng phong giáng thế","circle",48,36,82,27,16.5,0.0,0.0,1),
-		"sky_dive": make_move("sky_dive","Thiên long không kích","line",44,16,74,30,2.10,22.0,4.4,9,"landing")
+		"breath":  make_move("breath","Thở lửa","cone",50,36,84,29,6.4,0.0,15.5,1),
+		"swoop":   make_move("swoop","Quặp vuốt","line",42,32,74,28,1.95,21.0,4.2,9),
+		"landing": make_move("landing","Đáp đất","circle",48,36,82,27,16.5,0.0,0.0,1),
+		"sky_dive": make_move("sky_dive","Lao từ trời","line",44,16,74,30,2.10,22.0,4.4,9,"landing")
 	}
 
 static func _static_init():

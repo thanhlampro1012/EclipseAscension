@@ -25,8 +25,8 @@ static func make_move(m_id:String,m_title:String,m_kind:String,ct:int,rec:int,cl
 
 static func build_moves() -> Dictionary:
 	return {
-		"prism": make_move("prism","Quang tuyến tinh cầu","line",74,40,106,25,0.72,44.0),
-		"frost": make_move("frost","Ấn sao băng","seal",58,38,90,23,2.45,0.0),
+		"prism": make_move("prism","Tia sao","line",74,40,106,25,0.72,44.0),
+		"frost": make_move("frost","Sao băng","seal",58,38,90,23,2.45,0.0),
 		"snow":  make_move("snow","Sóng ngân hà","circle",60,44,94,21,14.5,0.0)
 	}
 

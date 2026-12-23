@@ -1,141 +1,22 @@
 extends RefCounted
 
 const TechniqueSpec = preload("res://game/core/technique_spec.gd")
-const HeroSpec = preload("res://game/core/hero_spec.gd")
-const WeaponSpec = preload("res://game/core/weapon_spec.gd")
 
-const DOCK := Rect2(416,642,448,64)
-const PORTRAIT := Rect2(424,649,42,42)
-const WEAPON_CAP := Rect2(449,676,17,15)
-const SLOT_Y := 649.0
-const SLOT_SIZE := 40.0
-const SLOT_X := [474.0,520.0,566.0,612.0]
-const ECHO_RECT := Rect2(660,650,38,38)
-const ULT_RECT := Rect2(706,646,46,46)
-const PICK_BTN := Rect2(760,650,94,38)
-const PICK_BTN_WUKONG := Rect2(1224,664,26,26)
-const WUKONG_SLOT_X := [944.0,988.0,1032.0,1076.0]
-const WUKONG_SLOT_Y := 652.0
-const WUKONG_SLOT_SZ := 38.0
-const WUKONG_ECHO_RECT := Rect2(1124,652,38,38)
-const WUKONG_ULT_RECT := Rect2(1170,646,46,46)
-const PICKER_PANEL := Rect2(44,214,1192,412)
+const SLOT_SIZE := 46.0
+const WUKONG_SLOT_X := [872.0,926.0,980.0,1034.0]
+const WUKONG_SLOT_Y := 640.0
+const WUKONG_SLOT_SZ := 46.0
+const WUKONG_ECHO_RECT := Rect2(1092,640,46,46)
+const WUKONG_ULT_RECT := Rect2(1146,634,58,58)
+const PICK_BTN_WUKONG := Rect2(1208,640,44,46)
+const PICKER_PANEL := Rect2(64,28,1152,676)
 const PRESETS := [
-	["Bá Vương Shonen (29–32)",[29,30,31,32]],
-	["Tứ Hệ Nguyên Tố (25–28)",[25,26,27,28]],
-	["Bão Tuyệt Kỹ (21–24)",[21,22,23,24]],
-	["Không Chiến Hư Không (17–20)",[17,18,19,20]]
+	["Mạnh tay",[29,30,31,32]],
+	["Đất, gió, cây, lửa",[25,26,27,28]],
+	["Nước và sét",[21,22,23,24]],
+	["Trên không",[17,18,19,20]]
 ]
-
-const SCALE_LABELS := ["Sân 24m","Đại 48m","Vô Cực 70m"]
-const WEAPON_BADGES := ["I","II","ĐK","TT","LT","TB","NL"]
-
-const DOCK_LABELS := [
-	"",
-	"Nguyệt",
-	"Ảnh Kích",
-	"Thiên Ấn",
-	"Nhật Giáp",
-	"Liên Vũ",
-	"Phá Không",
-	"Huyết Nhật",
-	"Tinh Lưu",
-	"Vạn Kiếm",
-	"Thiên Thạch",
-	"Thời Không",
-	"Long Hồn",
-	"Băng Hà",
-	"Lôi Ngục",
-	"Viêm Quyển",
-	"Tinh Đồ",
-	"Ngự Không",
-	"Hư Không",
-	"Hố Đen",
-	"Thiên Phạt",
-	"Thủy Long",
-	"Bạo Phá",
-	"Thần Lôi",
-	"Liên Trảm",
-	"Địa Chấn",
-	"Cuồng Phong",
-	"Huyền Mộc",
-	"Băng Hỏa",
-	"Liên Hoàn",
-	"Bá Vương",
-	"Thiên Tuyến",
-	"Đại Địa"
-]
-
-const SHORT_NAMES := [
-	"",
-	"Nguyệt Trảm",
-	"Ảnh Kích",
-	"Thiên Ấn",
-	"Nhật Giáp",
-	"Liên Vũ",
-	"Phá Không",
-	"Huyết Nhật",
-	"Tinh Lưu",
-	"Vạn Kiếm",
-	"Thiên Thạch",
-	"Thời Không",
-	"Long Hồn",
-	"Băng Hà",
-	"Lôi Ngục",
-	"Viêm Quyển",
-	"Tinh Đồ",
-	"Ngự Không ✦",
-	"Hư Không",
-	"Hố Đen",
-	"Thiên Phạt",
-	"Thủy Long",
-	"Nhật Thực",
-	"Thần Lôi",
-	"Ảnh Nguyệt",
-	"Địa Chấn",
-	"Cuồng Phong",
-	"Huyền Mộc",
-	"Băng Hỏa",
-	"Liên Hoàn",
-	"Bá Vương",
-	"Thiên Tuyến",
-	"Đại Địa"
-]
-const PICKER_TAGS := [
-	"",
-	"Băng · Sóng",
-	"Hư · Biến ảnh",
-	"Quang · Trụ",
-	"Quang · Khiên",
-	"Phong · 3 nhát",
-	"Băng · Hất",
-	"Hỏa · Đâm",
-	"Quang · Nạp Q",
-	"Quang · 9 kiếm",
-	"Hỏa · Nứt sàn",
-	"Hư · Chậm",
-	"Lôi · Song long",
-	"Băng · 16 gai",
-	"Lôi · Giật×3",
-	"Hỏa · Bão 6m",
-	"Quang · Cánh",
-	"Phong · Bay",
-	"Hư · 7 vết cắt",
-	"Hư · Hố đen",
-	"Quang · 6 thương",
-	"Thủy · Vòm",
-	"Hỏa · Tân tinh",
-	"Lôi · Thánh trụ",
-	"Phong · 5 nhát",
-	"Thổ · 10 trụ đá",
-	"Phong · Lốc×3",
-	"Mộc · +14 HP",
-	"Băng+Hỏa · Nổ",
-	"Shonen · 7 nhát",
-	"Bá Vương · Sét",
-	"Tơ · 12 sợi×4",
-	"Bổ 7m · Vỡ sân"
-]
+const SCALE_LABELS := ["Sân nhỏ","Sân vừa","Sân rộng"]
 
 # Elemental palette per skill: [bg_top, bg_bot, primary, accent]
 const PALETTES := {
@@ -197,11 +78,6 @@ static func square_fill(hud,r:Rect2,top:Color,bot:Color):
 	])
 	hud.draw_polygon(pts,PackedColorArray([top,top,bot,bot]))
 
-static func square_border(hud,r:Rect2,outer:Color,inner:Color,thick:=1.8):
-	hud.draw_rect(r.grow(1.0),Color(0.02,0.03,0.08,0.92),false,2.0)
-	hud.draw_rect(r,outer,false,thick)
-	hud.draw_rect(r.grow(-2.0),inner,false,1.0)
-
 static func ray_on_square(c:Vector2,half:float,ang:float) -> Vector2:
 	var dx := cos(ang)
 	var dy := sin(ang)
@@ -211,7 +87,7 @@ static func ray_on_square(c:Vector2,half:float,ang:float) -> Vector2:
 static func draw_cd_pie(hud,r:Rect2,ratio:float):
 	var rem := clampf(ratio,0.0,1.0)
 	if rem<=0.001: return
-	hud.draw_rect(r,Color(0.02,0.04,0.09,0.44))
+	hud.draw_rect(r,Color(0.05,0.03,0.07,0.40))
 	var c := r.position+r.size*0.5
 	var half := r.size.x*0.5
 	var start_a := -PI*0.5+TAU*(1.0-rem)
@@ -221,64 +97,17 @@ static func draw_cd_pie(hud,r:Rect2,ratio:float):
 	for i in range(steps+1):
 		var a := lerpf(start_a,end_a,float(i)/float(steps))
 		poly.append(ray_on_square(c,half,a))
-	hud.draw_colored_polygon(poly,Color(0.02,0.03,0.08,0.68))
-	var hand := ray_on_square(c,half-1.0,start_a)
-	hud.draw_line(c,hand,Color(0.65,0.95,1.0,0.85),1.4,true)
-
-static func keycap(hud,x:float,y:float,txt:String,lit:bool,w:=14.0):
-	var h := 14.0
-	var box := Rect2(x,y,w,h)
-	var gold_c:Color = hud.GOLD
-	hud.draw_rect(box,Color("070d1ceb"))
-	hud.draw_rect(box,gold_c if lit else Color("596782"),false,1.1)
-	hud.draw_string(hud.font,Vector2(x,y+11.0),txt,HORIZONTAL_ALIGNMENT_CENTER,w,9 if w>15.0 else 10,gold_c if lit else Color("b9c3d8"))
-
-static func draw_portrait(hud,r:Rect2,hero_id:int,weapon_id:int,show_caps:=true):
-	var st:Array = HeroSpec.STYLES[clampi(hero_id,0,HeroSpec.COUNT-1)]
-	var hair_col := Color(String(st[5]))
-	var coat_col := Color(String(st[6]))
-	var eye_v:Vector3 = st[3]
-	var eye_col := Color(eye_v.x,eye_v.y,eye_v.z)
-	var gold_c:Color = hud.GOLD
-	var s := r.size.x/52.0
-	square_fill(hud,r,coat_col.darkened(0.35),Color("070d1c"))
-	var c := r.position+r.size*0.5
-	hud.draw_circle(c+Vector2(0,-4)*s,17.0*s,Color("060a16"))
-	hud.draw_arc(c+Vector2(0,-4)*s,17.2*s,0,TAU,24,Color(gold_c,0.72),1.4*s,true)
-	hud.draw_arc(c+Vector2(0,-4)*s,14.2*s,-0.6,2.3,14,Color(eye_col,0.65),1.1*s,true)
-	hud.draw_colored_polygon(PackedVector2Array([
-		c+Vector2(-21,25)*s,c+Vector2(-13,9)*s,c+Vector2(0,14)*s,c+Vector2(13,9)*s,c+Vector2(21,25)*s
-	]),coat_col)
-	hud.draw_line(c+Vector2(-13,9)*s,c+Vector2(0,16)*s,gold_c,1.3*s,true)
-	hud.draw_line(c+Vector2(13,9)*s,c+Vector2(0,16)*s,gold_c,1.3*s,true)
-	hud.draw_colored_polygon(PackedVector2Array([
-		c+Vector2(-15,10)*s,c+Vector2(-16,-8)*s,c+Vector2(-9,-18)*s,c+Vector2(0,-20)*s,
-		c+Vector2(9,-18)*s,c+Vector2(16,-8)*s,c+Vector2(15,10)*s,c+Vector2(10,0)*s,c+Vector2(-10,0)*s
-	]),hair_col.darkened(0.1))
-	hud.draw_colored_polygon(PackedVector2Array([
-		c+Vector2(-9,-4)*s,c+Vector2(9,-4)*s,c+Vector2(7,6)*s,c+Vector2(0,11)*s,c+Vector2(-7,6)*s
-	]),Color("ffe5d8"))
-	hud.draw_colored_polygon(PackedVector2Array([
-		c+Vector2(-12,-11)*s,c+Vector2(12,-11)*s,c+Vector2(9,-1)*s,c+Vector2(3,-6)*s,
-		c+Vector2(0,0)*s,c+Vector2(-4,-6)*s,c+Vector2(-10,-1)*s
-	]),hair_col.lightened(0.14))
-	for sx in [-1.0,1.0]:
-		hud.draw_rect(Rect2(c.x+(sx*4.6-2.1)*s,c.y+0.5*s,4.2*s,2.4*s),eye_col)
-		hud.draw_rect(Rect2(c.x+(sx*4.6-0.8)*s,c.y+0.6*s,1.5*s,1.3*s),Color.WHITE)
-	square_border(hud,r,gold_c,Color(eye_col,0.42),1.6)
-	if show_caps:
-		keycap(hud,r.position.x+1,r.position.y+1,"P",true,13.0)
-		var badge:String = WEAPON_BADGES[clampi(weapon_id,0,WEAPON_BADGES.size()-1)]
-		keycap(hud,r.end.x-17,r.end.y-15,badge,true,17.0)
+	hud.draw_colored_polygon(poly,Color(0.05,0.03,0.07,0.70))
 
 static func draw_skill_art(hud,r:Rect2,id:int):
 	var pal:Array = PALETTES.get(id,PALETTES[1])
-	square_fill(hud,r,pal[0],pal[1])
+	# Nền mực chung cho mọi chiêu, chỉ hình vẽ mang màu, nên bốn ô đứng cạnh nhau không chói.
+	var ground := Color("1a1421").lerp(pal[0],0.35)
+	square_fill(hud,r,ground,ground.darkened(0.25))
 	var c := r.position+r.size*0.5
 	var s := r.size.x/50.0
-	var pri:Color = pal[2]
-	var acc:Color = pal[3]
-	hud.draw_circle(c,18.0*s,Color(pri.r,pri.g,pri.b,0.13))
+	var pri:Color = (pal[2] as Color).lerp(Color("efe9e1"),0.25)
+	var acc:Color = (pal[3] as Color).lerp(Color("efe9e1"),0.25)
 	match id:
 		TechniqueSpec.MOON:
 			hud.draw_arc(c+Vector2(-3,3)*s,17.0*s,-PI*0.78,PI*0.24,22,Color(acc,0.55),6.2*s,true)
@@ -550,243 +379,87 @@ static func draw_skill_art(hud,r:Rect2,id:int):
 			hud.draw_arc(c+Vector2(2,12)*s,13.5*s,PI,TAU,18,acc,2.4*s,true)
 			hud.diamond(c.x+2*s,c.y+10*s,5.5*s,acc)
 
-static func draw_ult_art(hud,r:Rect2,ready:bool):
-	var gold_c:Color = hud.GOLD
-	var cyan_c:Color = hud.CYAN
-	var s := r.size.x/56.0
-	square_fill(hud,r,Color("1c2650") if ready else Color("0d152b"),Color("080c1c"))
-	var c := r.position+r.size*0.5
-	hud.draw_circle(c,16.5*s,Color("050813"))
-	hud.draw_arc(c,17.2*s,0,TAU,26,gold_c if ready else Color("8b7654"),2.1*s,true)
-	hud.draw_arc(c,21.5*s,-0.5,2.4,18,cyan_c if ready else Color("4a6e7d"),1.4*s,true)
-	hud.draw_line(r.position+Vector2(7,49)*s,r.end-Vector2(7,49)*s,Color("190a30"),5.0*s,true)
-	hud.draw_line(r.position+Vector2(7,49)*s,r.end-Vector2(7,49)*s,cyan_c if ready else Color("6ea6bd"),2.4*s,true)
-	hud.draw_line(r.position+Vector2(12,44)*s,r.end-Vector2(12,44)*s,Color.WHITE,1.2*s,true)
-	hud.diamond(c.x,c.y,4.4*s,Color.WHITE if ready else gold_c)
+static func draw_ult_art(hud,r:Rect2,charge:float):
+	var c := r.get_center()
+	var rad := r.size.x*0.5
+	hud.draw_circle(c,rad,Color("171120"),true,-1.0,true)
+	# Nhật thực tan dần theo năng lượng, đầy là mặt trời tròn.
+	hud.draw_circle(c,rad*0.66,Color("ffb43a") if charge>=1.0 else Color("a67a3a"),true,-1.0,true)
+	if charge<1.0: hud.draw_circle(c+Vector2(1.0,-0.55)*rad*1.2*charge,rad*0.68,Color("171120"),true,-1.0,true)
+	hud.draw_arc(c,rad-1.5,-PI*0.5,-PI*0.5+TAU*clampf(charge,0.0,1.0),48,Color("ffb43a"),3.0,true)
+
+func slot_rect(i:int) -> Rect2:
+	return Rect2(WUKONG_SLOT_X[i],WUKONG_SLOT_Y,WUKONG_SLOT_SZ,WUKONG_SLOT_SZ)
 
 func draw_dock(hud,d):
-	var gold_c:Color = hud.GOLD
-	var cyan_c:Color = hud.CYAN
-	var white_c:Color = hud.WHITE
-	if hud.host and hud.host.live_wide_default:
-		# Wave-13 Black Myth: Wukong Minimalist Bottom-Right Spell Cluster (zero bulky box!)
-		if d.guard and d.state!="shift" and d.action not in d.WeaponSpec.ARTS and d.action!="totality":
-			hud.label(640,636,hud.art_hint(d),12,Color(gold_c,0.92),true)
-		# Soft tapered dark ink gradient only behind bottom-right spell icons
-		for gi in 12:
-			var t_g := float(gi) / 11.0
-			hud.draw_rect(Rect2(920.0 + t_g * 360.0,640.0,32.0,80.0),Color(0.012,0.018,0.04,0.42 * smoothstep(0.0,0.4,t_g)))
-		# 4 Compact Square Skill Tiles [1] [2] [3] [4] — clean icons, NO text clutter below!
-		for i in 4:
-			var r_base := Rect2(WUKONG_SLOT_X[i],WUKONG_SLOT_Y,WUKONG_SLOT_SZ,WUKONG_SLOT_SZ)
-			var pop_w:float = ready_pop[i]
-			var hw_s:float = hud.ui_hover("sk_slot_" + str(i),r_base)
-			var r := r_base.grow(sin(pop_w * PI) * 3.0 + hw_s * 1.4)
-			var id:int = d.tech.slots[i]
-			var cd_ticks:int = d.tech.cd[i]
-			var casting:bool = d.tech.active_slot==i
-			var ready:bool = cd_ticks<=0 and d.state!="shift"
-			draw_skill_art(hud,r,id)
-			if cd_ticks>0:
-				draw_cd_pie(hud,r,d.tech.cooldown_ratio(i))
-				var secs:float = float(cd_ticks)/60.0
-				var txt := "%.1f"%secs if secs<10.0 else "%d"%int(ceil(secs))
-				hud.label(r.position.x + r.size.x * 0.5,r.position.y + r.size.y * 0.5 + 5.0,txt,12,white_c,true)
-			if pop_w > 0.02:
-				hud.draw_rect(r.grow(pop_w * 4.5),Color(cyan_c,0.72 * pop_w),false,1.8)
-			var bd_col:Color = white_c if casting else (cyan_c if ((open and slot_cursor==i) or hw_s > 0.25) else (Color(gold_c,0.82) if ready else Color("3c455c")))
-			hud.draw_rect(r,bd_col,false,1.8 if casting else 1.2)
-			if ready and not casting:
-				hud.draw_line(Vector2(r.position.x + 5.0,r.position.y - 2.0),Vector2(r.end.x - 5.0,r.position.y - 2.0),Color(cyan_c,0.58 + 0.32 * hw_s),1.5)
-			var k_lbl := str(i+1) if not hud.pad_hints else ("D↓" if i==0 else str(i+1))
-			keycap(hud,r.position.x + 1.0,r.position.y + 1.0,k_lbl,ready,12.0)
-		# Borrowed Seal [E] Tile
-		var has_seal_w:bool = not d.echoes.is_empty()
-		var e_key_w:String = hud.echo_key(d)
-		square_fill(hud,WUKONG_ECHO_RECT,Color("103044") if has_seal_w else Color("0a0f1c"),Color("050912"))
-		var ec_w := WUKONG_ECHO_RECT.position + WUKONG_ECHO_RECT.size * 0.5
-		if has_seal_w:
-			var kind_w:String = hud.seal_type(d,d.next_echo())
-			hud.draw_circle(ec_w,11.5,Color(cyan_c,0.18))
-			hud.seal_glyph(ec_w,kind_w,8.8,cyan_c if e_key_w!="" else gold_c)
-		else:
-			hud.draw_arc(ec_w,8.2,0,TAU,16,Color("3c4862"),1.1,true)
-			hud.diamond(ec_w.x,ec_w.y,3.2,Color("3c4862"))
-		hud.draw_rect(WUKONG_ECHO_RECT,cyan_c if e_key_w!="" else (gold_c if has_seal_w else Color("3c455c")),false,1.3)
-		keycap(hud,WUKONG_ECHO_RECT.position.x + 1.0,WUKONG_ECHO_RECT.position.y + 1.0,hud.button("echo"),e_key_w!="",12.0)
-		for p_idx in d.echo_cap():
-			var px_w:float = WUKONG_ECHO_RECT.position.x + 9.0 + float(p_idx) * 10.0
-			hud.diamond(px_w,696.0,2.5,cyan_c if p_idx < d.echoes.size() else Color("3d4860"))
-		# Ultimate [Q] Eclipse Emblem
-		var ult_rdy_w:bool = d.energy>=100 and d.state!="shift"
-		var uc_w := WUKONG_ULT_RECT.position + WUKONG_ULT_RECT.size * 0.5
-		hud.draw_circle(uc_w,22.5,Color(0.03,0.04,0.09,0.88))
-		draw_ult_art(hud,WUKONG_ULT_RECT.grow(-3.0),ult_rdy_w)
-		if d.energy < 100:
-			draw_cd_pie(hud,WUKONG_ULT_RECT.grow(-3.0),1.0 - float(d.energy) / 100.0)
-			hud.label(uc_w.x,uc_w.y + 4.0,str(d.energy) + "%",11,gold_c,true)
-		hud.draw_arc(uc_w,23.5,0.0,TAU,28,Color(gold_c,0.92 if ult_rdy_w else 0.38),2.0 if ult_rdy_w else 1.2,true)
-		if ult_rdy_w:
-			var u_pls_w := 0.55 + 0.45 * sin(hud.host.time * 7.5)
-			hud.draw_arc(uc_w,26.0,0.0,TAU,28,Color(gold_c,0.62 * u_pls_w),1.4,true)
-			for ca in [0.0,PI * 0.5,PI,PI * 1.5]:
-				hud.diamond(uc_w.x + cos(ca) * 24.0,uc_w.y + sin(ca) * 24.0,3.0,cyan_c)
-		keycap(hud,WUKONG_ULT_RECT.position.x,WUKONG_ULT_RECT.position.y,hud.button("totality"),ult_rdy_w,12.0)
-		# Minimal [N] 32-Skill Picker Grid Button
-		var hw_n:float = hud.ui_hover("pick_n_w",PICK_BTN_WUKONG)
-		hud.draw_rect(PICK_BTN_WUKONG,Color(0.05,0.08,0.16,0.72 + 0.22 * hw_n))
-		hud.draw_rect(PICK_BTN_WUKONG,cyan_c if (open or hw_n > 0.25) else Color(gold_c,0.52),false,1.1)
-		for gx in 2:
-			for gy in 2:
-				hud.draw_rect(Rect2(PICK_BTN_WUKONG.position.x + 6.0 + gx * 8.0,PICK_BTN_WUKONG.position.y + 6.0 + gy * 8.0,6.0,6.0),cyan_c if open else gold_c,false,1.1)
-		return
 	if d.guard and d.state!="shift" and d.action not in d.WeaponSpec.ARTS and d.action!="totality":
-		hud.glass_plate(Rect2(422,606,436,28),gold_c,6.0,0.74)
-		hud.label(640,625,hud.art_hint(d),13,gold_c,true)
-
-	hud.glass_plate(DOCK,gold_c if d.energy>=100 else Color("8a7655"),8.0,0.80)
-	hud.draw_line(Vector2(DOCK.position.x+8,DOCK.position.y+1),Vector2(DOCK.end.x-8,DOCK.position.y+1),Color(gold_c,0.55),1.2)
-	draw_portrait(hud,PORTRAIT,d.hero_id,d.weapon)
-	hud.label(PORTRAIT.position.x+21,702,HeroSpec.NAMES[clampi(d.hero_id,0,HeroSpec.COUNT-1)],9,gold_c,true)
-
-	# 4 Compact Crisp Square Skill Tiles [1] [2] [3] [4] with Cooldown-Ready Pop Bounce & Hover!
+		hud.ink(Vector2(640,580),hud.art_hint(d),18,hud.GOLD,1)
 	for i in 4:
-		var r_base := Rect2(SLOT_X[i],SLOT_Y,SLOT_SIZE,SLOT_SIZE)
-		var pop_w:float = ready_pop[i]
-		var hw_s:float = hud.ui_hover("sk_slot_" + str(i),r_base)
-		var r := r_base.grow(sin(pop_w * PI) * 3.5 + hw_s * 1.4)
-		var id:int = d.tech.slots[i]
-		var cd_ticks:int = d.tech.cd[i]
-		var casting:bool = d.tech.active_slot==i
-		var ready:bool = cd_ticks<=0 and d.state!="shift"
-		draw_skill_art(hud,r,id)
-		if cd_ticks>0:
+		var r := slot_rect(i).grow(sin(ready_pop[i]*PI)*3.0)
+		var cd:int = d.tech.cd[i]
+		var ready:bool = cd<=0 and d.state!="shift"
+		draw_skill_art(hud,r,d.tech.slots[i])
+		if cd>0:
 			draw_cd_pie(hud,r,d.tech.cooldown_ratio(i))
-			var secs:float = float(cd_ticks)/60.0
-			var txt := "%.1f"%secs if secs<10.0 else "%d"%int(ceil(secs))
-			hud.label(r.position.x+20,r.position.y+26,txt,13,white_c,true)
-		if pop_w > 0.02:
-			hud.draw_rect(r.grow(pop_w * 5.0),Color(cyan_c,0.75 * pop_w),false,2.0)
-		if ready and not casting:
-			var ready_pls := 0.35 + 0.25 * sin(hud.host.time * 4.2 + float(i) * 0.9)
-			hud.draw_line(Vector2(r.position.x + 6.0,r.position.y + 1.0),Vector2(r.end.x - 6.0,r.position.y + 1.0),Color(cyan_c,ready_pls + 0.35 * hw_s),1.8)
-		var border_col:Color = white_c if casting else (cyan_c if ((open and slot_cursor==i) or hw_s > 0.25) else (gold_c if ready else Color("4a556e")))
-		square_border(hud,r,border_col,Color(cyan_c,0.52 if ready else 0.15),2.0 if (casting or (open and slot_cursor==i)) else 1.6)
-		if casting:
-			hud.draw_rect(r.grow(2.0),Color(cyan_c,0.55),false,1.4)
-		var k_lbl := str(i+1) if not hud.pad_hints else ("D↓" if i==0 else str(i+1))
-		keycap(hud,r.position.x+1,r.position.y+1,k_lbl,ready,13.0)
-		var d_lbl:String = DOCK_LABELS[id]
-		hud.label(r.position.x+20,702,d_lbl,8 if d_lbl.length()>=9 else 9,cyan_c if ready else Color("98a4bc"),true)
+			hud.ink(r.get_center()+Vector2(0,8),str(ceili(float(cd)/60.0)),24,hud.WHITE,1,hud.gothic)
+		if d.tech.active_slot==i: hud.draw_rect(r.grow(2),hud.GOLD,false,2.0)
+		var key:String = ("D↓" if i==0 else str(i+1)) if hud.pad_hints else str(i+1)
+		hud.ink(Vector2(r.get_center().x,708),key,17,hud.WHITE if ready else hud.DIM,1,hud.bold)
+	# Ấn đang giữ
+	var e := WUKONG_ECHO_RECT.get_center()
+	var held:bool = not d.echoes.is_empty()
+	var key:String = hud.echo_key(d)
+	hud.draw_circle(e,23,Color("171120"),true,-1.0,true)
+	if held: hud.seal_glyph(e,hud.seal_type(d,d.next_echo()),12.0,hud.GOLD if key!="" else hud.DIM)
+	for i in d.echo_cap():
+		var a := -PI*0.5+TAU*float(i)/float(d.echo_cap())
+		hud.draw_arc(e,23,a+0.12,a+TAU/float(d.echo_cap())-0.12,16,hud.GOLD if i<d.echoes.size() else hud.BOSS_RAIL,2.5,true)
+	hud.ink(Vector2(e.x,708),hud.button("echo"),17,hud.WHITE if key!="" else hud.DIM,1,hud.bold)
+	var full:bool = d.energy>=100 and d.state!="shift"
+	draw_ult_art(hud,WUKONG_ULT_RECT,float(d.energy)/100.0)
+	hud.ink(Vector2(WUKONG_ULT_RECT.get_center().x,708),hud.button("totality"),17,hud.GOLD if full else hud.DIM,1,hud.bold)
+	hud.ink(Vector2(PICK_BTN_WUKONG.get_center().x,708),"N",17,hud.DIM.lerp(hud.GOLD,hud.ui_hover("pick_n",PICK_BTN_WUKONG)),1,hud.bold)
+	var g := PICK_BTN_WUKONG.get_center()
+	for i in 4: hud.draw_circle(g+Vector2(-5+10*(i%2),-5+10*(i/2)),2.6,hud.DIM,true,-1.0,true)
 
-	# Compact Borrowed Seal [E] Square Tile
-	var has_seal:bool = not d.echoes.is_empty()
-	var e_key:String = hud.echo_key(d)
-	square_fill(hud,ECHO_RECT,Color("113447") if has_seal else Color("0d1324"),Color("060c18"))
-	var ec := ECHO_RECT.position+ECHO_RECT.size*0.5
-	if has_seal:
-		var kind:String = hud.seal_type(d,d.next_echo())
-		hud.draw_circle(ec,12.5,Color(cyan_c,0.16))
-		hud.seal_glyph(ec,kind,9.2,cyan_c if e_key!="" else gold_c)
-	else:
-		hud.draw_arc(ec,8.8,0,TAU,16,Color("3c4862"),1.2,true)
-		hud.diamond(ec.x,ec.y,3.6,Color("3c4862"))
-	square_border(hud,ECHO_RECT,cyan_c if e_key!="" else (gold_c if has_seal else Color("434e66")),Color(cyan_c,0.22),1.5)
-	keycap(hud,ECHO_RECT.position.x+1,ECHO_RECT.position.y+1,hud.button("echo"),e_key!="",13.0)
-	for p_idx in d.echo_cap():
-		var px:float = ECHO_RECT.position.x+9.0+float(p_idx)*10.0
-		hud.diamond(px,698,2.6,cyan_c if p_idx<d.echoes.size() else Color("46526b"))
+func picker_rect(idx:int) -> Rect2:
+	return Rect2(84+(idx%8)*142,196+(idx/8)*82,134,74)
 
-	# Refined Ultimate [Q] Square Tile
-	var ult_ready:bool = d.energy>=100 and d.state!="shift"
-	draw_ult_art(hud,ULT_RECT,ult_ready)
-	if d.energy<100:
-		draw_cd_pie(hud,ULT_RECT,1.0-float(d.energy)/100.0)
-		hud.label(ULT_RECT.position.x+23,ULT_RECT.position.y+28,str(d.energy)+"%",12,gold_c,true)
-	square_border(hud,ULT_RECT,gold_c if ult_ready else Color("6a5d4b"),Color(cyan_c if ult_ready else gold_c,0.45),2.2 if ult_ready else 1.5)
-	if ult_ready:
-		var u_pls := 0.55 + 0.45 * sin(hud.host.time * 7.5)
-		hud.draw_rect(ULT_RECT.grow(2.2),Color(gold_c,0.72 * u_pls),false,1.8)
-		for corner in [ULT_RECT.position,Vector2(ULT_RECT.end.x,ULT_RECT.position.y),ULT_RECT.end,Vector2(ULT_RECT.position.x,ULT_RECT.end.y)]:
-			hud.diamond(corner.x,corner.y,3.2,cyan_c)
-	keycap(hud,ULT_RECT.position.x+1,ULT_RECT.position.y+1,hud.button("totality"),ult_ready,13.0)
-	hud.label(ULT_RECT.position.x+23,702,"Tận Nhật",9,gold_c if ult_ready else Color("b8b0a2"),true)
+func picker_slot_rect(i:int) -> Rect2:
+	return Rect2(84+i*200,104,190,68)
 
-	# Compact 24-Skill Picker Button [N]
-	square_fill(hud,PICK_BTN,Color("1c354c") if open else Color("111b31"),Color("080e1d"))
-	square_border(hud,PICK_BTN,cyan_c if open else gold_c,Color(gold_c,0.28),1.5)
-	keycap(hud,PICK_BTN.position.x+2,PICK_BTN.position.y+2,"N",true,13.0)
-	for gx in 2:
-		for gy in 2:
-			hud.draw_rect(Rect2(PICK_BTN.position.x+64+gx*10,PICK_BTN.position.y+6+gy*10,7,7),cyan_c if open else gold_c,false,1.2)
-	hud.label(PICK_BTN.position.x+34,PICK_BTN.position.y+31,"KHO CHIÊU",9,cyan_c if open else gold_c,true)
-	hud.label(PICK_BTN.position.x+47,702,"32 Chiêu",9,Color("aeb9cf"),true)
+func preset_rect(i:int) -> Rect2:
+	return Rect2(230+i*196,642,184,44)
 
 func draw_picker(hud,profile):
 	if not open: return
-	var gold_c:Color = hud.GOLD
-	var cyan_c:Color = hud.CYAN
-	var white_c:Color = hud.WHITE
-	hud.glass_plate(PICKER_PANEL,cyan_c,10.0,0.95)
-	var h_id:int = clampi(profile.hero_id,0,HeroSpec.COUNT-1)
-	var w_id:int = profile.weapon_choice if profile.weapon_choice>=0 else int(profile.kits[profile.selected][0])
-	var s_idx:int = hud.host.effective_scale_idx() if hud.host else clampi(profile.arena_scale_idx,0,2)
-	var fly_tag := " ✦BAY" if HeroSpec.can_fly(h_id) else ""
-	hud.glass_plate(Rect2(60,224,380,26),gold_c,6.0,0.78)
-	hud.label(250,242,"[P] Nhân vật (%d/8): %s%s"%[h_id+1,HeroSpec.NAMES[h_id],fly_tag],12,gold_c,true)
-	hud.glass_plate(Rect2(450,224,380,26),cyan_c,6.0,0.78)
-	hud.label(640,242,"[O] Vũ khí (%d/7): %s"%[w_id+1,WeaponSpec.NAMES[w_id]],12,cyan_c,true)
-	hud.glass_plate(Rect2(840,224,380,26),gold_c,6.0,0.78)
-	hud.label(1030,242,"[F7] "+SCALE_LABELS[s_idx],12,gold_c,true)
-
-	var cur_slot_skill:int = profile.deck[slot_cursor]
-	hud.label(62,268,"KHO 32 TUYỆT KỸ SHONEN & NGUYÊN TỐ   •   Đang gán Ô [%d] (%s)"%[slot_cursor+1,TechniqueSpec.NAMES[cur_slot_skill]],12,gold_c)
-	hud.label(884,268,"Q: "+HeroSpec.ULT_TITLES[h_id],11,cyan_c,true)
-	hud.label(1168,268,"N / Esc  Đóng",11,cyan_c,true)
-
-	# Ultra-Clean 4 Rows x 8 Columns Grid (ALL 32 Shonen + Full-Elemental Skills at a glance!)
+	hud.panel_head("Bốn chiêu mang theo","Chọn một ô, rồi chọn chiêu để đặt vào.")
+	for i in 4:
+		var r := picker_slot_rect(i)
+		var h:float = hud.slab("ps%d"%i,r,i==slot_cursor)
+		draw_skill_art(hud,Rect2(r.position+Vector2(10,10),Vector2(48,48)),profile.deck[i])
+		hud.ink(r.position+Vector2(68,30),str(i+1),20,hud.GOLD if i==slot_cursor else hud.DIM,0,hud.gothic)
+		hud.ink(r.position+Vector2(68,54),TechniqueSpec.NAMES[profile.deck[i]],18,hud.GOLD if i==slot_cursor else hud.WHITE.lerp(hud.GOLD,h))
+		if i==slot_cursor: hud.draw_rect(Rect2(r.position+Vector2(0,r.size.y),Vector2(r.size.x,2)),hud.GOLD)
 	for idx in TechniqueSpec.COUNT:
-		var id := idx+1
-		var col_i := idx%8
-		var row_i := idx/8
-		var r := Rect2(60+col_i*145,278+row_i*54,34,34)
-		draw_skill_art(hud,r,id)
-		var equipped_in:int = profile.deck.find(id)
-		var selected:bool = skill_cursor==id
-		square_border(hud,r,cyan_c if selected else (gold_c if equipped_in>=0 else Color("4a5670")),
-			Color(white_c,0.5 if selected else 0.15),2.0 if selected else 1.3)
-		if selected:
-			hud.draw_rect(r.grow(1.8),Color(cyan_c,0.5),false,1.2)
-		if equipped_in>=0:
-			keycap(hud,r.position.x+1,r.position.y+1,str(equipped_in+1),true,12.0)
-		var cd_s:float = float(TechniqueSpec.SPECS[id][2])/60.0
-		var sn:String = SHORT_NAMES[id]
-		hud.label(r.end.x+5,r.position.y+13,sn,10,cyan_c if selected else white_c)
-		hud.label(r.end.x+5,r.position.y+27,"%.1fs·%s"%[cd_s,PICKER_TAGS[id]],8,gold_c)
-		# Wave-8B: Crisp role pill above card bottom edge for quick deck planning
-		var role_s:String = TechniqueSpec.ROLES[id]
-		var role_r := Rect2(r.end.x+5,r.end.y+1,62,12)
-		hud.draw_rect(role_r,Color(0.06,0.12,0.24,0.88))
-		hud.draw_rect(role_r,Color(cyan_c if selected else gold_c,0.52),false,0.8)
-		hud.label(role_r.position.x+31,role_r.position.y+9.5,role_s,7,cyan_c if selected else gold_c,true)
-
-	hud.draw_line(Vector2(60,502),Vector2(1220,502),Color(gold_c,0.34),1.0)
-	var spec:Array = TechniqueSpec.SPECS[skill_cursor]
-	var head := "%s  [%s]   •   %s   •   Hồi %.1f s   |   %s"%[
-		TechniqueSpec.NAMES[skill_cursor],TechniqueSpec.ROLES[skill_cursor],TechniqueSpec.TAGS[skill_cursor],float(spec[2])/60.0,
-		HeroSpec.PASSIVES[h_id]]
-	hud.label(62,524,head,12,cyan_c)
+		var id:int = idx+1
+		var r := picker_rect(idx)
+		var on:bool = skill_cursor==id
+		var held:int = profile.deck.find(id)
+		var h:float = hud.slab("pk%d"%id,r,on)
+		draw_skill_art(hud,Rect2(r.position+Vector2(8,8),Vector2(36,36)),id)
+		hud.ink(r.position+Vector2(8,64),TechniqueSpec.NAMES[id],16,hud.GOLD if on else hud.WHITE.lerp(hud.GOLD,h))
+		hud.ink(Vector2(r.end.x-8,r.position.y+22),"%d giây"%roundi(float(TechniqueSpec.SPECS[id][2])/60.0),14,hud.DIM,2)
+		if held>=0: hud.ink(Vector2(r.end.x-8,r.position.y+42),"ô %d"%(held+1),14,hud.GOLD,2,hud.bold)
 	var desc:Array = TechniqueSpec.DESC[skill_cursor]
-	hud.label(62,546,desc[0]+" "+desc[1],12,white_c)
-	# 4 1-Click Quick-Deck Preset Buttons!
-	hud.label(62,576,"BỘ CHIÊU NHANH:",11,gold_c)
-	for p_i in PRESETS.size():
-		var pr := Rect2(180+p_i*260,562,250,24)
-		var active_p:bool = profile.deck==PRESETS[p_i][1]
-		hud.draw_rect(pr,Color("24122ef0") if active_p else Color("0d162be0"))
-		hud.draw_rect(pr,cyan_c if active_p else Color(gold_c,0.55),false,1.6 if active_p else 1.0)
-		hud.label(pr.position.x+125,pr.position.y+16,String(PRESETS[p_i][0]),10,cyan_c if active_p else white_c,true)
-	hud.label(62,608,"Nhấn 1–4 chọn ô · Mũi tên / Chuột chọn chiêu · Click bộ chiêu nhanh để trang bị ngay cả 4 chiêu!",11,Color("9aa8c4"))
+	hud.ink(Vector2(84,560),TechniqueSpec.NAMES[skill_cursor],30,hud.GOLD,0,hud.gothic)
+	hud.ink(Vector2(84+hud.wide(TechniqueSpec.NAMES[skill_cursor],30,hud.gothic)+16,558),TechniqueSpec.ROLES[skill_cursor],18,hud.DIM,0,hud.soft)
+	hud.para(Vector2(84,592),desc[0]+" "+desc[1],20,hud.WHITE,1100)
+	hud.ink(Vector2(84,671),"Lấy cả bộ:",19,hud.DIM)
+	for i in PRESETS.size():
+		var on:bool = profile.deck==PRESETS[i][1]
+		var h:float = hud.slab("pr%d"%i,preset_rect(i),on)
+		hud.ink(preset_rect(i).get_center()+Vector2(0,7),PRESETS[i][0],18,hud.GOLD if on else hud.WHITE.lerp(hud.GOLD,h),1)
 
 func toggle(profile):
 	open = not open
@@ -806,62 +479,40 @@ func assign(arena,slot_idx:int,skill_id:int):
 func handle_input(arena,event) -> bool:
 	if event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT:
 		var pt:Vector2 = event.position
-		var is_wukong_dock:bool = arena.live_wide_default
-		if (PICK_BTN_WUKONG.has_point(pt) if is_wukong_dock else PICK_BTN.has_point(pt)):
-			toggle(arena.profile)
-			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if (open or arena.mode!="play") else Input.MOUSE_MODE_CAPTURED
-			arena.hud.queue_redraw()
-			return true
-		if not is_wukong_dock and WEAPON_CAP.has_point(pt):
-			arena.cycle_weapon(1)
-			return true
-		if not is_wukong_dock and PORTRAIT.has_point(pt):
-			arena.cycle_hero(1)
-			return true
-		if open:
-			if Rect2(60,224,380,26).has_point(pt):
-				arena.cycle_hero(1)
-				return true
-			if Rect2(450,224,380,26).has_point(pt):
-				arena.cycle_weapon(1)
-				return true
-			if Rect2(840,224,380,26).has_point(pt):
-				arena.cycle_arena_scale()
-				return true
-			for p_i in PRESETS.size():
-				var pr := Rect2(180+p_i*260,562,250,24)
-				if pr.has_point(pt):
-					var p_deck:Array = PRESETS[p_i][1].duplicate()
-					arena.profile.deck = p_deck
-					arena.duel.tech.equip(p_deck)
-					arena.save_error = not arena.profile.store()
-					skill_cursor = p_deck[slot_cursor]
-					arena.sound.ui.stream = arena.sound.bank.ui
-					if arena.sound.enabled: arena.sound.ui.play()
-					arena.hud.queue_redraw()
-					return true
-			for i in 4:
-				var sr := Rect2(WUKONG_SLOT_X[i],WUKONG_SLOT_Y,WUKONG_SLOT_SZ,WUKONG_SLOT_SZ) if is_wukong_dock else Rect2(SLOT_X[i],SLOT_Y,SLOT_SIZE,SLOT_SIZE)
-				if sr.has_point(pt):
-					slot_cursor = i
-					skill_cursor = arena.profile.deck[i]
-					arena.hud.queue_redraw()
-					return true
-			for idx in TechniqueSpec.COUNT:
-				var col_i := idx%8
-				var row_i := idx/8
-				var ir := Rect2(60+col_i*145,278+row_i*54,142,44)
-				if ir.has_point(pt):
-					assign(arena,slot_cursor,idx+1)
-					arena.hud.queue_redraw()
-					return true
-			var active_dock := Rect2(936,642,324,62) if is_wukong_dock else DOCK
-			if not PICKER_PANEL.has_point(pt) and not active_dock.has_point(pt):
-				open = false
-				Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if arena.mode=="play" else Input.MOUSE_MODE_VISIBLE
+		if not open:
+			if arena.mode=="play" and PICK_BTN_WUKONG.has_point(pt):
+				toggle(arena.profile)
+				Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 				arena.hud.queue_redraw()
 				return true
-			return true
+			return false
+		for i in PRESETS.size():
+			if preset_rect(i).has_point(pt):
+				var picked:Array = PRESETS[i][1].duplicate()
+				arena.profile.deck = picked
+				arena.duel.tech.equip(picked)
+				arena.save_error = not arena.profile.store()
+				skill_cursor = picked[slot_cursor]
+				arena.sound.ui.stream = arena.sound.bank.ui
+				if arena.sound.enabled: arena.sound.ui.play()
+				arena.hud.queue_redraw()
+				return true
+		for i in 4:
+			if picker_slot_rect(i).has_point(pt):
+				slot_cursor = i
+				skill_cursor = arena.profile.deck[i]
+				arena.hud.queue_redraw()
+				return true
+		for idx in TechniqueSpec.COUNT:
+			if picker_rect(idx).has_point(pt):
+				assign(arena,slot_cursor,idx+1)
+				arena.hud.queue_redraw()
+				return true
+		if arena.hud.LOBBY_PANEL_CLOSE.has_point(pt) or not PICKER_PANEL.has_point(pt):
+			open = false
+			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if arena.mode=="play" else Input.MOUSE_MODE_VISIBLE
+			arena.hud.queue_redraw()
+		return true
 	if not open: return false
 	if event is InputEventKey and event.pressed:
 		match event.keycode:

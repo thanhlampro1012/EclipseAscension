@@ -6,8 +6,8 @@
 [resource]
 script = ExtResource("1")
 id = "archon"
-title = "CỰ TƯỢNG TINH CẦU"
-arena = "Tháp Tinh Cầu Vô Cực"
+title = "Bà Chúa Sao"
+arena = "Tháp Tinh Cầu"
 shift = "Thiên cầu đồng quy"
 selector = ExtResource("2")
 arena_radius = 21.0

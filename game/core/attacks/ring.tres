@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1")
 id = "ring"
-title = "Vỡ vành nhật"
+title = "Sóng kiếm"
 kind = "circle"
 contact_tick = 61
 recover = 54
