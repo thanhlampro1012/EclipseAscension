@@ -69,7 +69,11 @@ func hours() -> int:
 	return count
 
 func unlocked(boss:String) -> bool:
-	if boss in EXTRA_BOSSES: return true
+	if boss in EXTRA_BOSSES:
+		if beaten(boss): return true
+		var idx := EXTRA_BOSSES.find(boss)
+		if idx == 0: return cleared() >= BOSSES.size()
+		return idx > 0 and beaten(EXTRA_BOSSES[idx - 1])
 	var i := BOSSES.find(boss)
 	return i>=0 and i<=cleared()
 

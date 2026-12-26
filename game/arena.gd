@@ -455,8 +455,7 @@ func _apply_boss_element(elem:String):
 	var rx:Dictionary = squad.apply_element(elem,tower.reaction_bonus_mult() * tower_meta.relic_reaction_mult())
 	if not bool(rx.get("triggered",false)): return
 	var r_dmg := int(rx.dmg)
-	duel.bhp = maxi(1,duel.bhp - r_dmg)
-	duel.stagger = mini(100,duel.stagger + int(rx.stagger) + tower.stagger_bonus() + tower_meta.relic_reaction_stagger())
+	duel.apply_bonus_damage(r_dmg, int(rx.stagger) + tower.stagger_bonus() + tower_meta.relic_reaction_stagger())
 	duel.energy = mini(100,duel.energy + int(round(float(int(rx.energy) + tower_meta.relic_reaction_energy()) * tower.energy_bonus_mult())))
 	duel.boss_flash = 6
 	training_lab.record_hit(r_dmg,String(rx.label))
@@ -505,9 +504,8 @@ func perform_squad_swap(target_slot:int) -> bool:
 	var base_swap_dmg := 24.0 * tower.swap_dmg_mult() * tower.damage_bonus_mult() * tower_meta.relic_swap_dmg_mult()
 	if squad.is_shredded(): base_swap_dmg *= 1.25
 	var s_dmg := int(round(base_swap_dmg))
-	duel.bhp = maxi(1,duel.bhp - s_dmg)
+	duel.apply_bonus_damage(s_dmg, 12 + (14 if tower.count_card("tag_thunder") > 0 else 0) + tower.stagger_bonus())
 	training_lab.record_hit(s_dmg,"Vào thay")
-	duel.stagger = mini(100,duel.stagger + 12 + (14 if tower.count_card("tag_thunder") > 0 else 0) + tower.stagger_bonus())
 	duel.energy = mini(100,duel.energy + int(round(10.0 * tower.energy_bonus_mult())))
 	duel.boss_flash = 5
 	swap_flash_t = 0.22
@@ -563,8 +561,7 @@ func _handle_core_break(is_burst:=false):
 	if not live_wide_default or not synergy.try_break_core(duel,is_burst):
 		return
 	var b_dmg := int(round(36.0 * tower.damage_bonus_mult()))
-	duel.bhp = maxi(1,duel.bhp - b_dmg)
-	duel.stagger = mini(100,duel.stagger + 28 + tower.stagger_bonus())
+	duel.apply_bonus_damage(b_dmg, 28 + tower.stagger_bonus())
 	duel.energy = mini(100,duel.energy + 15)
 	duel.boss_flash = 6
 	if duel.state == "wind":
@@ -630,9 +627,11 @@ func _complete_photo_capture() -> String:
 		return ""
 	var is_exported := OS.has_feature("template") or OS.has_feature("standalone") or not OS.has_feature("editor")
 	var proj_root := ProjectSettings.globalize_path("res://").simplify_path()
-	var base_dir := OS.get_executable_path().get_base_dir() if (is_exported or proj_root == "" or proj_root.begins_with("res:")) else proj_root
-	var shot_dir := base_dir.path_join("screenshots")
-	DirAccess.make_dir_recursive_absolute(shot_dir)
+	var user_shot_dir := ProjectSettings.globalize_path("user://screenshots").simplify_path()
+	var shot_dir := user_shot_dir if (is_exported or proj_root == "" or proj_root.begins_with("res:")) else proj_root.path_join("screenshots")
+	if DirAccess.make_dir_recursive_absolute(shot_dir) != OK:
+		shot_dir = user_shot_dir
+		DirAccess.make_dir_recursive_absolute(shot_dir)
 	var dt_s := Time.get_datetime_string_from_system(false,false).replace(":","-").replace("T","_")
 	var out_path := shot_dir.path_join("eclipse_photo_%s.png" % dt_s)
 	var err := img.save_png(out_path)
@@ -789,13 +788,13 @@ func step_sword_clash(dt:float):
 			if push_b.length() > duel.radius - 1.2:
 				push_b = push_b.normalized() * (duel.radius - 1.2)
 			duel.boss = push_b
-			duel.bhp = maxi(1,duel.bhp - 42)
-			duel.stagger = mini(100,duel.stagger + 36)
+			duel.apply_bonus_damage(42, 36)
 			duel.energy = mini(100,duel.energy + 25)
 			duel.boss_flash = 5
-			duel.state = "recover"
-			duel.left = 34
-			duel.duration = 34
+			if duel.state != "shift" and duel.state != "break":
+				duel.state = "recover"
+				duel.left = 34
+				duel.duration = 34
 			duel.action = "idle"
 			fx.spectacle.on_event({"id":"haki_clash","pos":clash_mid,"dir":clash_dir},duel)
 			fx.destruction.add_crater(duel.boss,3.4,"void",duel.radius)
@@ -874,8 +873,8 @@ func step_finisher(dt:float):
 		finisher_stage = 2
 		# Stage 2: Delayed Anime Sheathing Detonation — colossal damage + crater!
 		var dmg := 115
-		duel.bhp = maxi(0,duel.bhp - dmg)
 		duel.stagger = 0
+		duel.apply_bonus_damage(dmg, 0, true)
 		duel.energy = mini(100,duel.energy + 30)
 		duel.boss_flash = 6
 		fx.spectacle.on_event({"id":"haki_clash","pos":duel.boss,"dir":finisher_dir},duel)
@@ -888,9 +887,7 @@ func step_finisher(dt:float):
 		hud.push_floater(duel.boss + Vector3.UP * 0.85,str(dmg),hud.GOLD,true)
 		if style_rank.add_action("finisher",220.0,"kết liễu"): sound.play("rank_up")
 		cam.shake = 0.18
-		if duel.bhp <= 0:
-			duel.outcome = "won"
-		else:
+		if duel.bhp > 0 and duel.state != "shift":
 			duel.state = "recover"
 			duel.left = 26
 			duel.duration = 26
@@ -1023,7 +1020,7 @@ func select_encounter(spec:Duel.EncounterSpec):
 	refresh(0,true)
 
 func launch(training:bool, pattern_seed:int = randi(),drill:String="",lesson:=false):
-	if not profile.unlocked(duel.encounter.id) or not Profile.allowed(gear.equipped,profile.cleared()): return
+	if (not tower.active and not profile.unlocked(duel.encounter.id)) or not Profile.allowed(gear.equipped,profile.cleared()): return
 	var next := Duel.new(pattern_seed,duel.encounter)
 	if not next.configure_training(training,drill): return
 	reward = ""
@@ -1308,8 +1305,11 @@ func joy_changed(device:int,connected:bool):
 
 func _input(event):
 	if not focused or (event is InputEventKey and event.echo): return
-	# Phase 6D-2: Live Frozen-Time Battle Photo Mode Toggle ([F11] anywhere!)
+	# Phase 6D-2: Live Frozen-Time Battle Photo Mode Toggle ([F11] anywhere; [Shift+F11] reloads custom assets in title/pause)
 	if event is InputEventKey and event.pressed and event.keycode == KEY_F11 and not (menu.visible or gear.visible or practice.visible or studio.open):
+		if event.shift_pressed and mode in ["title","pause"]:
+			handle(KEY_F11)
+			return
 		toggle_battle_photo_mode()
 		return
 	if event is InputEventKey and event.pressed and event.keycode == KEY_ENTER and event.alt_pressed:
@@ -1852,13 +1852,13 @@ func drive():
 				var total_hit_d := raw_dmg
 				if extra_mult > 1.01 and duel.bhp > 1:
 					var bonus_d := maxi(1,int(round(float(raw_dmg) * (extra_mult - 1.0))))
-					duel.bhp = maxi(1,duel.bhp - bonus_d)
+					duel.apply_bonus_damage(bonus_d)
 					total_hit_d += bonus_d
 				# Phase 6D-1 Roguelike Blessing: Thiên Lôi Kết Liễu (Combo Finisher / Plunge calls down Sky Lightning!)
 				if tower.active and duel.action in ["light3","heavy","plunge"] and duel.bhp > 1:
 					var sb_d := tower.sky_bolt_damage()
 					if sb_d > 0:
-						duel.bhp = maxi(1,duel.bhp - sb_d)
+						duel.apply_bonus_damage(sb_d)
 						total_hit_d += sb_d
 						fx.spectacle.on_event({"id":"tech_thunder","pos":duel.boss,"dir":hit_dir},duel)
 						sound.play("elem_lightning")
@@ -1946,8 +1946,7 @@ func drive():
 				if tower.active and duel.bhp > 1:
 					var fp_d := tower.frost_phantom_damage()
 					if fp_d > 0:
-						duel.bhp = maxi(1,duel.bhp - fp_d)
-						duel.stagger = mini(100,duel.stagger + 14)
+						duel.apply_bonus_damage(fp_d, 14)
 						fx.spectacle.on_event({"id":"tech_frost","pos":duel.boss,"dir":duel.toward()},duel)
 						sound.play("elem_ice")
 						hud.push_floater(duel.boss + Vector3.UP * 1.05,str(fp_d),hud.CYAN,true)
@@ -2085,11 +2084,11 @@ func drive():
 			var pb:Dictionary = fx.destruction.hit_pillar_near(duel.boss,2.45,-duel.toward(),true)
 			if bool(pb.broken):
 				sound.play("pillar_break")
-				duel.bhp = maxi(1,duel.bhp - 35)
-				duel.stagger = mini(100,duel.stagger + 30)
-				duel.state = "recover"
-				duel.left = 42
-				duel.duration = 42
+				duel.apply_bonus_damage(35, 30)
+				if duel.state != "shift" and duel.state != "break":
+					duel.state = "recover"
+					duel.left = 42
+					duel.duration = 42
 				duel.boss_flash = 5
 				knight.apply_impact_recoil(-duel.toward(),1.15,0.09)
 				if not cam.reduced: hitstop_t = maxf(hitstop_t,0.088)
@@ -2304,7 +2303,16 @@ func _physics_process(dt):
 	post_fx.set_matrix_target(1.0 if (mode == "play" and synergy.is_matrix_active()) else 0.0)
 	post_fx.advance(dt,allow_post)
 	step_afterimages(dt)
-	if menu.visible or practice.visible or hud.skill_bar.open or studio.open or mode in ["pause","result"]: return
+	# Luôn tiến đồng hồ epilogue kể cả khi đang ở màn kết quả (mode == "result") để tránh soft-lock 15 giờ!
+	if hud.epilogue >= 0.0:
+		hud.epilogue += dt
+		hud.queue_redraw()
+		return
+	if menu.visible or practice.visible or hud.skill_bar.open or studio.open or mode in ["pause","result"]:
+		if mode == "result" and not (menu.visible or practice.visible or studio.open):
+			hud.result_t += dt
+			hud.queue_redraw()
+		return
 	# Duel.step consumes the final held tick even when it decrements freeze to zero.
 	var held := duel.freeze>0
 	if mode=="play":
@@ -2328,9 +2336,8 @@ func _physics_process(dt):
 		if int(syn_evt.wave) > 0 and duel.outcome == "":
 			var w_dmg := int(round(38.0 * tower.damage_bonus_mult() * tower.swap_dmg_mult() * tower_meta.relic_burst_dmg_mult()))
 			if squad.is_shredded(): w_dmg = int(round(float(w_dmg) * 1.25))
-			duel.bhp = maxi(1,duel.bhp - w_dmg)
+			duel.apply_bonus_damage(w_dmg, 16 + tower.stagger_bonus())
 			training_lab.record_hit(w_dmg,"Cả ba")
-			duel.stagger = mini(100,duel.stagger + 16 + tower.stagger_bonus())
 			duel.boss_flash = 5
 			var pid_w:int = clampi(int(syn_evt.partner_id),0,duel.HeroSpec.COUNT - 1)
 			var w_col:Color = squad.element_color(String(syn_evt.elem))

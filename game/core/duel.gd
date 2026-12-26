@@ -416,6 +416,32 @@ func damage_boss(amount:int, poise:int):
 		begin("break",86)
 		effect("break",boss,"Vỡ giáp")
 
+func apply_bonus_damage(amount:int, poise:int = 0, lethal:bool = false) -> int:
+	if state == "shift" or outcome != "" or amount <= 0:
+		return 0
+	var floor_hp := 0 if lethal else 1
+	var prev_hp := bhp
+	bhp = maxi(floor_hp, bhp - amount)
+	var dealt := prev_hp - bhp
+	if poise > 0 and state != "break":
+		stagger = mini(100, stagger + poise)
+	boss_flash = maxi(boss_flash, 5)
+	if lethal and bhp <= 0:
+		outcome = "won"
+		if furnace: furnace.clear()
+		if mirrors: mirrors.reflected = false
+		effect("finish", boss)
+	elif phase == 1 and bhp <= max_bhp / 2:
+		phase = 2
+		stagger = 0
+		begin("shift", 88)
+		effect("shift", boss, encounter.shift)
+	elif stagger >= 100 and state != "break":
+		stagger = 0
+		begin("break", 86)
+		effect("break", boss, "Vỡ giáp")
+	return dealt
+
 func start(id:String):
 	action = id
 	age = 0
