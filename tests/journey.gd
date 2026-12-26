@@ -132,7 +132,8 @@ func run():
 		if FileAccess.file_exists(saved+ext): DirAccess.remove_absolute(saved+ext)
 	print("JOURNEY cases=%d faults=%d"%[cases,faults])
 	arena.sound.silence()
-	arena.queue_free()
-	arena = null
 	await create_timer(0.4).timeout
+	arena.free()
+	arena = null
+	await process_frame
 	quit(1 if faults else 0)

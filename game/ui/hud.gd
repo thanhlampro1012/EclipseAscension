@@ -1000,6 +1000,12 @@ func draw_lobby_bosses_modal(d):
 		ink(r.position+Vector2(0,140),spec.title,20,GOLD if on else (WHITE if open else DIM),0,gothic)
 		ink(r.position+Vector2(0,158),Hours.NAMES[i] if open else "thắng người trước đã",15,DIM)
 	var line := "%s. %s"%[d.encounter.title,d.encounter.arena]
+	if not host.profile.unlocked(d.encounter.id):
+		var lock_idx:int = Hours.ORDER.find(d.encounter.id)
+		if lock_idx > 0 and lock_idx < host.Duel.ALL_ENCOUNTERS.size():
+			line += ". Cần thắng %s trước"%host.Duel.ALL_ENCOUNTERS[lock_idx - 1].title
+		else:
+			line += ". Thắng đối thủ trước để mở khóa"
 	var rec:int = maxi(host.profile.best(d.encounter.id,false),host.profile.best(d.encounter.id,true))
 	if rec>0:
 		var a:int = host.profile.best(d.encounter.id,false)

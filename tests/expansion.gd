@@ -625,13 +625,29 @@ func run():
 	arena.hud.skill_bar.assign(arena,3,32)
 	check(arena.duel.hero_id==1 and arena.duel.weapon==WeaponSpec.GREATSWORD and arena.duel.radius>=34.5,
 		"Live [P] Hero, [O] Weapon (Greatsword), [F7] Ø70m Grand Floor, and Shonen Skills 29-32 apply immediately")
-	check(arena.profile.record("storm",false,2950) and arena.profile.store(),"Extra boss victory record saves cleanly")
+	# Verify locked extra boss rejection before unlock chain
+	check(not arena.profile.unlocked("storm") and not arena.profile.record("storm",false,2950),
+		"Locked extra boss Storm rejects direct victory record before prior bosses are cleared")
+	check(arena.profile.store(),"Profile v2 saves Hero, 3D Weapon, 32-Skill Shonen Deck & Ø70m Arena Scale")
+
+	var reload_loadout := Profile.new()
+	reload_loadout.path = tmp_cfg
+	check(reload_loadout.load_profile() and reload_loadout.hero_id==1 and reload_loadout.weapon_choice==2
+		and reload_loadout.deck==[29,30,31,32] and reload_loadout.arena_scale_idx==2 and reload_loadout.best("storm",false)==0,
+		"Profile v2 persists Hero, 3D Weapon, 32-Skill Shonen Deck & Ø70m Arena Scale without bypassing boss unlock")
+
+	# Unlock through the valid progression chain, then verify Storm record round-trip
+	var chain_ok := true
+	for boss_id in ["knight","dragon","empress","shogun","archon"]:
+		if not arena.profile.record(boss_id,false,3200): chain_ok = false
+	check(chain_ok and arena.profile.unlocked("storm") and arena.profile.record("storm",false,2950) and arena.profile.store(),
+		"Extra boss Storm unlocks after progression chain and saves victory record cleanly")
 
 	var reload_p := Profile.new()
 	reload_p.path = tmp_cfg
 	check(reload_p.load_profile() and reload_p.hero_id==1 and reload_p.weapon_choice==2
-		and reload_p.deck==[29,30,31,32] and reload_p.best("storm",false)==2950,
-		"Profile v2 persists Hero, 3D Weapon, 32-Skill Shonen Deck, Ø70m Arena Scale & Extra Boss records")
+		and reload_p.deck==[29,30,31,32] and reload_p.arena_scale_idx==2 and reload_p.best("storm",false)==2950,
+		"Profile v2 persists Hero, 3D Weapon, 32-Skill Shonen Deck, Ø70m Arena Scale & unlocked Extra Boss records")
 	for ext in ["",".bak",".tmp",".bak.tmp"]:
 		if FileAccess.file_exists(tmp_cfg+ext): DirAccess.remove_absolute(tmp_cfg+ext)
 	arena.sound.silence()
