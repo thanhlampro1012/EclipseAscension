@@ -5,9 +5,17 @@ on:
     branches: [main]
   pull_request:
 
+permissions:
+  contents: read
+
+concurrency:
+  group: eclipse-ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   headless-gate:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     env:
       GODOT_VERSION: 4.7.2-stable
     steps:
@@ -26,14 +34,18 @@ jobs:
           path: ~/.local/godot-${{ env.GODOT_VERSION }}
           key: godot-linux-${{ env.GODOT_VERSION }}
 
-      - name: Download Godot ${{ env.GODOT_VERSION }}
+      - name: Download & verify Godot ${{ env.GODOT_VERSION }}
         if: steps.godot-cache.outputs.cache-hit != 'true'
         run: |
           mkdir -p "$HOME/.local/godot-${GODOT_VERSION}"
-          curl -fsSL "https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_linux.x86_64.zip" -o /tmp/godot.zip
-          unzip -q /tmp/godot.zip -d "$HOME/.local/godot-${GODOT_VERSION}"
+          ARCHIVE="Godot_v${GODOT_VERSION}_linux.x86_64.zip"
+          BASE_URL="https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}"
+          curl -fsSL "${BASE_URL}/${ARCHIVE}" -o "/tmp/${ARCHIVE}"
+          curl -fsSL "${BASE_URL}/SHA512-SUMS.txt" -o /tmp/SHA512-SUMS.txt
+          (cd /tmp && grep "  ${ARCHIVE}\$" SHA512-SUMS.txt | sha512sum -c -)
+          unzip -qo "/tmp/${ARCHIVE}" -d "$HOME/.local/godot-${GODOT_VERSION}"
           chmod +x "$HOME/.local/godot-${GODOT_VERSION}/Godot_v${GODOT_VERSION}_linux.x86_64"
-          rm -f /tmp/godot.zip
+          rm -f "/tmp/${ARCHIVE}" /tmp/SHA512-SUMS.txt
 
       - name: Run local verification gate (tools/check.py)
         run: |
