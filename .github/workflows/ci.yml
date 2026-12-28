@@ -1,0 +1,40 @@
+name: Eclipse Ascension CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  headless-gate:
+    runs-on: ubuntu-latest
+    env:
+      GODOT_VERSION: 4.7.2-stable
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Cache Godot ${{ env.GODOT_VERSION }}
+        id: godot-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.local/godot-${{ env.GODOT_VERSION }}
+          key: godot-linux-${{ env.GODOT_VERSION }}
+
+      - name: Download Godot ${{ env.GODOT_VERSION }}
+        if: steps.godot-cache.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p "$HOME/.local/godot-${GODOT_VERSION}"
+          curl -fsSL "https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_linux.x86_64.zip" -o /tmp/godot.zip
+          unzip -q /tmp/godot.zip -d "$HOME/.local/godot-${GODOT_VERSION}"
+          chmod +x "$HOME/.local/godot-${GODOT_VERSION}/Godot_v${GODOT_VERSION}_linux.x86_64"
+          rm -f /tmp/godot.zip
+
+      - name: Run local verification gate (tools/check.py)
+        run: |
+          GODOT="$HOME/.local/godot-${GODOT_VERSION}/Godot_v${GODOT_VERSION}_linux.x86_64" python3 tools/check.py
